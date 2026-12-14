@@ -1223,12 +1223,13 @@
   let _isApplyingCloudPull = false;
 
   const FIREBASE_WEB_CONFIG = {
-    apiKey: 'AIzaSyAkkHjz0PMDEQbf110zbURtuDqpefsJy0c',
-    authDomain: 'ai-power-album.firebaseapp.com',
-    projectId: 'ai-power-album',
-    storageBucket: 'ai-power-album.firebasestorage.app',
-    messagingSenderId: '686290617362',
-    appId: '1:686290617362:web:39fa7ecf681cd33cf0c4cb'
+    apiKey: 'AIzaSyC4hq2I9IDfMr4Bm_ER3Ii2sFmCxcojgpA',
+    authDomain: 'ai-power-album-ii.firebaseapp.com',
+    projectId: 'ai-power-album-ii',
+    storageBucket: 'ai-power-album-ii.firebasestorage.app',
+    messagingSenderId: '362841356703',
+    appId: '1:362841356703:web:11a168c627b8e5edaea5aa',
+    measurementId: 'G-GKRNQXP8VE'
   };
 
   function updateCloudSyncBadges(statusText, badgeColorCls) {
