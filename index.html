@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215g" />
+  <link rel="stylesheet" href="styles.css?v=20261215h" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -35,6 +35,7 @@
       <div class="slc-top">लॉगिन स्थिति</div>
       <div id="sidebarRoleTitle" class="slc-role">पब्लिक मोड</div>
       <div id="sidebarUserWelcome" class="slc-welcome">पब्लिक एक्सेस (बिना लॉगिन)</div>
+      <div id="cloudSyncPill" class="muted-note" style="font-size:10.5px;font-weight:700;margin:2px 0 4px;color:#0369a1;">💾 लोकल मोड</div>
       <button id="sidebarTopAuthBtn" class="slc-btn" type="button">🔐 लॉगिन करें</button>
     </div>
 
@@ -430,10 +431,22 @@
         </div>
 
         <div class="theme-card registration-panel" style="max-width:740px;">
-          <div class="card-header-bar">
+          <div class="card-header-bar" style="flex-wrap:wrap;gap:6px;">
             <h3>ऑनलाइन रजिस्ट्रेशन फॉर्म</h3>
-            <button id="refreshRegFormBtn" type="button" class="btn btn-sm btn-outline-blue"
-              title="फॉर्म का भरा हुआ डेटा क्लियर करें">🔄 रिफ्रेश करें</button>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button id="regQuickPassToggleBtn" type="button" class="btn btn-sm btn-success">🎫 पहले से रजिस्टर्ड हैं? सीधे ई-पास निकालें</button>
+              <button id="refreshRegFormBtn" type="button" class="btn btn-sm btn-outline-blue"
+                title="फॉर्म का भरा हुआ डेटा क्लियर करें">🔄 रिफ्रेश करें</button>
+            </div>
+          </div>
+
+          <div id="regQuickPassLookupBox" class="selected-ws-box mb-12 hidden">
+            <div style="font-weight:700;color:#113b94;margin-bottom:6px;">🎫 मोबाइल नंबर डालकर तुरंत अपना ई-पास देखें / डाउनलोड करें:</div>
+            <div class="lookup-inline-form">
+              <input id="regQuickPassMobile" type="tel" maxlength="10" placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर" />
+              <button id="regQuickPassFindBtn" type="button" class="btn btn-primary btn-sm">🔍 ई-पास निकालें</button>
+            </div>
+            <div id="regQuickPassMsg" class="muted-note mt-8"></div>
           </div>
 
           <form id="clientRegistrationForm" class="styled-form">
@@ -511,6 +524,7 @@
               <label for="regEmail">ईमेल आईडी</label>
               <div class="reg-inline-ctrl">
                 <input id="regEmail" type="email" placeholder="जैसे: rahul@gmail.com (वैकल्पिक)" />
+                <div class="muted-note" style="font-size:11.5px;margin-top:3px;color:#0369a1;">💡 ई-पास व पासवर्ड भूलने पर तुरंत मदद के लिए ईमेल भरना उपयोगी है।</div>
               </div>
             </div>
 
@@ -684,6 +698,7 @@
                 करें</button>
             </div>
             <div id="helpRequestsListWrap" class="table-responsive mt-12"></div>
+            <div id="myHelpTicketsWrap" class="table-responsive mt-12"></div>
           </div>
         </div>
       </section>
@@ -715,11 +730,32 @@
 
         <!-- Admin / Staff Attendance Desk -->
         <div id="attendanceAdminDeskCard" class="theme-card mt-16 hidden">
-          <div class="card-header-bar">
+          <div class="card-header-bar" style="flex-wrap:wrap;gap:8px;">
             <h3>📋 एडमिन / स्टाफ उपस्थिति एवं रिशेड्यूल डेस्क</h3>
             <div class="inline-controls">
+              <button id="attToggleQrScanBtn" type="button" class="btn btn-success btn-sm">📷 QR स्कैन कर उपस्थिति लगाएं</button>
               <select id="attWorkshopSelect" class="compact-select"></select>
               <input id="attSearchInput" type="text" class="compact-input" placeholder="नाम या मोबाइल खोजें..." />
+            </div>
+          </div>
+          <div id="attQrScannerBox" class="selected-ws-box mt-10 hidden" style="border:2px dashed #16a34a;background:#f0fdf4;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <strong>📷 ई-पास QR कोड स्कैनर (1-सेकंड अटेंडेंस)</strong>
+              <button id="attCloseQrScanBtn" type="button" class="btn btn-sm btn-outline-dark">✕ स्कैनर बंद करें</button>
+            </div>
+            <div class="admin-split-grid" style="grid-template-columns:220px 1fr;gap:12px;align-items:start;">
+              <div style="text-align:center;background:#0f172a;border-radius:8px;padding:6px;">
+                <video id="attQrVideo" playsinline muted style="width:100%;max-height:170px;border-radius:6px;display:block;"></video>
+                <div id="attQrCamHint" style="font-size:11px;color:#e2e8f0;margin-top:4px;">कैमरा प्रारंभ हो रहा है...</div>
+              </div>
+              <div>
+                <label for="attQrManualInput"><strong>हैंडहेल्ड स्कैनर / QR कोड टेक्स्ट या रजि. ID / मोबाइल:</strong></label>
+                <div class="lookup-inline-form mt-6">
+                  <input id="attQrManualInput" type="text" placeholder="QR स्कैन टेक्स्ट या REG-ID / 10-अंक मोबाइल डालकर Enter दबाएं..." />
+                  <button id="attQrManualSubmitBtn" type="button" class="btn btn-primary btn-sm">✔ उपस्थित मार्क करें</button>
+                </div>
+                <div id="attQrScanResult" class="muted-note mt-8" style="font-weight:700;"></div>
+              </div>
             </div>
           </div>
           <div id="adminAttendanceTableWrap" class="table-responsive mt-12"></div>
@@ -887,6 +923,12 @@
             </div>
             <div id="moneyTxTableWrap" class="table-responsive"></div>
           </div>
+        </div>
+        <div class="theme-card mt-16" id="pendingTokenApprovalCard">
+          <div class="card-header-bar">
+            <h3>⏳ पेंडिंग टोकन / UPI बुकिंग अप्रूवल (Pending Verification)</h3>
+          </div>
+          <div id="pendingTokenApprovalsWrap" class="table-responsive"></div>
         </div>
         <div class="theme-card mt-16">
           <div class="card-header-bar">
@@ -2310,6 +2352,31 @@
                 </div>
                 <div id="testBrevoEmailResult" class="muted-note mt-8"></div>
               </div>
+
+              <div class="credentials-create-box mt-12" style="background:#f0fdf4;border-color:#86efac;">
+                <div class="cred-box-title">☁️ Firebase क्लाउड डेटा सिंक (Multi-Device Live Sync — ai-power-album)</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                  <span id="cloudSyncStatusBadge" class="badge badge-blue">स्टेटस: जाँच हो रही है...</span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button id="cloudPullNowBtn" type="button" class="btn btn-sm btn-outline-blue">⬇️ क्लाउड से सिंक करें</button>
+                    <button id="cloudPushNowBtn" type="button" class="btn btn-sm btn-success">⬆️ लोकल डेटा क्लाउड पर भेजें</button>
+                  </div>
+                </div>
+                <div class="form-row-3" style="align-items:end;">
+                  <div class="form-group">
+                    <label for="fbAdminEmailInput">Firebase Admin ईमेल</label>
+                    <input id="fbAdminEmailInput" type="email" placeholder="anshcolorlab.digital@gmail.com" />
+                  </div>
+                  <div class="form-group">
+                    <label for="fbAdminPassInput">Firebase Admin पासवर्ड</label>
+                    <input id="fbAdminPassInput" type="password" placeholder="Firebase Console Auth पासवर्ड" />
+                  </div>
+                  <div class="form-group">
+                    <button id="fbAdminAuthBtn" type="button" class="btn btn-primary btn-sm">🔐 Firebase क्लाउड लॉगिन</button>
+                  </div>
+                </div>
+                <div id="fbAdminAuthStatus" class="muted-note mt-6"></div>
+              </div>
             </form>
           </div>
         </div>
@@ -2352,6 +2419,46 @@
                     type="password" pattern="[0-9]{4}" maxlength="4" required /></div>
                 <button type="submit" class="btn btn-primary">💾 पासवर्ड बदलें</button>
               </form>
+            </div>
+          </div>
+
+          <div class="user-portal-grid mt-12">
+            <div class="theme-card" id="euProfileModuleCard">
+              <div class="card-header-bar">
+                <h3>✏️ मेरी प्रोफ़ाइल सुधारें (Self Update)</h3>
+              </div>
+              <form id="euProfileForm" class="styled-form">
+                <div class="form-row-2">
+                  <div class="form-group"><label for="euProfEmail">ईमेल आईडी</label><input id="euProfEmail" type="email" placeholder="ईमेल अपडेट करें" /></div>
+                  <div class="form-group"><label for="euProfStudio">स्टूडियो / फर्म का नाम</label><input id="euProfStudio" type="text" placeholder="स्टूडियो नाम" /></div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group"><label for="euProfCity">शहर</label><input id="euProfCity" type="text" /></div>
+                  <div class="form-group">
+                    <label for="euProfState">स्टेट (राज्य)</label>
+                    <select id="euProfState">
+                      <option value="">-- स्टेट चुनें --</option>
+                      <option value="CHHATTISGARH">छत्तीसगढ़ (Chhattisgarh)</option>
+                      <option value="MADHYA PRADESH">मध्य प्रदेश (Madhya Pradesh)</option>
+                      <option value="MAHARASHTRA">महाराष्ट्र (Maharashtra)</option>
+                      <option value="ODISHA">ओडिशा (Odisha)</option>
+                      <option value="JHARKHAND">झारखंड (Jharkhand)</option>
+                      <option value="UTTAR PRADESH">उत्तर प्रदेश (Uttar Pradesh)</option>
+                      <option value="BIHAR">बिहार (Bihar)</option>
+                      <option value="OTHER">अन्य (Other State)</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group"><label for="euProfAddress">पता</label><input id="euProfAddress" type="text" placeholder="पूरा पता" /></div>
+                <button type="submit" class="btn btn-outline-blue">💾 प्रोफ़ाइल सेव करें</button>
+              </form>
+            </div>
+            <div class="theme-card" id="euHelpTicketsCard">
+              <div class="card-header-bar">
+                <h3>📨 मेरे सहायता अनुरोध व जवाब</h3>
+                <button type="button" class="btn btn-sm btn-outline-blue" data-jump="help">+ नया अनुरोध</button>
+              </div>
+              <div id="euMyHelpTicketsWrap" class="table-responsive"></div>
             </div>
           </div>
         </div>
@@ -2683,6 +2790,7 @@
 
           <!-- Red Bordered Price Summary Card matching Uploaded Mockup -->
           <div id="bnPriceSummaryCard" class="bn-red-price-box mt-8"></div>
+          <div id="bnAlreadyBoughtAlert" class="bn-alert-absent mt-8 hidden"></div>
 
           <!-- Workshop Day Bonus Choice (only shown when Attended + within Workshop Day Midnight window) -->
           <div id="bnBonusSelectGroup" class="form-group mt-8 hidden">
@@ -2726,6 +2834,10 @@
                   <div class="table-actions" style="margin-top:4px;">
                     <button id="bnCopyUpiBtn" type="button" class="btn btn-sm btn-outline-blue">📋 कॉपी</button>
                     <a id="bnUpiPayLink" href="#" class="btn btn-sm btn-primary">📲 UPI पे</a>
+                  </div>
+                  <div id="bnUpiQrWrap" style="margin-top:8px;text-align:center;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:6px;">
+                    <canvas id="bnUpiQrCanvas"></canvas>
+                    <div id="bnUpiQrAmtHint" style="font-size:11px;font-weight:800;color:#15803d;margin-top:2px;">स्कैन करें व पेमेंट करें</div>
                   </div>
                 </div>
               </div>
@@ -2867,6 +2979,10 @@
               टेक्स्ट):</strong></label>
           <textarea id="pdReplyMessage" rows="3"
             style="width:100%;padding:8px 10px;border:1px solid #94a3b8;border-radius:6px;font-family:inherit;font-size:13px;"></textarea>
+          <label class="checkbox-inline" style="font-size:12.5px;margin-top:6px;cursor:pointer;">
+            <input id="pdAlsoSaveFollowup" type="checkbox" checked />
+            <span>📞 सॉल्व करने या भेजने पर इसे पार्टी की <strong>फॉलोअप हिस्ट्री</strong> में भी ऑटो-सेव करें</span>
+          </label>
         </div>
 
         <div class="modal-footer">
@@ -2919,7 +3035,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215g"></script>
+  <script src="portal.js?v=20261215h"></script>
 </body>
 
 </html>
