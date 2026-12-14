@@ -2153,7 +2153,7 @@
 
     const primaryItems = [
       { view: 'dashboard', ico: '🏠', htmlLabel: 'डैशबोर्ड', cls: 'top-nav-yellow top-nav-dash-lg' },
-      { view: 'registration', ico: '📝', htmlLabel: 'ऑनलाइन रजिस्ट्रेशन<span class="hide-xs-txt"> / साइन इन</span>', cls: 'top-nav-red top-nav-reg-pair' }
+      { view: 'registration', ico: '📝', htmlLabel: 'ऑनलाइन रजिस्ट्रेशन', cls: 'top-nav-red top-nav-reg-pair' }
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
     const restItems = [

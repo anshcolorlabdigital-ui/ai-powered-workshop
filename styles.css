@@ -2247,19 +2247,20 @@ body.theme-enduser #mobileMenuBtn {
   }
   .top-nav-primary-row {
     display: grid;
-    grid-template-columns: auto 1fr;
-    gap: 7px;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 8px;
     align-items: stretch;
   }
-  .top-nav-btn.top-nav-dash-lg {
-    font-size: 16px;
-    padding: 9px 14px;
-    justify-content: center;
-  }
+  .top-nav-btn.top-nav-dash-lg,
   .top-nav-btn.top-nav-reg-pair {
-    font-size: 14.5px;
-    padding: 9px 10px;
+    width: 100%;
+    min-height: 44px;
+    font-size: 14px;
+    font-weight: 800;
+    padding: 9px 8px;
     justify-content: center;
+    text-align: center;
+    white-space: nowrap;
   }
   .top-nav-btn {
     font-size: 14px;
@@ -2271,6 +2272,14 @@ body.theme-enduser #mobileMenuBtn {
   .form-row-2,
   .ticket-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 380px) {
+  .top-nav-btn.top-nav-dash-lg,
+  .top-nav-btn.top-nav-reg-pair {
+    font-size: 13px;
+    padding: 8px 6px;
   }
 }
 
@@ -3982,6 +3991,70 @@ body.action-flash-delete .theme-card {
   padding-bottom: 5px;
 }
 
+.geo-checkin-panel {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+  border: 2px solid #93c5fd;
+  border-radius: 10px;
+  box-shadow: 0 3px 10px rgba(30, 64, 175, 0.08);
+}
+
+.geo-mobile-label {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  margin-bottom: 8px;
+}
+
+.geo-checkin-form {
+  align-items: center;
+  gap: 10px;
+}
+
+.lookup-inline-form input.geo-mobile-input {
+  flex: 1;
+  min-width: 240px;
+  padding: 12px 14px;
+  border: 2.5px solid #1d4ed8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  box-shadow: 0 2px 8px rgba(29, 78, 216, 0.16), inset 0 1px 2px rgba(15, 23, 42, 0.06);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lookup-inline-form input.geo-mobile-input::placeholder {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #64748b;
+  letter-spacing: 0;
+}
+
+.lookup-inline-form input.geo-mobile-input:focus {
+  outline: none;
+  border-color: #0f4c81;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.24);
+}
+
+.geo-checkin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.geo-checkin-actions .btn-primary {
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 800;
+}
+
 @media (max-width: 1100px) {
   .ws-rep-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fu-milestone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
@@ -3992,4 +4065,24 @@ body.action-flash-delete .theme-card {
   .ws-rep-filter-bar { grid-template-columns: 1fr !important; }
   .ws-rep-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fu-milestone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .geo-checkin-panel { padding: 12px; }
+  .geo-checkin-form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .lookup-inline-form input.geo-mobile-input {
+    width: 100%;
+    min-width: 0;
+    text-align: center;
+  }
+  .geo-checkin-actions {
+    width: 100%;
+    justify-content: center;
+    margin-top: 2px;
+  }
+  #geoCheckinBtn {
+    margin: 0 auto;
+    min-width: 240px;
+    justify-content: center;
+  }
 }

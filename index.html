@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215k" />
+  <link rel="stylesheet" href="styles.css?v=20261215l" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -67,11 +67,11 @@
       </button>
 
       <button class="side-btn side-btn-reg-red" data-view="registration" type="button"
-        title="ऑनलाइन रजिस्ट्रेशन / साइन इन">
+        title="ऑनलाइन रजिस्ट्रेशन">
         <i class="sb-ico" aria-hidden="true">📝</i>
         <em class="sb-mini-lbl">रजिस्ट्रेशन</em>
-        <span>ऑनलाइन रजिस्ट्रेशन / साइन इन</span>
-        <small>ONLINE REGISTRATION / SIGN IN</small>
+        <span>ऑनलाइन रजिस्ट्रेशन</span>
+        <small>ONLINE REGISTRATION</small>
       </button>
 
       <button class="side-btn side-btn-sky" data-view="software" type="button" title="सॉफ्टवेयर एवं कीमत">
@@ -718,12 +718,17 @@
               करें"</strong> दबाएँ। सॉफ्टवेयर हॉल के Google Latitude/Longitude से आपकी दूरी जांचकर उपस्थिति दर्ज कर
             देगा।
           </p>
-          <div class="lookup-inline-form">
-            <input id="geoCheckinMobile" type="tel" maxlength="10"
-              placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर डालें" />
-            <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन से उपस्थिति दर्ज करें</button>
-            <button id="geoSimulateBtn" class="btn btn-outline-blue hidden" type="button"
-              title="एडमिन टेस्ट हेतु हॉल लोकेशन सिमुलेट करें">🧪 हॉल लोकेशन टेस्ट (एडमिन)</button>
+          <div class="geo-checkin-panel">
+            <label for="geoCheckinMobile" class="geo-mobile-label">📱 यहाँ अपना रजिस्टर्ड 10 अंकों का मोबाइल नंबर दर्ज करें:</label>
+            <div class="lookup-inline-form geo-checkin-form">
+              <input id="geoCheckinMobile" class="geo-mobile-input" type="tel" inputmode="numeric" maxlength="10"
+                placeholder="10 अंकों का मोबाइल नंबर यहाँ लिखें (जैसे: 9876543210)" />
+              <div class="geo-checkin-actions">
+                <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन से उपस्थिति दर्ज करें</button>
+                <button id="geoSimulateBtn" class="btn btn-outline-blue hidden" type="button"
+                  title="एडमिन टेस्ट हेतु हॉल लोकेशन सिमुलेट करें">🧪 हॉल लोकेशन टेस्ट (एडमिन)</button>
+              </div>
+            </div>
           </div>
           <div id="geoCheckinResult" class="hidden mt-12"></div>
         </div>
@@ -3029,7 +3034,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215k"></script>
+  <script src="portal.js?v=20261215l"></script>
 </body>
 
 </html>
