@@ -2589,15 +2589,15 @@
       <div class="mrp-wing-stage mrp-wing-mrp">
         <div class="mrp-wing-stack">
           ${showMrp ? `
-          <div class="mrp-cut-stamp" style="padding:2px 10px;">
+          <div class="mrp-cut-stamp is-compact">
             <div class="mrp-cut-badge">✦ SOFTWARE MRP ✦</div>
             <div class="mrp-cut-lbl">MRP</div>
             <div class="mrp-cut-num">₹${mrpVal}</div>
           </div>` : ''}
           ${showLaunch ? `
-          <div class="mrp-launch-callout">
-            <div class="mrp-launch-badge">★ ऑफर 1: ${esc(calc.discountName || 'लॉन्चिंग ऑफर')} ${calc.discPct}% ${esc(calc.discountBadge || 'लिमिटेड टाइम')}</div>
-            <div class="mrp-launch-save-pill">बचत: ₹${discVal}</div>
+          <div class="mrp-launch-stamp">
+            <div class="mrp-launch-badge">★ ऑफर 1: ${esc(calc.discountName || 'सॉफ्टवेयर लॉन्चिंग ऑफर')} ${calc.discPct}% ${esc(calc.discountBadge || 'लिमिटेड टाइम')} ★</div>
+            <div class="mrp-launch-save-pill">छूट: ₹${discVal}</div>
             <div class="mrp-launch-price-line">
               <span class="mrp-launch-price-lbl">सॉफ्टवेयर लॉन्चिंग कीमत</span>
               <span class="mrp-launch-price-amt">₹${launchVal}/-</span>
