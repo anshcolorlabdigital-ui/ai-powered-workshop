@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261214w" />
+  <link rel="stylesheet" href="styles.css?v=20261214x" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -158,7 +158,8 @@
           </button>
         </div>
         <div class="group-items" id="group-report">
-          <button class="sub-side-btn" data-view="r-workshop" type="button">वर्कशॉप व क्लास रिपोर्ट</button>
+          <button class="sub-side-btn" data-view="r-workshop" type="button">रजिस्ट्रेशन व सेल रिपोर्ट</button>
+          <button class="sub-side-btn" data-view="r-followup" type="button">फॉलोअप व मेंबर एक्टिविटी</button>
           <button class="sub-side-btn" data-view="r-staff" type="button">स्टाफ व पेमेंट रिपोर्ट</button>
           <button class="sub-side-btn" data-view="r-financial" type="button">फाइनेंशियल पोजीशन रिपोर्ट</button>
           <button class="sub-side-btn" data-view="r-ledger" type="button">डीलर व प्रमोटर हिसाब</button>
@@ -1643,38 +1644,73 @@
       </section>
 
       <!-- ==================== 9. REPORTS ==================== -->
-      <!-- 9A: WORKSHOP & MASTER CLASS REPORT -->
+      <!-- 9A: REGISTRATION & SALES REPORT (Boxed Mockup UI) -->
       <section id="view-r-workshop" class="view-section">
         <div class="view-header-bar">
           <div>
-            <h2 class="section-red-heading left-align">वर्कशॉप व मास्टर क्लास रिपोर्ट</h2>
+            <h2 class="section-red-heading left-align">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
           </div>
           <div class="report-export-actions">
-            <button class="btn btn-outline-blue" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
-            <button class="btn btn-outline-dark" data-print-page type="button">🖨️ प्रिंट</button>
+            <input id="repSearchInput" type="text" class="compact-input" placeholder="नाम, मोबाइल या स्टूडियो खोजें..." />
+            <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
+            <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
         </div>
-        <div id="reportKpiGrid" class="kpi-grid"></div>
-        <div class="subtabs-bar" id="wsReportSubtabs">
-          <button class="subtab-btn active" data-wrtab="all" type="button">👥 सभी रजिस्टर्ड</button>
-          <button class="subtab-btn" data-wrtab="present" type="button">✅ उपस्थित (लोकेशन सहित)</button>
-          <button class="subtab-btn" data-wrtab="absent" type="button">❌ अनुपस्थित</button>
-          <button class="subtab-btn" data-wrtab="rescheduled" type="button">🔄 रिशेड्यूल</button>
-          <button class="subtab-btn" data-wrtab="purchased" type="button">💳 सॉफ्टवेयर परचेज़</button>
-          <button class="subtab-btn" data-wrtab="leads" type="button">📞 फॉलो-अप लीड</button>
+        <div class="ws-rep-filter-bar">
+          <select id="repWorkshopFilter" aria-label="वर्कशॉप, क्लास व सीधा रजिस्ट्रेशन">
+            <option value="all">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</option>
+          </select>
+          <select id="repCityFilter" aria-label="शहर">
+            <option value="all">शहर (सभी)</option>
+          </select>
+          <select id="repStateFilter" aria-label="राज्य">
+            <option value="all">राज्य (सभी)</option>
+          </select>
+          <select id="repModeFilter" aria-label="वर्कशॉप कैटेगरी">
+            <option value="all">वर्कशॉप कैटेगरी (सभी)</option>
+          </select>
         </div>
-        <div class="report-filter-bar">
-          <input id="repSearchInput" type="text" placeholder="नाम, मोबाइल, शहर या बुकिंग ID खोजें..." />
-          <select id="repModeFilter">
-            <option value="all">सभी कैटेगरी</option>
-            <option value="Offline">वर्कशॉप</option>
-            <option value="Online">मास्टर क्लास</option>
-          </select>
-          <select id="repWorkshopFilter">
-            <option value="all">सभी बैच</option>
-          </select>
+        <div id="reportKpiGrid" class="ws-rep-kpi-grid"></div>
+        <div id="wsReportUnpurchasedBanner" class="ws-unpurchased-wrap"></div>
+        <div class="subtabs-bar" id="wsReportSubtabs">
+          <button class="subtab-btn active" data-wrtab="all" type="button">👥 सभी</button>
+          <button class="subtab-btn" data-wrtab="present" type="button">✅ उपस्थित</button>
+          <button class="subtab-btn" data-wrtab="absent" type="button">❌ अनुपस्थित</button>
+          <button class="subtab-btn" data-wrtab="purchased" type="button">💳 कुल बुकिंग</button>
+          <button class="subtab-btn" data-wrtab="emi" type="button">🗓️ किश्त पेमेंट</button>
+          <button class="subtab-btn" data-wrtab="fullpaid" type="button">💰 फुल पेमेंट</button>
+          <button class="subtab-btn" data-wrtab="installed" type="button">💻 इंस्टॉल सॉफ्टवेयर</button>
+          <button class="subtab-btn" data-wrtab="not_installed" type="button">⏳ बिना इंस्टॉल</button>
+          <button class="subtab-btn" data-wrtab="present_not_bought" type="button">📞 उपस्थित (नहीं खरीदा)</button>
+          <button class="subtab-btn" data-wrtab="rescheduled" type="button">🔄 रिशेड्यूल</button>
         </div>
         <div id="wsReportBody"></div>
+      </section>
+
+      <!-- 9A-2: MEMBERS ACTIVITY & FOLLOW-UP HISTORY -->
+      <section id="view-r-followup" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">मेंबर्स एक्टिविटी व फॉलोअप हिस्ट्री</h2>
+          <div class="report-export-actions">
+            <button class="btn btn-outline-blue btn-sm" data-jump="r-workshop" type="button">← रजिस्ट्रेशन व सेल रिपोर्ट</button>
+            <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
+          </div>
+        </div>
+        <div id="followupKpiGrid" class="ws-rep-kpi-grid mb-12"></div>
+        <div class="ws-rep-filter-bar mb-12" style="grid-template-columns:1.2fr 1.5fr 1fr;">
+          <input id="followupSearchInput" type="text" placeholder="नाम, मोबाइल, शहर या स्टूडियो खोजें..." />
+          <select id="followupMemberSelect" aria-label="मेंबर चुनें">
+            <option value="">-- मेंबर चुनें (हिस्ट्री व फॉलोअप देखें) --</option>
+          </select>
+          <select id="followupListFilter" aria-label="लिस्ट फिल्टर">
+            <option value="all">सभी यूनिक मेंबर</option>
+            <option value="pending_buy">उपस्थित (सॉफ्टवेयर नहीं खरीदा)</option>
+            <option value="pending_install">खरीदा (इंस्टॉल बाकी)</option>
+            <option value="has_logs">कॉल / फॉलोअप लॉग वाले</option>
+          </select>
+        </div>
+        <div id="followupDetailPanel" class="mb-12"></div>
+        <div id="followupDirectoryWrap"></div>
       </section>
 
       <!-- 9B: STAFF REPORT -->
@@ -2574,7 +2610,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261214w"></script>
+  <script src="portal.js?v=20261214x"></script>
 </body>
 
 </html>

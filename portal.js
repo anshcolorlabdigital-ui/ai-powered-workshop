@@ -37,6 +37,7 @@
     'm-admin': 'view_m_admin',
     'm-permissions': 'view_m_permissions',
     'r-workshop': 'view_r_workshop',
+    'r-followup': 'view_r_followup',
     'r-staff': 'view_r_staff',
     'r-financial': 'view_r_financial',
     'r-ledger': 'view_r_ledger',
@@ -68,7 +69,8 @@
     { key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
     { key: 'view_m_admin', label: 'मास्टर: एडमिन यूज़र मास्टर' },
     { key: 'view_m_permissions', label: 'मास्टर: रोल परमिशन मैट्रिक्स' },
-    { key: 'view_r_workshop', label: 'रिपोर्ट: वर्कशॉप व मास्टर क्लास रिपोर्ट' },
+    { key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
+    { key: 'view_r_followup', label: 'रिपोर्ट: फॉलोअप व मेंबर एक्टिविटी (Member History)' },
     { key: 'view_r_staff', label: 'रिपोर्ट: स्टाफ रिपोर्ट' },
     { key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
     { key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
@@ -123,6 +125,7 @@
         view_m_admin: false,
         view_m_permissions: false,
         view_r_workshop: false,
+        view_r_followup: false,
         view_r_staff: false,
         view_r_financial: false,
         view_r_ledger: false,
@@ -166,6 +169,7 @@
         view_m_admin: false,
         view_m_permissions: false,
         view_r_workshop: false,
+        view_r_followup: false,
         view_r_staff: false,
         view_r_financial: false,
         view_r_ledger: false,
@@ -209,6 +213,7 @@
         view_m_admin: false,
         view_m_permissions: false,
         view_r_workshop: true,
+        view_r_followup: true,
         view_r_staff: false,
         view_r_financial: true,
         view_r_ledger: true,
@@ -252,6 +257,7 @@
         view_m_admin: false,
         view_m_permissions: false,
         view_r_workshop: true,
+        view_r_followup: true,
         view_r_staff: false,
         view_r_financial: false,
         view_r_ledger: false,
@@ -295,6 +301,7 @@
         view_m_admin: true,
         view_m_permissions: true,
         view_r_workshop: true,
+        view_r_followup: true,
         view_r_staff: true,
         view_r_financial: true,
         view_r_ledger: true,
@@ -885,7 +892,8 @@
         { id: 'ADM-2', name: 'वर्कशॉप इंचार्ज', userId: 'ADMIN01', password: 'admin123', role: 'Admin', city: 'Bilaspur' }
       ],
       rolePermissions: getDefaultRolePermissions(),
-      tokenBookings: []
+      tokenBookings: [],
+      followups: []
     };
   }
 
@@ -909,6 +917,7 @@
   let adminInboxFilter = 'all';
   let activePartyHelpId = null;
   let lastSavedWsId = '';
+  let selectedFollowupMemberKey = '';
 
   function loadDB() {
     let raw = null;
@@ -1128,6 +1137,7 @@
     out.ledger = Array.isArray(out.ledger) ? out.ledger.filter(Boolean) : def.ledger;
     out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
+    out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
 
     // Never auto-delete workshops in existing user DBs; auto-recover any missing workshop referenced by existing registrations!
     const existingWsIds = new Set(out.workshops.map(w => w.id));
@@ -2104,6 +2114,9 @@
         break;
       case 'r-workshop':
         renderWorkshopReportView();
+        break;
+      case 'r-followup':
+        renderFollowupReportView();
         break;
       case 'r-staff':
         renderStaffReportView();
@@ -5797,146 +5810,649 @@
     }
 
     /* ==========================================================================
-       REPORTS (WORKSHOP, STAFF, FINANCIAL, LEDGER, CREDENTIALS)
+       REPORTS (REGISTRATION & SALES, FOLLOW-UP, STAFF, FINANCIAL, LEDGER, CREDENTIALS)
        ========================================================================== */
-    function getFilteredWorkshopReportRows() {
-      const q = ($('repSearchInput')?.value || '').trim().toLowerCase();
-      const modeFilter = $('repModeFilter')?.value || 'all';
-      const wsFilter = $('repWorkshopFilter')?.value || 'all';
+    const CG_CITY_RE = /\b(bilaspur|bilaaspur|raipur|korba|champa|janjgir|mungeli|kawardha|kabirdham|durg|bhilai|raigarh|rajnandgaon|dhamtari|mahasamund|ambikapur|jagdalpur|sakti|sarangarh|takhatpur|bhatapara|baloda|dongargarh|bemetara|narayanpur|kanker|kondagaon|baikunthpur|koriya|surajpur|balrampur|jashpur|gariaband|sukma|bijapur|dantewada|kota|lormi|pandariya|pendra|gaurela|akaltara|kharsia|pathalgaon|bagicha|tilda|kurud|simga|katghora|dipka|gevra|pali|chirmiri|manendragarh|khairagarh|kumhari|charoda|patthalgaon|masturi|ratanpur|seepat|balco)\b/i;
 
-      return db.registrations.filter(r => {
+    function extractStateFromRecord(r, ws) {
+      if (r && r.state && String(r.state).trim()) {
+        return String(r.state).trim().toUpperCase();
+      }
+      const combined = [
+        (r && r.address) || '',
+        (r && r.clientCity) || '',
+        (r && r.city) || '',
+        (ws && ws.city) || ''
+      ].join(' ');
+      if (/\b(c\.?\s*g\.?|chhattisgarh|chhatisgarh)\b/i.test(combined) || CG_CITY_RE.test(combined)) {
+        return 'CHHATTISGARH';
+      }
+      if (/\b(m\.?\s*h\.?|maharashtra|maharathra|nagpur|pune|mumbai|nashik|amravati|gondia|wardha|chandrapur|akola|yavatmal)\b/i.test(combined)) {
+        return 'MAHARASHTRA';
+      }
+      if (/\b(m\.?\s*p\.?|madhya\s*pradesh|indore|bhopal|jabalpur|gwalior|rewa|satna|katni|shahdol|anuppur|balaghat|seoni|chhindwara|ujjain|sagar)\b/i.test(combined)) {
+        return 'MADHYA PRADESH';
+      }
+      if (/\b(o\.?\s*d\.?|odisha|orissa|jharsuguda|sambalpur|rourkela|bhubaneswar|cuttack|bargarh|balangir|koraput|puri)\b/i.test(combined)) {
+        return 'ODISHA';
+      }
+      if (/\b(j\.?\s*h\.?|jharkhand|ranchi|jamshedpur|dhanbad|bokaro|gumla|simdega)\b/i.test(combined)) {
+        return 'JHARKHAND';
+      }
+      if (/\b(u\.?\s*p\.?|uttar\s*pradesh|lucknow|varanasi|kanpur|prayagraj|gorakhpur|agra|noida|jhansi)\b/i.test(combined)) {
+        return 'UTTAR PRADESH';
+      }
+      if (/\b(b\.?\s*r\.?|bihar|patna|gaya|bhagalpur|muzaffarpur)\b/i.test(combined)) {
+        return 'BIHAR';
+      }
+      const paren = combined.match(/\(([^()]{2,24})\)/);
+      if (paren && paren[1]) {
+        const inner = paren[1].trim().toUpperCase();
+        if (inner === 'C.G.' || inner === 'CG') return 'CHHATTISGARH';
+        if (inner === 'M.H.' || inner === 'MH') return 'MAHARASHTRA';
+        if (inner === 'M.P.' || inner === 'MP') return 'MADHYA PRADESH';
+        if (!/ONLINE|ALL INDIA|OFFLINE|STUDIO|DIRECT/.test(inner)) return inner;
+      }
+      return 'CHHATTISGARH';
+    }
+
+    function normalizeReportCityLabel(r) {
+      const raw = String((r && (r.clientCity || r.city)) || '').trim();
+      if (!raw) return '';
+      return raw.replace(/\s*\([^)]*\)\s*/g, '').trim().toUpperCase();
+    }
+
+    function isInstallmentSaleRecord(r) {
+      if (!r || !r.purchased) return false;
+      const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
+      return sched.length > 0 || (Number(r.balanceAmount) || 0) > 0;
+    }
+
+    function isDirectRegistrationRecord(r) {
+      return !r || !r.workshopId || String(r.workshopId).toLowerCase() === 'direct' || r.mode === 'Direct';
+    }
+
+    function getMemberKeyForReg(r) {
+      const mob = String((r && r.mobile) || '').replace(/\D/g, '').slice(-10);
+      return mob.length === 10 ? mob : ('ID:' + String((r && r.id) || ''));
+    }
+
+    function getWorkshopReportScopedRows() {
+      const q = ($('repSearchInput')?.value || '').trim().toLowerCase();
+      const wsFilter = $('repWorkshopFilter')?.value || 'all';
+      const cityFilter = $('repCityFilter')?.value || 'all';
+      const stateFilter = $('repStateFilter')?.value || 'all';
+      const modeFilter = $('repModeFilter')?.value || 'all';
+
+      return (db.registrations || []).filter(r => {
         const ws = getWorkshopById(r.workshopId);
         if (session && session.role === 'Dealer' && r.dealerId !== session.id) return false;
-        if (wrSubTab === 'present' && r.status !== 'Attended') return false;
-        if (wrSubTab === 'absent' && r.status !== 'Absent') return false;
-        if (wrSubTab === 'rescheduled' && r.status !== 'Rescheduled' && !r.rescheduledFrom) return false;
-        if (wrSubTab === 'purchased' && !r.purchased) return false;
-        if (wrSubTab === 'leads' && r.purchased) return false;
+        if (wsFilter === 'direct') {
+          if (!isDirectRegistrationRecord(r)) return false;
+        } else if (wsFilter !== 'all' && r.workshopId !== wsFilter) {
+          return false;
+        }
+        if (cityFilter !== 'all' && normalizeReportCityLabel(r) !== cityFilter) return false;
+        if (stateFilter !== 'all' && extractStateFromRecord(r, ws) !== stateFilter) return false;
         if (modeFilter !== 'all') {
           const rCat = getWorkshopCategory(ws || r);
           if (!rCat || rCat.id !== modeFilter) return false;
         }
-        if (wsFilter !== 'all' && r.workshopId !== wsFilter) return false;
-        if (
-          q &&
-          !(
-            (r.name || '').toLowerCase().includes(q) ||
-            (r.mobile || '').includes(q) ||
-            (r.id || '').toLowerCase().includes(q) ||
-            (r.workshopId || '').toLowerCase().includes(q) ||
-            (r.city || '').toLowerCase().includes(q) ||
-            (r.clientCity || '').toLowerCase().includes(q) ||
-            (r.address || '').toLowerCase().includes(q) ||
-            (ws && ((ws.title || '').toLowerCase().includes(q) || (ws.venue || '').toLowerCase().includes(q)))
-          )
-        ) {
-          return false;
+        if (q) {
+          const stName = extractStateFromRecord(r, ws).toLowerCase();
+          const hay = [
+            r.name, r.mobile, r.id, r.workshopId, r.studio,
+            r.city, r.clientCity, r.address, r.businessType, stName,
+            ws ? ws.title : '', ws ? ws.venue : ''
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
         }
         return true;
       });
     }
 
+    function getFilteredWorkshopReportRows() {
+      return getWorkshopReportScopedRows().filter(r => {
+        if (wrSubTab === 'present') return r.status === 'Attended';
+        if (wrSubTab === 'absent') return r.status === 'Absent';
+        if (wrSubTab === 'purchased') return !!r.purchased;
+        if (wrSubTab === 'emi') return isInstallmentSaleRecord(r);
+        if (wrSubTab === 'fullpaid') return !!r.purchased && !isInstallmentSaleRecord(r);
+        if (wrSubTab === 'installed') return !!r.purchased && !!r.softwareInstalled;
+        if (wrSubTab === 'not_installed') return !!r.purchased && !r.softwareInstalled;
+        if (wrSubTab === 'present_not_bought') return r.status === 'Attended' && !r.purchased;
+        if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
+        return true;
+      });
+    }
+
     function renderWorkshopReportView() {
-      const modeSel = $('repModeFilter');
-      if (modeSel) {
-        const prevMode = modeSel.value || 'all';
-        const enabledCats = (db.categories || []).filter(c => c.enabled !== false);
-        const mOpts = ['<option value="all">सभी कैटेगरी</option>'].concat(
-          enabledCats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</option>`)
-        );
-        modeSel.innerHTML = mOpts.join('');
-        if (Array.from(modeSel.options).some(o => o.value === prevMode)) modeSel.value = prevMode;
-      }
+      const baseVisible = (db.registrations || []).filter(r => !(session && session.role === 'Dealer' && r.dealerId !== session.id));
 
       const wsSel = $('repWorkshopFilter');
       if (wsSel) {
         const prev = wsSel.value || 'all';
+        const directCnt = baseVisible.filter(isDirectRegistrationRecord).length;
         wsSel.innerHTML =
-          '<option value="all">सभी वर्कशॉप / मास्टर क्लास (' + (db.registrations || []).length + ')</option>' +
+          `<option value="all">सभी वर्कशॉप , क्लास & सीधा रजिस्ट्रेशन (${baseVisible.length})</option>` +
+          `<option value="direct">सीधा रजिस्ट्रेशन / Direct (${directCnt})</option>` +
           sortedWorkshops(db.workshops)
             .map(w => {
-              const cnt = (db.registrations || []).filter(r => r.workshopId === w.id).length;
+              const cnt = baseVisible.filter(r => r.workshopId === w.id).length;
               return `<option value="${esc(w.id)}">[${esc(w.id)}] ${esc(fmtDateIN(w.date))} · ${esc(w.city)}${w.venue ? ' — ' + esc(w.venue.split(',')[0]) : ''} (${cnt})</option>`;
             })
             .join('');
         if (Array.from(wsSel.options).some(o => o.value === prev)) wsSel.value = prev;
       }
 
-      const modeFilter = modeSel ? modeSel.value || 'all' : 'all';
-      const wsFilter = wsSel ? wsSel.value || 'all' : 'all';
-      const scopeRegs = db.registrations.filter(r => {
-        if (session && session.role === 'Dealer' && r.dealerId !== session.id) return false;
-        if (modeFilter !== 'all') {
-          const ws = getWorkshopById(r.workshopId);
-          const rCat = getWorkshopCategory(ws || r);
-          if (!rCat || rCat.id !== modeFilter) return false;
-        }
-        if (wsFilter !== 'all' && r.workshopId !== wsFilter) return false;
-        return true;
-      });
+      const citySel = $('repCityFilter');
+      if (citySel) {
+        const prevCity = citySel.value || 'all';
+        const cities = Array.from(new Set(baseVisible.map(normalizeReportCityLabel).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+        citySel.innerHTML =
+          '<option value="all">शहर (सभी)</option>' +
+          cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (Array.from(citySel.options).some(o => o.value === prevCity)) citySel.value = prevCity;
+      }
 
+      const stateSel = $('repStateFilter');
+      if (stateSel) {
+        const prevState = stateSel.value || 'all';
+        const states = Array.from(new Set(baseVisible.map(r => extractStateFromRecord(r, getWorkshopById(r.workshopId))).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+        stateSel.innerHTML =
+          '<option value="all">राज्य (सभी)</option>' +
+          states.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (Array.from(stateSel.options).some(o => o.value === prevState)) stateSel.value = prevState;
+      }
+
+      const modeSel = $('repModeFilter');
+      if (modeSel) {
+        const prevMode = modeSel.value || 'all';
+        const enabledCats = (db.categories || []).filter(c => c.enabled !== false);
+        const mOpts = ['<option value="all">वर्कशॉप कैटेगरी (सभी)</option>'].concat(
+          enabledCats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</option>`)
+        );
+        modeSel.innerHTML = mOpts.join('');
+        if (Array.from(modeSel.options).some(o => o.value === prevMode)) modeSel.value = prevMode;
+      }
+
+      const scopeRegs = getWorkshopReportScopedRows();
       const total = scopeRegs.length;
       const present = scopeRegs.filter(r => r.status === 'Attended').length;
       const absent = scopeRegs.filter(r => r.status === 'Absent').length;
-      const sold = scopeRegs.filter(r => r.purchased).length;
-      const rev = scopeRegs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
-      const totalBal = scopeRegs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.balanceAmount) || 0), 0);
+      const bookedArr = scopeRegs.filter(r => !!r.purchased);
+      const bookedCnt = bookedArr.length;
+      const emiCnt = bookedArr.filter(isInstallmentSaleRecord).length;
+      const fullPayCnt = bookedCnt - emiCnt;
+      const installedCnt = bookedArr.filter(r => !!r.softwareInstalled).length;
+      const notInstalledCnt = bookedCnt - installedCnt;
+      const presentNotBought = scopeRegs.filter(r => r.status === 'Attended' && !r.purchased).length;
+
+      const presentPct = total > 0 ? ((present / total) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '';
+      const bookedPctBase = present > 0 ? present : total;
+      const bookedPct = bookedPctBase > 0 ? ((bookedCnt / bookedPctBase) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '';
+
+      const kpiItems = [
+        { tab: 'all', title: 'कुल रजिस्ट्रेशन', num: total, pct: '' },
+        { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
+        { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: '' },
+        { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
+        { tab: 'emi', title: 'किश्त पेमेंट', num: emiCnt, pct: '' },
+        { tab: 'fullpaid', title: 'फुल पेमेंट', num: fullPayCnt, pct: '' },
+        { tab: 'installed', title: 'इंस्टॉल सॉफ्टवेयर', num: installedCnt, pct: '' },
+        { tab: 'not_installed', title: 'बिना इंस्टॉल', num: notInstalledCnt, pct: '' }
+      ];
 
       if ($('reportKpiGrid')) {
-        $('reportKpiGrid').innerHTML = `
-        <div class="kpi-box"><div class="kpi-num">${total}</div><div class="kpi-lbl">कुल रजिस्ट्रेशन</div></div>
-        <div class="kpi-box green"><div class="kpi-num">${present}</div><div class="kpi-lbl">उपस्थित (Present)</div></div>
-        <div class="kpi-box red"><div class="kpi-num">${absent}</div><div class="kpi-lbl">अनुपस्थित (Absent)</div></div>
-        <div class="kpi-box blue"><div class="kpi-num">${sold} (${fmtMoney(rev)})</div><div class="kpi-lbl">सॉफ्टवेयर सेल${totalBal > 0 ? ' | EMI बकाया: ' + fmtMoney(totalBal) : ''}</div></div>
-      `;
+        $('reportKpiGrid').innerHTML = kpiItems
+          .map(k => `<button type="button" class="ws-rep-kpi-box${wrSubTab === k.tab ? ' active' : ''}" data-kpi-wrtab="${esc(k.tab)}">
+            <div class="ws-rep-kpi-title">${esc(k.title)}</div>
+            <div class="ws-rep-kpi-num">${k.num}</div>
+            ${k.pct ? `<div class="ws-rep-kpi-pct">${esc(k.pct)}</div>` : ''}
+          </button>`)
+          .join('');
       }
+
+      const bannerEl = $('wsReportUnpurchasedBanner');
+      if (bannerEl) {
+        bannerEl.classList.toggle('active', wrSubTab === 'present_not_bought');
+        bannerEl.innerHTML = `<span class="ws-unpurchased-lbl">उपस्थित किन्तु सॉफ्टवेयर नहीं खरीदा</span><span class="ws-unpurchased-num">${presentNotBought}</span>`;
+      }
+
+      document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-wrtab') === wrSubTab);
+      });
+
+      const fuCountByKey = {};
+      (db.followups || []).forEach(f => {
+        const fk = String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '');
+        if (fk) fuCountByKey[fk] = (fuCountByKey[fk] || 0) + 1;
+      });
 
       const rows = getFilteredWorkshopReportRows();
       const wrap = $('wsReportBody');
       if (!wrap) return;
       if (!rows.length) {
-        wrap.innerHTML = '<p class="muted-note">चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला।</p>';
+        wrap.innerHTML = '<div class="card"><p class="muted-note">चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला।</p></div>';
         return;
       }
 
       wrap.innerHTML = `
-      <div class="rule-alert-note mb-8" style="background:#f0fdf4;border-color:#86efac;color:#14532d;">
-        📋 <strong>रिपोर्ट सूची:</strong> कुल <strong>${rows.length}</strong> रिकॉर्ड प्रदर्शित हो रहे हैं। (किसी भी सदस्य के सामने <strong>✔ / ✖</strong> से उपस्थिति और <strong>💳 सेल</strong> से सॉफ्टवेयर बिक्री सीधे अपडेट करें)
+      <div class="table-scroll">
+        <table class="ws-mockup-table">
+          <thead>
+            <tr>
+              <th style="min-width:170px;">Firm Name</th>
+              <th style="min-width:130px;">Name</th>
+              <th style="min-width:95px;">Mobile No.</th>
+              <th style="min-width:85px;">Type</th>
+              <th style="min-width:65px;">Attendance</th>
+              <th style="min-width:98px;">Software Purchase</th>
+              <th style="min-width:75px;">Booking Amount</th>
+              <th style="min-width:85px;">1st Instalment</th>
+              <th style="min-width:85px;">2nd Instalment</th>
+              <th style="min-width:72px;">Due Amt.</th>
+              <th style="min-width:76px;">Software Install</th>
+              <th style="min-width:82px;">फॉलोअप</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows
+              .map(r => {
+                const ws = getWorkshopById(r.workshopId);
+                const stateNm = extractStateFromRecord(r, ws);
+                const cityNm = normalizeReportCityLabel(r) || (ws && ws.city ? String(ws.city).toUpperCase() : '-');
+                const firmTitle = (r.studio && String(r.studio).trim()) || r.name || '-';
+                const addrText = r.address && normalizeReportCityLabel({ clientCity: r.address }) !== cityNm ? String(r.address).trim() : '';
+
+                const attCode = r.status === 'Attended' ? 'P' : (r.status === 'Absent' ? 'A' : (r.status === 'Rescheduled' ? 'R*' : 'R'));
+                const attCls = r.status === 'Attended' ? 'is-p' : (r.status === 'Absent' ? 'is-a' : (r.status === 'Rescheduled' ? 'is-res' : 'is-r'));
+
+                const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
+                const isEmi = isInstallmentSaleRecord(r);
+                const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
+                const schedPaidSum = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
+                const bookingAmt = r.purchased ? Math.max(0, totalPaid - schedPaidSum) : 0;
+                const balAmt = r.purchased ? Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : (Number(r.finalAmount) || 0) - totalPaid) : 0;
+
+                const fmtInstCell = (inst, extraCount) => {
+                  if (!r.purchased || !isEmi || !inst) return r.purchased ? '-' : '';
+                  const stLabel = inst.paid
+                    ? '<div class="ws-inst-paid">Paid</div>'
+                    : '<div class="ws-inst-due">Due</div>';
+                  const dtShow = fmtDateIN(inst.paid ? (inst.paidDate || inst.dueDate) : inst.dueDate);
+                  return `<div style="font-weight:800;color:#0f172a;">${Math.round(Number(inst.amount) || 0)}</div>${stLabel}<div style="font-size:10.5px;color:#475569;">${esc(dtShow)}</div>${extraCount > 0 ? `<div style="font-size:10px;color:#1d4ed8;">+${extraCount} और</div>` : ''}`;
+                };
+
+                const memberKey = getMemberKeyForReg(r);
+                const fuCount = fuCountByKey[memberKey] || 0;
+
+                return `<tr>
+                  <td class="td-left">
+                    <div class="ws-firm-name">${esc(firmTitle)}</div>
+                    ${addrText ? `<div class="ws-firm-addr">${esc(addrText)}</div>` : ''}
+                    <div class="ws-firm-city">${esc(cityNm)} <span style="font-weight:700;font-size:10.5px;">(${esc(stateNm)})</span></div>
+                  </td>
+                  <td>
+                    <div style="font-weight:700;color:#0f172a;">${esc(String(r.name || '-').toUpperCase())}</div>
+                    <div style="font-size:10.5px;color:#64748b;">${esc(r.workshopId || 'Direct')} · ${esc(fmtDateIN(r.date || r.regDate))}</div>
+                  </td>
+                  <td style="font-weight:700;color:#0f172a;">${esc(r.mobile || '-')}</td>
+                  <td style="font-size:11.5px;font-weight:700;color:#1e293b;">${esc(String(r.businessType || '-').toUpperCase())}</td>
+                  <td>
+                    <div class="ws-att-letter ${attCls}" title="${esc(r.status || 'Registered')}">${esc(attCode)}</div>
+                    <div style="margin-top:4px;display:flex;gap:3px;justify-content:center;">
+                      <button type="button" class="btn btn-sm btn-green" style="padding:1px 5px;font-size:10px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P)">P</button>
+                      <button type="button" class="btn btn-sm btn-red" style="padding:1px 5px;font-size:10px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A)">A</button>
+                    </div>
+                  </td>
+                  <td>
+                    ${r.purchased
+                      ? `<div class="ws-yn-big is-yes">Yes</div><div class="badge ${isEmi ? 'badge-amber' : 'badge-green'}" style="margin-top:3px;font-size:10px;">${isEmi ? '✓ सॉफ्टवेयर खरीदा' : '✓ पूर्ण भुगतान'}</div>`
+                      : `<div class="ws-yn-big is-no">NO</div><button type="button" class="btn btn-sm btn-primary" style="margin-top:3px;padding:2px 6px;font-size:10.5px;" data-open-purch="${esc(r.id)}">💳 सेल</button>`}
+                  </td>
+                  <td style="font-weight:800;font-size:14px;color:#0f172a;">${r.purchased ? Math.round(bookingAmt) : ''}</td>
+                  <td>${fmtInstCell(sched[0], 0)}</td>
+                  <td>${fmtInstCell(sched[1], sched.length > 2 ? sched.length - 2 : 0)}</td>
+                  <td style="font-weight:800;font-size:13.5px;color:${balAmt > 0 ? '#dc2626' : '#0f172a'};">${r.purchased ? (balAmt > 0 ? Math.round(balAmt) : '-') : ''}</td>
+                  <td>
+                    ${r.purchased
+                      ? `<button type="button" data-toggle-sw-install="${esc(r.id)}" title="Software Install स्टेटस बदलें (क्लिक करें)" style="background:none;border:1px dashed #cbd5e1;border-radius:5px;padding:4px 8px;cursor:pointer;">
+                          <span class="ws-yn-big ${r.softwareInstalled ? 'is-yes' : 'is-no'}">${r.softwareInstalled ? 'Yes' : 'NO'}</span>
+                        </button>`
+                      : ''}
+                  </td>
+                  <td>
+                    <button type="button" class="btn-followup-box" data-open-followup="${esc(memberKey)}">
+                      फॉलोअप${fuCount > 0 ? ` (${fuCount})` : ''}
+                    </button>
+                  </td>
+                </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
       </div>
-      <table class="data-table">
-        <thead><tr><th>क्लाइंट</th><th>रजिस्ट्रेशन दि.</th><th>वर्कशॉप / मास्टर क्लास</th><th>उपस्थिति</th><th>सेल / इंस्टॉलमेंट</th><th>एक्शन</th></tr></thead>
-        <tbody>
-          ${rows
-          .map(r => {
-            const ws = getWorkshopById(r.workshopId);
-            const paidAmt = r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) : 0);
-            const balAmt = r.balanceAmount !== undefined ? Number(r.balanceAmount) : 0;
-            const pendingCount = (r.installmentSchedule || []).filter(i => !i.paid).length;
-            const regDtIso = r.regDate || (r.createdAt || '').slice(0, 10);
-            const regTmStr = String(r.createdAt || '').includes('T') ? String(r.createdAt).slice(11, 16) : '';
-            return `<tr>
-              <td><strong>${esc(r.name)}</strong><br><span class="muted-note">${esc(r.mobile || 'मोबाइल दर्ज नहीं')} · ${esc(r.clientCity)}</span>${r.address && r.address !== r.clientCity ? `<br><span class="muted-note">📍 ${esc(r.address)}</span>` : ''}${r.businessType ? `<br><span class="muted-note">💼 ${esc(r.businessType)}</span>` : ''}</td>
-              <td><strong>${esc(fmtDateIN(regDtIso) || '-')}</strong>${regTmStr ? `<br><span class="muted-note">🕒 ${esc(regTmStr)}</span>` : ''}</td>
-              <td><span class="badge badge-blue">${esc(r.workshopId || 'WS')}</span> <strong>${esc(ws ? ws.title : modeHindi(r.mode))}</strong><br><span class="muted-note">${esc(r.city)} (${esc(fmtDateIN(r.date))})</span></td>
-              <td>${statusBadge(r)}</td>
-              <td>${r.purchased
-                ? `<strong>${fmtMoney(r.finalAmount)}</strong>` +
-                  (balAmt > 0 ? `<br><span class="badge badge-amber">प्राप्त: ${fmtMoney(paidAmt)} | बकाया: ${fmtMoney(balAmt)} (${pendingCount} किस्त)</span>` : '<br><span class="badge badge-green">पूर्ण भुगतान</span>') +
-                  `<br><code>${esc(r.licenseKey)}</code>`
-                : 'खरीद बाकी'}</td>
-              <td class="table-actions">
-                <button type="button" class="btn btn-sm btn-green" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित मार्क करें">✔</button>
-                <button type="button" class="btn btn-sm btn-red" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित मार्क करें">✖</button>
-                <button type="button" class="btn btn-sm btn-outline-blue" data-open-pass="${esc(r.id)}">🎫 पास</button>
-                <button type="button" class="btn btn-sm btn-outline-blue" data-open-resched="${esc(r.id)}">↻ री-शेड्यूल</button>
-                ${!r.purchased ? `<button type="button" class="btn btn-sm btn-primary" data-open-purch="${esc(r.id)}">💳 सेल</button>` : ''}
-              </td>
-            </tr>`;
-          })
-          .join('')}
-        </tbody>
-      </table>
     `;
+    }
+
+    function getMemberActivityGroups() {
+      const visibleRegs = (db.registrations || []).filter(r => !(session && session.role === 'Dealer' && r.dealerId !== session.id));
+      const groupsMap = {};
+      visibleRegs.forEach(r => {
+        const key = getMemberKeyForReg(r);
+        if (!groupsMap[key]) {
+          groupsMap[key] = {
+            memberKey: key,
+            mobile: String(r.mobile || '').replace(/\D/g, '').slice(-10) || String(r.mobile || ''),
+            name: r.name || '-',
+            studio: r.studio || '',
+            businessType: r.businessType || '',
+            address: r.address || '',
+            city: normalizeReportCityLabel(r) || '-',
+            state: extractStateFromRecord(r, getWorkshopById(r.workshopId)),
+            email: r.email || '',
+            regs: []
+          };
+        }
+        const g = groupsMap[key];
+        if (!g.studio && r.studio) g.studio = r.studio;
+        if (!g.businessType && r.businessType) g.businessType = r.businessType;
+        if (!g.address && r.address) g.address = r.address;
+        if (!g.email && r.email) g.email = r.email;
+        if (g.city === '-') g.city = normalizeReportCityLabel(r) || '-';
+        g.regs.push(r);
+      });
+
+      const fuMap = {};
+      (db.followups || []).forEach(f => {
+        const fk = String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '');
+        if (!fk) return;
+        if (!fuMap[fk]) fuMap[fk] = [];
+        fuMap[fk].push(f);
+      });
+
+      return Object.values(groupsMap)
+        .map(g => {
+          const sortedRegs = g.regs.slice().sort((a, b) => {
+            const da = normalizeExcelDate(a.regDate || a.createdAt || a.date) || '9999-12-31';
+            const dbDt = normalizeExcelDate(b.regDate || b.createdAt || b.date) || '9999-12-31';
+            return da.localeCompare(dbDt);
+          });
+          const firstReg = sortedRegs[0] || {};
+          const wsSorted = g.regs.slice().sort((a, b) => (a.date || '9999-12-31').localeCompare(b.date || '9999-12-31'));
+          const firstWsReg = wsSorted[0] || {};
+          const firstWsObj = getWorkshopById(firstWsReg.workshopId);
+
+          const attendedCount = g.regs.filter(x => x.status === 'Attended').length;
+          const purchasedRegs = g.regs.filter(x => !!x.purchased);
+          const primaryPurch = purchasedRegs[0] || null;
+          const isPurchased = purchasedRegs.length > 0;
+          const isInstalled = purchasedRegs.some(x => !!x.softwareInstalled);
+          const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
+          const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
+          const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+
+          return Object.assign(g, {
+            regs: wsSorted,
+            firstRegDate: normalizeExcelDate(firstReg.regDate || firstReg.createdAt || firstReg.date),
+            firstWorkshopLabel: firstWsReg.workshopId
+              ? `${fmtDateIN(firstWsReg.date || (firstWsObj && firstWsObj.date))} · ${normalizeReportCityLabel(firstWsReg) || (firstWsObj && firstWsObj.city) || firstWsReg.workshopId}`
+              : (firstWsReg.date ? fmtDateIN(firstWsReg.date) : '-'),
+            attendedCount,
+            isPurchased,
+            isInstalled,
+            primaryPurch,
+            totalPaid,
+            totalDue,
+            logs,
+            latestLog: logs[0] || null
+          });
+        })
+        .sort((a, b) => {
+          const fuDiff = b.logs.length - a.logs.length;
+          if (fuDiff !== 0) return fuDiff;
+          return (a.name || '').localeCompare(b.name || '');
+        });
+    }
+
+    function renderFollowupReportView() {
+      const groups = getMemberActivityGroups();
+      const totalMembers = groups.length;
+      const pendingBuy = groups.filter(g => !g.isPurchased).length;
+      const pendingInstall = groups.filter(g => g.isPurchased && !g.isInstalled).length;
+      const totalCalls = groups.reduce((s, g) => s + g.logs.length, 0);
+      const multiWs = groups.filter(g => g.regs.length > 1).length;
+
+      if ($('followupKpiGrid')) {
+        $('followupKpiGrid').innerHTML = `
+          <div class="kpi-box"><div class="kpi-num">${totalMembers}</div><div class="kpi-lbl">कुल मेंबर्स</div></div>
+          <div class="kpi-box amber"><div class="kpi-num">${pendingBuy}</div><div class="kpi-lbl">सॉफ्टवेयर खरीद बाकी</div></div>
+          <div class="kpi-box red"><div class="kpi-num">${pendingInstall}</div><div class="kpi-lbl">इंस्टॉलेशन बाकी</div></div>
+          <div class="kpi-box blue"><div class="kpi-num">${totalCalls}</div><div class="kpi-lbl">कुल फॉलोअप / कॉल</div></div>
+          <div class="kpi-box green"><div class="kpi-num">${multiWs}</div><div class="kpi-lbl">1+ वर्कशॉप अटेंड/रजि.</div></div>
+        `;
+      }
+
+      const q = ($('followupSearchInput')?.value || '').trim().toLowerCase();
+      const lf = $('followupListFilter')?.value || 'all';
+      const filtered = groups.filter(g => {
+        if (lf === 'pending_buy' && g.isPurchased) return false;
+        if (lf === 'pending_install' && !(g.isPurchased && !g.isInstalled)) return false;
+        if (lf === 'has_logs' && g.logs.length === 0) return false;
+        if (lf === 'purchased' && !g.isPurchased) return false;
+        if (q) {
+          const hay = [g.name, g.mobile, g.studio, g.city, g.state, g.businessType].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const selEl = $('followupMemberSelect');
+      if (selEl) {
+        const listForSelect = filtered.length ? filtered : groups;
+        selEl.innerHTML =
+          '<option value="">-- मेंबर चुनें (' + listForSelect.length + ') --</option>' +
+          listForSelect
+            .map(g => `<option value="${esc(g.memberKey)}">${esc(g.name)}${g.mobile ? ' · ' + esc(g.mobile) : ''}${g.studio ? ' (' + esc(g.studio) + ')' : ''}${g.logs.length ? ' [' + g.logs.length + ' कॉल]' : ''}</option>`)
+            .join('');
+      }
+
+      let activeGroup = groups.find(g => g.memberKey === selectedFollowupMemberKey) || null;
+      if (!activeGroup && filtered.length) {
+        activeGroup = filtered[0];
+        selectedFollowupMemberKey = activeGroup.memberKey;
+      }
+      if (selEl && activeGroup && Array.from(selEl.options).some(o => o.value === activeGroup.memberKey)) {
+        selEl.value = activeGroup.memberKey;
+      }
+
+      const detailWrap = $('followupDetailPanel');
+      if (detailWrap) {
+        if (!activeGroup) {
+          detailWrap.innerHTML = '<div class="card"><p class="muted-note">कोई मेंबर उपलब्ध नहीं है।</p></div>';
+        } else {
+          const g = activeGroup;
+          const waNum = g.mobile ? ('91' + g.mobile) : '';
+          const todayIso = getTodayIsoLocal();
+          detailWrap.innerHTML = `
+            <div class="fu-shell-card">
+              <div class="fu-head-banner">
+                <div>
+                  <div style="font-size:17px;font-weight:800;color:#0f172a;">${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}</div>
+                  <div style="font-size:12.5px;color:#334155;font-weight:700;margin-top:2px;">
+                    📱 ${esc(g.mobile || '-')} · 📍 ${esc(g.city)} (${esc(g.state)})${g.businessType ? ' · 💼 ' + esc(g.businessType) : ''}
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
+                  ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
+                </div>
+              </div>
+
+              <div class="fu-milestone-grid">
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">पहला रजिस्ट्रेशन</div>
+                  <div class="fu-mini-val">${esc(fmtDateIN(g.firstRegDate))}</div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">पहली वर्कशॉप</div>
+                  <div class="fu-mini-val" style="font-size:12.5px;">${esc(g.firstWorkshopLabel)}</div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">कुल वर्कशॉप (उपस्थित)</div>
+                  <div class="fu-mini-val">${g.regs.length} <span style="color:#16a34a;font-size:13px;">(P: ${g.attendedCount})</span></div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">सॉफ्टवेयर स्थिति</div>
+                  <div class="fu-mini-val" style="color:${g.isPurchased ? '#16a34a' : '#dc2626'};">
+                    ${g.isPurchased ? `खरीदा (${fmtMoney(g.primaryPurch.finalAmount || g.totalPaid)})` : 'खरीद बाकी'}
+                  </div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">इंस्टॉल स्टेटस</div>
+                  <div class="fu-mini-val" style="color:${g.isInstalled ? '#16a34a' : (g.isPurchased ? '#dc2626' : '#64748b')};">
+                    ${g.isPurchased ? (g.isInstalled ? 'Yes (Installed)' : 'NO (Pending)') : '-'}
+                  </div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">कुल फॉलोअप / कॉल</div>
+                  <div class="fu-mini-val" style="color:#113b94;">${g.logs.length} बार</div>
+                </div>
+              </div>
+
+              <div class="fu-two-col">
+                <div class="fu-panel-box">
+                  <h4 class="fu-panel-title">🗓️ वर्कशॉप व सॉफ्टवेयर सफर (${g.regs.length})</h4>
+                  <div class="table-scroll">
+                    <table class="ws-mockup-table">
+                      <thead>
+                        <tr>
+                          <th>रजि. दि.</th>
+                          <th>वर्कशॉप / शहर</th>
+                          <th>उपस्थिति</th>
+                          <th>सॉफ्टवेयर / पेमेंट</th>
+                          <th>इंस्टॉल</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${g.regs.map(r => {
+                          const ws = getWorkshopById(r.workshopId);
+                          const pPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
+                          const pDue = r.purchased ? Number(r.balanceAmount) || 0 : 0;
+                          const attTxt = r.status === 'Attended' ? '<span class="ws-yn-big is-yes">P</span>' : (r.status === 'Absent' ? '<span class="ws-yn-big is-no">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
+                          return `<tr>
+                            <td>${esc(fmtDateIN(r.regDate || (r.createdAt || '').slice(0, 10) || r.date))}</td>
+                            <td class="td-left"><strong>${esc(r.workshopId || 'Direct')}</strong><br><span style="font-size:11px;color:#475569;">${esc(fmtDateIN(r.date))} · ${esc((ws && ws.city) || r.city || '-')}</span></td>
+                            <td>${attTxt}</td>
+                            <td>${r.purchased ? `<span class="ws-yn-big is-yes">Yes</span><br><span style="font-size:11px;">Paid: ${Math.round(pPaid)}${pDue > 0 ? ' · Due: ' + Math.round(pDue) : ''}</span>` : '<span class="ws-yn-big is-no">NO</span>'}</td>
+                            <td>${r.purchased ? `<button type="button" data-toggle-sw-install="${esc(r.id)}" style="background:none;border:1px dashed #cbd5e1;border-radius:4px;padding:2px 6px;cursor:pointer;"><span class="ws-yn-big ${r.softwareInstalled ? 'is-yes' : 'is-no'}">${r.softwareInstalled ? 'Yes' : 'NO'}</span></button>` : '-'}</td>
+                          </tr>`;
+                        }).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="fu-panel-box">
+                  <h4 class="fu-panel-title">📞 नया फॉलोअप दर्ज करें व कॉल हिस्ट्री</h4>
+                  <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin-bottom:10px;">
+                    <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
+                    <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
+                    <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
+                    <div class="grid-3 gap-8">
+                      <select id="fuTypeSelect" required>
+                        <option value="Call">📞 फोन कॉल (Call)</option>
+                        <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
+                        <option value="Demo">💻 सॉफ्टवेयर डेमो</option>
+                        <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
+                        <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
+                      </select>
+                      <select id="fuOutcomeSelect" required>
+                        <option value="Positive / Interested">👍 पॉजिटिव / इंटरेस्टेड</option>
+                        <option value="Callback Requested">🔁 दोबारा कॉल करना है</option>
+                        <option value="Next Workshop">📅 अगली वर्कशॉप आएंगे</option>
+                        <option value="EMI Discussed">💳 किश्त प्लान पूछा</option>
+                        <option value="No Response">📵 फोन नहीं उठाया</option>
+                        <option value="Not Interested">❌ अभी नहीं चाहिए</option>
+                        <option value="Purchased / Done">✅ खरीदारी / कार्य पूर्ण</option>
+                      </select>
+                      <input type="date" id="fuNextDateInput" title="अगला फॉलोअप दिनांक" value="${esc(todayIso)}" />
+                    </div>
+                    <div style="display:flex;gap:8px;margin-top:8px;">
+                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें (जैसे: अगले हफ्ते डेमो लेना है)..." style="flex:1;" />
+                      <button type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
+                    </div>
+                  </form>
+
+                  <div class="table-scroll" style="max-height:260px;">
+                    ${g.logs.length
+                      ? `<table class="ws-mockup-table">
+                          <thead><tr><th>दिनांक</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th>अगली दि.</th><th>हटाएं</th></tr></thead>
+                          <tbody>
+                            ${g.logs.map(log => `<tr>
+                              <td><strong>${esc(fmtDateIN(log.date))}</strong><br><span style="font-size:10px;color:#64748b;">${esc(log.time || '')}</span></td>
+                              <td><span class="badge badge-blue">${esc(log.type || 'Call')}</span></td>
+                              <td style="font-weight:700;font-size:11.5px;">${esc(log.outcome || '-')}</td>
+                              <td class="td-left" style="font-size:12px;">${esc(log.note || '-')}</td>
+                              <td style="font-size:11.5px;">${esc(log.nextDate ? fmtDateIN(log.nextDate) : '-')}</td>
+                              <td><button type="button" class="btn btn-sm btn-red" style="padding:2px 6px;" data-del-followup="${esc(log.id)}">🗑</button></td>
+                            </tr>`).join('')}
+                          </tbody>
+                        </table>`
+                      : '<p class="muted-note" style="margin:6px 0;">इस मेंबर का अभी तक कोई फॉलोअप कॉल दर्ज नहीं हुआ है। ऊपर फॉर्म से पहला फॉलोअप जोड़ें।</p>'}
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+        }
+      }
+
+      const dirWrap = $('followupDirectoryWrap');
+      if (dirWrap) {
+        if (!filtered.length) {
+          dirWrap.innerHTML = '<div class="card"><p class="muted-note">चयनित खोज में कोई मेंबर नहीं मिला।</p></div>';
+          return;
+        }
+        dirWrap.innerHTML = `
+          <div class="fu-panel-box">
+            <h4 class="fu-panel-title">📋 सभी मेंबर्स की एक्टिविटी सूची (${filtered.length})</h4>
+            <div class="table-scroll">
+              <table class="ws-mockup-table">
+                <thead>
+                  <tr>
+                    <th>मेंबर / स्टूडियो</th>
+                    <th>मोबाइल व शहर</th>
+                    <th>पहला रजि.</th>
+                    <th>वर्कशॉप</th>
+                    <th>सॉफ्टवेयर</th>
+                    <th>फॉलोअप कॉल्स</th>
+                    <th>अंतिम जवाब</th>
+                    <th>एक्शन</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${filtered.map(g => {
+                    const isActive = activeGroup && activeGroup.memberKey === g.memberKey;
+                    return `<tr style="${isActive ? 'background:#eff6ff;' : ''}">
+                      <td class="td-left"><strong>${esc(g.name)}</strong>${g.studio ? `<br><span style="font-size:11px;color:#475569;">${esc(g.studio)}</span>` : ''}</td>
+                      <td><strong>${esc(g.mobile || '-')}</strong><br><span style="font-size:11px;color:#dc2626;">${esc(g.city)} (${esc(g.state)})</span></td>
+                      <td>${esc(fmtDateIN(g.firstRegDate))}</td>
+                      <td><strong>${g.regs.length}</strong> <span style="color:#16a34a;font-size:11px;">(P:${g.attendedCount})</span></td>
+                      <td>${g.isPurchased ? `<span class="ws-yn-big is-yes">Yes</span><br><span style="font-size:10.5px;">Install: ${g.isInstalled ? 'Yes' : 'NO'}</span>` : '<span class="ws-yn-big is-no">NO</span>'}</td>
+                      <td><strong>${g.logs.length} बार</strong></td>
+                      <td class="td-left" style="font-size:11.5px;">${g.latestLog ? `<strong>${esc(fmtDateIN(g.latestLog.date))}</strong> · ${esc(g.latestLog.outcome)}<br><span style="color:#475569;">${esc(g.latestLog.note)}</span>` : '<span class="muted-note">-</span>'}</td>
+                      <td><button type="button" class="btn-followup-box" data-select-fu-member="${esc(g.memberKey)}">देखें / कॉल दर्ज</button></td>
+                    </tr>`;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
     }
 
     function renderStaffReportView() {
@@ -6772,7 +7288,7 @@
       if (headKey === 'registrations') {
         return normalizeExcelDate(item.regDate || (item.createdAt || '').slice(0, 10) || item.date);
       }
-      if (headKey === 'tokenBookings' || headKey === 'helpRequests') {
+      if (headKey === 'tokenBookings' || headKey === 'helpRequests' || headKey === 'followups') {
         return normalizeExcelDate(item.date || (item.createdAt || '').slice(0, 10));
       }
       return normalizeExcelDate(item.date || (item.createdAt || '').slice(0, 10));
@@ -6832,7 +7348,8 @@
       view_m_staff: 'Master: Staff',
       view_m_admin: 'Master: Admin Users',
       view_m_permissions: 'Master: Role Permissions',
-      view_r_workshop: 'Report: Workshop & Master Class Report',
+      view_r_workshop: 'Report: Registration & Sales Report',
+      view_r_followup: 'Report: Follow-up & Member Activity History',
       view_r_staff: 'Report: Staff Report',
       view_r_financial: 'Report: Financial Position & Share',
       view_r_ledger: 'Report: Dealer & Promoter Ledger',
@@ -6945,14 +7462,14 @@
         dated: true,
         getRows(bounds) {
           const list = filterListByBounds('registrations', db.registrations, bounds);
-          const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
+          const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
           const rows = list.map(r => {
             const ws = getWorkshopById(r.workshopId);
             return [
               r.id || '', normalizeExcelDate(r.regDate || r.createdAt), r.name || '', r.mobile || '', r.clientCity || '', r.address || '', r.email || '', r.studio || '', r.businessType || '',
               r.workshopId || '', ws ? ws.title : '', r.mode || '', r.city || '', r.date || '', r.time || '',
               r.userId || r.mobile || '', r.pin || '', r.status || 'Registered', r.attendanceMethod || '',
-              r.checkinAt || '', !!r.purchased, Number(r.finalAmount) || 0,
+              r.checkinAt || '', !!r.purchased, !!r.softwareInstalled, Number(r.finalAmount) || 0,
               r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) || 0 : 0),
               Number(r.balanceAmount) || 0, r.payMode || '', r.dealerId || '', Number(r.commissionAmount) || 0,
               r.licenseKey || '', r.rescheduledFrom || '', r.note || '', r.createdAt || '',
@@ -6997,6 +7514,7 @@
               attendanceMethod: String(rec.AttendanceMethod || '').trim(),
               checkinAt: String(rec.CheckinAt || '').trim(),
               purchased,
+              softwareInstalled: toBoolVal(rec.SoftwareInstalled),
               finalAmount,
               paidAmount: rec.PaidAmount !== '' && rec.PaidAmount !== undefined ? toNumVal(rec.PaidAmount, finalAmount) : (purchased ? finalAmount : 0),
               balanceAmount: toNumVal(rec.BalanceAmount, 0),
@@ -7574,19 +8092,58 @@
         }
       },
       {
+        key: 'followups',
+        group: 'report',
+        sheetName: 'Member_Followups',
+        aliases: ['member_followups', 'followups', 'followup'],
+        enLabel: 'Member Follow-up History',
+        label: '📞 फॉलोअप व मेंबर एक्टिविटी',
+        dated: true,
+        restorable: true,
+        getRows(bounds) {
+          const list = filterListByBounds('followups', db.followups, bounds);
+          const headers = ['ID', 'MemberKey', 'Mobile', 'MemberName', 'Date', 'Time', 'Type', 'Outcome', 'NextDate', 'Note', 'CreatedBy', 'CreatedAt'];
+          const rows = list.map(f => [
+            f.id || '', f.memberKey || '', f.mobile || '', f.memberName || '',
+            f.date || '', f.time || '', f.type || 'Call', f.outcome || '',
+            f.nextDate || '', f.note || '', f.createdBy || '', f.createdAt || ''
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('FU-' + Date.now() + '-' + i)).trim(),
+            memberKey: String(rec.MemberKey || String(rec.Mobile || '').replace(/\D/g, '').slice(-10)).trim(),
+            mobile: String(rec.Mobile || '').replace(/\D/g, '').slice(-10),
+            memberName: String(rec.MemberName || '').trim(),
+            date: normalizeExcelDate(rec.Date) || getTodayIsoLocal(),
+            time: String(rec.Time || '').trim(),
+            type: String(rec.Type || 'Call').trim(),
+            outcome: String(rec.Outcome || '').trim(),
+            nextDate: normalizeExcelDate(rec.NextDate) || '',
+            note: String(rec.Note || '').trim(),
+            createdBy: String(rec.CreatedBy || '').trim(),
+            createdAt: String(rec.CreatedAt || new Date().toISOString()).trim()
+          }));
+          const filtered = filterListByBounds('followups', mapped, bounds);
+          db.followups = mergeOrReplaceArray(db.followups, filtered, bounds, mode, 'followups', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
         key: 'report_workshop',
         group: 'report',
-        sheetName: 'Report_Workshop',
+        sheetName: 'Report_Registration_Sales',
         aliases: [],
-        enLabel: 'Report: Workshop & Master Class',
-        label: '📋 रिपोर्ट: वर्कशॉप व मास्टर क्लास',
+        enLabel: 'Report: Registration & Sales',
+        label: '📋 रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट',
         dated: true,
         reportOnly: true,
         getRows(bounds) {
           const list = filterListByBounds('registrations', db.registrations, bounds);
           return {
-            headers: ['RegID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'BusinessType', 'Email', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Status', 'Purchased', 'FinalAmount', 'LicenseKey'],
-            rows: list.map(r => [r.id, normalizeExcelDate(r.regDate || r.createdAt), r.name, r.mobile, r.clientCity || '', r.address || '', r.businessType || '', r.email || '', r.mode, r.city, r.date, r.status, r.purchased ? 'Yes' : 'No', Number(r.finalAmount) || 0, r.licenseKey || ''])
+            headers: ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'BusinessType', 'WorkshopID', 'Attendance', 'Purchased', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'SoftwareInstalled', 'LicenseKey'],
+            rows: list.map(r => [r.id, normalizeExcelDate(r.regDate || r.createdAt), r.studio || '', r.name, r.mobile, r.clientCity || '', extractStateFromRecord(r, getWorkshopById(r.workshopId)), r.businessType || '', r.workshopId || 'Direct', r.status, r.purchased ? 'Yes' : 'No', Number(r.finalAmount) || 0, r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) || 0 : 0), Number(r.balanceAmount) || 0, r.purchased ? (r.softwareInstalled ? 'Yes' : 'No') : '', r.licenseKey || ''])
           };
         }
       },
@@ -8357,11 +8914,22 @@
       let filename = 'export.csv';
 
       if (kind === 'workshop') {
-        headers = ['RegID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'BusinessType', 'Email', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Status', 'Purchased', 'Amount', 'LicenseKey'];
-        rows = getFilteredWorkshopReportRows().map(r => [
-          r.id, normalizeExcelDate(r.regDate || r.createdAt), r.name, r.mobile, r.clientCity, r.address || '', r.businessType || '', r.email, r.mode, r.city, r.date, r.status, r.purchased ? 'Yes' : 'No', r.finalAmount, r.licenseKey
-        ]);
-        filename = 'workshop-report.csv';
+        headers = ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
+        rows = getFilteredWorkshopReportRows().map(r => {
+          const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
+          const schedPaid = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
+          const totPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
+          const bookAmt = r.purchased ? Math.max(0, totPaid - schedPaid) : 0;
+          return [
+            r.id, normalizeExcelDate(r.regDate || r.createdAt), r.studio || '', r.name, r.mobile,
+            r.clientCity || r.city || '', extractStateFromRecord(r, getWorkshopById(r.workshopId)),
+            r.businessType || '', r.workshopId || 'Direct', r.date || '', r.status || 'Registered',
+            r.purchased ? 'Yes' : 'NO', r.purchased ? Math.round(bookAmt) : '',
+            r.purchased ? Math.round(totPaid) : '', r.purchased ? Math.round(Number(r.balanceAmount) || 0) : '',
+            r.purchased ? (r.softwareInstalled ? 'Yes' : 'NO') : '', r.licenseKey || ''
+          ];
+        });
+        filename = 'registration-sales-report.csv';
       } else if (kind === 'financial') {
         headers = ['Date', 'WorkshopCity', 'Registrations', 'Attended', 'SalesAmount', 'Expenses'];
         rows = sortedWorkshops(db.workshops).map(w => {
@@ -9417,9 +9985,55 @@
         });
       });
       $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
-      $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
       $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
+      $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
+      $('repStateFilter')?.addEventListener('change', renderWorkshopReportView);
+      $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
       $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
+
+      $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
+      $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
+      $('followupMemberSelect')?.addEventListener('change', e => {
+        selectedFollowupMemberKey = e.target.value || '';
+        renderFollowupReportView();
+      });
+
+      document.addEventListener('submit', e => {
+        if (e.target && e.target.id === 'followupAddForm') {
+          e.preventDefault();
+          const memberKey = ($('fuTargetKey')?.value || '').trim();
+          const mobile = ($('fuTargetMobile')?.value || '').trim();
+          const memberName = ($('fuTargetName')?.value || '').trim();
+          const type = $('fuTypeSelect')?.value || 'Call';
+          const outcome = $('fuOutcomeSelect')?.value || 'Positive / Interested';
+          const nextDate = $('fuNextDateInput')?.value || '';
+          const note = ($('fuNoteInput')?.value || '').trim();
+          if (!memberKey || !note) return;
+          if (!Array.isArray(db.followups)) db.followups = [];
+          const now = new Date();
+          const nowDate = getTodayIsoLocal();
+          const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          db.followups.push({
+            id: nextId('FU', db.followups),
+            memberKey,
+            mobile,
+            memberName,
+            date: nowDate,
+            time: nowTime,
+            type,
+            outcome,
+            nextDate,
+            note,
+            createdBy: (session && (session.name || session.userId)) || 'Admin',
+            createdAt: now.toISOString()
+          });
+          selectedFollowupMemberKey = memberKey;
+          saveDB();
+          renderFollowupReportView();
+          flashScreen('save');
+          showToast('✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
+        }
+      });
 
       // Settings, 5-Tab System Admin, Maintenance, Backup, Restore & Selective Deletion
       $('adminSettingsForm')?.addEventListener('submit', e => {
@@ -10558,6 +11172,63 @@
 
         if (target.closest('[data-print]')) {
           window.print();
+          return;
+        }
+
+        const kpiWrBtn = target.closest('[data-kpi-wrtab]');
+        if (kpiWrBtn) {
+          wrSubTab = kpiWrBtn.getAttribute('data-kpi-wrtab') || 'all';
+          renderWorkshopReportView();
+          return;
+        }
+
+        if (target.closest('#wsReportUnpurchasedBanner')) {
+          wrSubTab = wrSubTab === 'present_not_bought' ? 'all' : 'present_not_bought';
+          renderWorkshopReportView();
+          return;
+        }
+
+        const swInstBtn = target.closest('[data-toggle-sw-install]');
+        if (swInstBtn) {
+          const rid = swInstBtn.getAttribute('data-toggle-sw-install');
+          const reg = (db.registrations || []).find(r => r.id === rid);
+          if (reg) {
+            reg.softwareInstalled = !reg.softwareInstalled;
+            saveDB();
+            if (currentView === 'r-workshop') renderWorkshopReportView();
+            if (currentView === 'r-followup') renderFollowupReportView();
+            flashScreen('edit');
+            showToast('✔ सॉफ्टवेयर इंस्टॉल स्टेटस अपडेट हो गया: ' + (reg.softwareInstalled ? 'Yes (Installed)' : 'NO'));
+          }
+          return;
+        }
+
+        const openFuBtn = target.closest('[data-open-followup]');
+        if (openFuBtn) {
+          selectedFollowupMemberKey = openFuBtn.getAttribute('data-open-followup') || '';
+          navigateTo('r-followup');
+          return;
+        }
+
+        const selFuBtn = target.closest('[data-select-fu-member]');
+        if (selFuBtn) {
+          selectedFollowupMemberKey = selFuBtn.getAttribute('data-select-fu-member') || '';
+          renderFollowupReportView();
+          $('followupDetailPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return;
+        }
+
+        const delFuBtn = target.closest('[data-del-followup]');
+        if (delFuBtn) {
+          const fid = delFuBtn.getAttribute('data-del-followup');
+          askConfirm('क्या आप यह फॉलोअप लॉग हटाना चाहते हैं?', () => {
+            db.followups = (db.followups || []).filter(f => f.id !== fid);
+            saveDB();
+            renderFollowupReportView();
+            flashScreen('delete');
+            showToast('फ़ॉलोअप रिकॉर्ड हटाया गया।');
+          });
+          return;
         }
       });
 

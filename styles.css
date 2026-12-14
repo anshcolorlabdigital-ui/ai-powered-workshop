@@ -3511,3 +3511,290 @@ body.action-flash-delete .theme-card {
   background: #fef9c3 !important;
   outline: 2px solid #f59e0b;
 }
+
+/* ==================== BOXED REGISTRATION & SALES REPORT + FOLLOW-UP UI ==================== */
+.ws-rep-filter-bar {
+  display: grid;
+  grid-template-columns: 1.8fr 1fr 1fr 1.1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.ws-rep-filter-bar select,
+.ws-rep-filter-bar input {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1.5px solid #64748b;
+  border-radius: 6px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.ws-rep-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ws-rep-kpi-box {
+  background: #ffffff;
+  border: 1.5px solid #475569;
+  border-radius: 7px;
+  padding: 8px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+
+.ws-rep-kpi-box:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 8px rgba(15, 23, 42, 0.12);
+}
+
+.ws-rep-kpi-box.active {
+  border-color: var(--royal-blue);
+  background: #eff6ff;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.25);
+}
+
+.ws-rep-kpi-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #334155;
+  line-height: 1.2;
+}
+
+.ws-rep-kpi-num {
+  font-size: 24px;
+  font-weight: 800;
+  color: #0f172a;
+  line-height: 1.15;
+  margin-top: 3px;
+}
+
+.ws-rep-kpi-pct {
+  font-size: 12px;
+  font-weight: 800;
+  color: #dc2626;
+  margin-top: 1px;
+}
+
+.ws-unpurchased-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.ws-unpurchased-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: #fef9c3;
+  border: 1.5px solid #dc2626;
+  border-radius: 6px;
+  padding: 6px 14px;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(185, 28, 28, 0.1);
+}
+
+.ws-unpurchased-banner.active {
+  box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.35);
+}
+
+.ws-unpurchased-lbl {
+  font-size: 15px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.ws-unpurchased-num {
+  display: inline-block;
+  min-width: 44px;
+  text-align: center;
+  background: #ffffff;
+  border: 1.5px solid #475569;
+  border-radius: 4px;
+  padding: 2px 10px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #dc2626;
+}
+
+.ws-mockup-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #ffffff;
+  border: 1.5px solid #475569;
+  font-size: 12.5px;
+}
+
+.ws-mockup-table thead th {
+  background: #fef9c3;
+  color: #0f172a;
+  font-weight: 800;
+  padding: 8px 6px;
+  border: 1px solid #94a3b8;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.2;
+}
+
+.ws-mockup-table tbody td {
+  padding: 8px 6px;
+  border: 1px solid #cbd5e1;
+  vertical-align: middle;
+  text-align: center;
+}
+
+.ws-mockup-table tbody td.td-left {
+  text-align: left;
+}
+
+.ws-firm-name {
+  font-weight: 800;
+  color: #0f172a;
+  font-size: 13px;
+}
+
+.ws-firm-addr {
+  font-size: 11px;
+  color: #475569;
+  line-height: 1.25;
+}
+
+.ws-firm-city {
+  font-weight: 800;
+  color: #dc2626;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
+.ws-att-letter {
+  font-size: 20px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.ws-att-letter.is-p { color: #16a34a; }
+.ws-att-letter.is-a { color: #dc2626; }
+.ws-att-letter.is-r { color: #1d4ed8; }
+.ws-att-letter.is-res { color: #d97706; }
+
+.ws-yn-big {
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.ws-yn-big.is-yes { color: #16a34a; }
+.ws-yn-big.is-no { color: #dc2626; }
+
+.ws-inst-paid { color: #16a34a; font-weight: 800; font-size: 11.5px; }
+.ws-inst-due { color: #dc2626; font-weight: 800; font-size: 11.5px; }
+
+.btn-followup-box {
+  background: #fae0e0;
+  border: 1.5px solid #94a3b8;
+  color: #111827;
+  border-radius: 5px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.btn-followup-box:hover {
+  background: #fecaca;
+  border-color: #dc2626;
+}
+
+/* Follow-up & Member Activity History Boxes */
+.fu-shell-card {
+  background: #ffffff;
+  border: 1.5px solid #475569;
+  border-radius: 9px;
+  padding: 14px;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+}
+
+.fu-head-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: #fef9c3;
+  border: 1.5px solid #94a3b8;
+  border-radius: 7px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.fu-milestone-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.fu-mini-box {
+  background: #f8fafc;
+  border: 1.5px solid #64748b;
+  border-radius: 7px;
+  padding: 8px 6px;
+  text-align: center;
+}
+
+.fu-mini-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: #475569;
+}
+
+.fu-mini-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: #0f172a;
+  margin-top: 3px;
+}
+
+.fu-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.fu-panel-box {
+  background: #ffffff;
+  border: 1.5px solid #94a3b8;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.fu-panel-title {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 800;
+  color: #113b94;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 5px;
+}
+
+@media (max-width: 1100px) {
+  .ws-rep-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .fu-milestone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .fu-two-col { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 700px) {
+  .ws-rep-filter-bar { grid-template-columns: 1fr !important; }
+  .ws-rep-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fu-milestone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
