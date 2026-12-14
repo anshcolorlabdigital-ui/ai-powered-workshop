@@ -35,6 +35,7 @@
     'm-partner': 'view_m_partner',
     'm-staff': 'view_m_staff',
     'm-admin': 'view_m_admin',
+    'm-member': 'view_m_member',
     'm-permissions': 'view_m_permissions',
     'r-workshop': 'view_r_workshop',
     'r-followup': 'view_r_followup',
@@ -68,6 +69,7 @@
     { key: 'view_m_partner', label: 'मास्टर: प्रमोटर व प्रॉफिट शेयर' },
     { key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
     { key: 'view_m_admin', label: 'मास्टर: एडमिन यूज़र मास्टर' },
+    { key: 'view_m_member', label: 'मास्टर: मेंबर मास्टर (Member Master)' },
     { key: 'view_m_permissions', label: 'मास्टर: रोल परमिशन मैट्रिक्स' },
     { key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
     { key: 'view_r_followup', label: 'रिपोर्ट: फॉलोअप व मेंबर एक्टिविटी (Member History)' },
@@ -75,7 +77,7 @@
     { key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
     { key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
     { key: 'view_r_credentials', label: 'रिपोर्ट: क्लाइंट यूज़र ID व PIN लिस्ट' },
-    { key: 'view_user', label: 'मेरा यूज़र / माय पोर्टल (My Portal)' },
+    { key: 'view_user', label: 'मेरा पोर्टल (My Portal)' },
     { key: 'view_backup', label: 'बैकअप व सिस्टम सेटिंग्स (Backup & Settings)' },
     { key: 'eu_view_pass', label: 'एंड यूज़र पोर्टल: ई-पास कार्ड देखें' },
     { key: 'eu_view_software', label: 'एंड यूज़र पोर्टल: पासवर्ड बदलें कार्ड देखें' },
@@ -123,6 +125,7 @@
         view_m_partner: false,
         view_m_staff: false,
         view_m_admin: false,
+        view_m_member: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -167,6 +170,7 @@
         view_m_partner: false,
         view_m_staff: false,
         view_m_admin: false,
+        view_m_member: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -211,6 +215,7 @@
         view_m_partner: false,
         view_m_staff: false,
         view_m_admin: false,
+        view_m_member: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -255,6 +260,7 @@
         view_m_partner: false,
         view_m_staff: false,
         view_m_admin: false,
+        view_m_member: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -299,6 +305,7 @@
         view_m_partner: true,
         view_m_staff: true,
         view_m_admin: true,
+        view_m_member: true,
         view_m_permissions: true,
         view_r_workshop: true,
         view_r_followup: true,
@@ -893,7 +900,8 @@
       ],
       rolePermissions: getDefaultRolePermissions(),
       tokenBookings: [],
-      followups: []
+      followups: [],
+      members: []
     };
   }
 
@@ -1139,6 +1147,8 @@
     out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
+    out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
+    syncMembersFromRegistrations(out, true);
 
     // Never auto-delete workshops in existing user DBs; auto-recover any missing workshop referenced by existing registrations!
     const existingWsIds = new Set(out.workshops.map(w => w.id));
@@ -2118,6 +2128,9 @@
       case 'm-admin':
         renderAdminUsersView();
         break;
+      case 'm-member':
+        renderAdminMembersView();
+        break;
       case 'm-permissions':
         renderPermissionsMatrix();
         break;
@@ -2936,10 +2949,66 @@
   /* ==========================================================================
      ONLINE REGISTRATION VIEW & DEDUP / AUTO-PIN / EMAIL
      ========================================================================== */
+  function syncMembersFromRegistrations(targetDb, upsertMissing) {
+    const src = targetDb || db;
+    if (!src) return;
+    if (!Array.isArray(src.members)) src.members = [];
+    const byMob = {};
+    src.members.forEach(m => {
+      const k = String(m.mobile || '').replace(/\D/g, '').slice(-10) || String(m.id || '');
+      if (k) byMob[k] = m;
+    });
+
+    (src.registrations || []).forEach(r => {
+      const mob = String(r.mobile || '').replace(/\D/g, '').slice(-10);
+      const key = mob.length === 10 ? mob : '';
+      if (!key) return;
+      const ws = (src.workshops || []).find(w => w.id === r.workshopId);
+      const stGuess = r.state ? String(r.state).trim().toUpperCase() : extractStateFromRecord(r, ws);
+      const existing = byMob[key];
+      if (!existing) {
+        if (!upsertMissing) return;
+        const created = {
+          id: nextId('MBR', src.members),
+          name: String(r.name || '').trim() || 'Member',
+          mobile: mob,
+          userId: r.userId || mob,
+          pin: r.pin || gen4DigitPin(),
+          studio: String(r.studio || '').trim(),
+          address: String(r.address || '').trim(),
+          clientCity: String(r.clientCity || r.city || '').trim(),
+          state: stGuess || 'CHHATTISGARH',
+          email: String(r.email || '').trim(),
+          businessType: String(r.businessType || '').trim(),
+          businessTypes: Array.isArray(r.businessTypes) ? r.businessTypes.slice() : [],
+          businessOther: String(r.businessOther || '').trim(),
+          dealerId: String(r.dealerId || '').trim(),
+          status: 'Active',
+          note: String(r.note || '').trim(),
+          joinedDate: normalizeExcelDate(r.regDate || r.createdAt || r.date) || getTodayIsoLocal(),
+          createdAt: r.createdAt || new Date().toISOString()
+        };
+        src.members.push(created);
+        byMob[key] = created;
+      } else {
+        if (!existing.studio && r.studio) existing.studio = String(r.studio).trim();
+        if (!existing.address && r.address) existing.address = String(r.address).trim();
+        if (!existing.clientCity && (r.clientCity || r.city)) existing.clientCity = String(r.clientCity || r.city).trim();
+        if (!existing.state && stGuess) existing.state = stGuess;
+        if (!existing.email && r.email) existing.email = String(r.email).trim();
+        if (!existing.businessType && r.businessType) existing.businessType = String(r.businessType).trim();
+        if (!existing.dealerId && r.dealerId) existing.dealerId = String(r.dealerId).trim();
+        if (!existing.pin && r.pin) existing.pin = String(r.pin);
+      }
+    });
+  }
+
   function findRegByMobile(mobile) {
     const clean = String(mobile || '').trim();
     if (!clean) return null;
-    return db.registrations.find(r => String(r.mobile || '').trim() === clean) || null;
+    const reg = db.registrations.find(r => String(r.mobile || '').trim() === clean);
+    if (reg) return reg;
+    return (db.members || []).find(m => String(m.mobile || '').trim() === clean) || null;
   }
 
   function findRegByMobileAndWorkshop(mobile, workshopId) {
@@ -3006,6 +3075,11 @@
         (digits && String(r.mobile || '').trim() === digits) ||
         String(r.userId || '').toLowerCase() === q ||
         String(r.email || '').toLowerCase() === q
+    ) || (db.members || []).find(
+      m =>
+        (digits && String(m.mobile || '').trim() === digits) ||
+        String(m.userId || '').toLowerCase() === q ||
+        String(m.email || '').toLowerCase() === q
     );
     if (reg) {
       return {
@@ -3372,6 +3446,7 @@
       };
 
       db.registrations.push(newReg);
+      syncMembersFromRegistrations(db, true);
       saveDB();
       activePassRegId = newReg.id;
 
@@ -4503,7 +4578,7 @@
       let matchedReg = null;
       if (/^\d{10}$/.test(cleanMob)) {
         const matches = (db.registrations || []).filter(r => String(r.mobile || '').trim() === cleanMob);
-        matchedReg = matches.find(r => r.status === 'Attended') || matches[0] || null;
+        matchedReg = matches.find(r => r.status === 'Attended') || matches[0] || (db.members || []).find(m => String(m.mobile || '').trim() === cleanMob) || null;
       }
 
       const isRegistered = !!matchedReg;
@@ -5885,6 +5960,202 @@
     `;
     }
 
+    function getMemberMasterRowsWithStats() {
+      syncMembersFromRegistrations(db, true);
+      const regsByMob = {};
+      (db.registrations || []).forEach(r => {
+        const m = String(r.mobile || '').replace(/\D/g, '').slice(-10);
+        if (!m) return;
+        if (!regsByMob[m]) regsByMob[m] = [];
+        regsByMob[m].push(r);
+      });
+      return (db.members || []).map(mem => {
+        const mob = String(mem.mobile || '').replace(/\D/g, '').slice(-10);
+        const regs = regsByMob[mob] || [];
+        const wsCount = regs.length;
+        const attendedCount = regs.filter(r => r.status === 'Attended').length;
+        const purchased = regs.some(r => !!r.purchased);
+        const installed = regs.some(r => !!r.purchased && !!r.softwareInstalled);
+        const cityNorm = String(mem.clientCity || '').trim().toUpperCase();
+        const stateNorm = String(mem.state || extractStateFromRecord(mem, null)).trim().toUpperCase();
+        return Object.assign({}, mem, {
+          regs,
+          wsCount,
+          attendedCount,
+          purchased,
+          installed,
+          cityNorm,
+          stateNorm,
+          hasEmail: !!(mem.email && String(mem.email).trim())
+        });
+      });
+    }
+
+    function getFilteredMemberMasterRows(allRows) {
+      const q = ($('memberSearchInput')?.value || '').trim().toLowerCase();
+      const stFilter = $('memberFilterStatus')?.value || 'all';
+      const stateFilter = $('memberFilterState')?.value || 'all';
+      const cityFilter = $('memberFilterCity')?.value || 'all';
+
+      return (allRows || []).filter(m => {
+        if (stFilter === 'no_email' && m.hasEmail) return false;
+        if (stFilter === 'has_email' && !m.hasEmail) return false;
+        if (stFilter === 'purchased' && !m.purchased) return false;
+        if (stFilter === 'not_purchased' && m.purchased) return false;
+        if (stFilter === 'repeat' && m.wsCount < 2) return false;
+        if (stateFilter !== 'all' && m.stateNorm !== stateFilter) return false;
+        if (cityFilter !== 'all' && m.cityNorm !== cityFilter) return false;
+        if (q) {
+          const hay = [m.name, m.mobile, m.studio, m.email, m.clientCity, m.stateNorm, m.address, m.businessType].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+    }
+
+    function loadMemberIntoForm(id) {
+      const m = (db.members || []).find(x => x.id === id);
+      if (!m) return;
+      if ($('editMemberId')) $('editMemberId').value = m.id;
+      if ($('memberFormHeading')) $('memberFormHeading').textContent = 'मेंबर एडिट करें: ' + m.name;
+      $('resetMemberFormBtn')?.classList.remove('hidden');
+      if ($('memMobile')) $('memMobile').value = m.mobile || '';
+      if ($('memName')) $('memName').value = m.name || '';
+      if ($('memStudio')) $('memStudio').value = m.studio || '';
+      if ($('memAddress')) $('memAddress').value = m.address || '';
+      if ($('memCity')) $('memCity').value = m.clientCity || '';
+      if ($('memState')) {
+        const st = String(m.state || extractStateFromRecord(m, null)).toUpperCase();
+        $('memState').value = Array.from($('memState').options).some(o => o.value === st) ? st : '';
+      }
+      if ($('memEmail')) $('memEmail').value = m.email || '';
+      if ($('memPin')) $('memPin').value = m.pin || gen4DigitPin();
+      if ($('memDealerId')) $('memDealerId').value = m.dealerId || '';
+      if ($('memStatus')) $('memStatus').value = m.status || 'Active';
+      if ($('memNote')) $('memNote').value = m.note || '';
+
+      const bList = Array.isArray(m.businessTypes) && m.businessTypes.length
+        ? m.businessTypes
+        : String(m.businessType || '').split(',').map(s => s.trim()).filter(Boolean);
+      document.querySelectorAll('.mem-biz-chk').forEach(chk => {
+        chk.checked = bList.some(b => b === chk.value || (chk.value === 'Other' && b.startsWith('Other')));
+      });
+      const otherEntry = bList.find(b => b.startsWith('Other'));
+      const otherText = m.businessOther || (otherEntry ? otherEntry.replace(/^Other\s*\((.*)\)$/i, '$1') : '');
+      if ($('memBizOtherChk')?.checked || otherText) {
+        if ($('memBizOtherChk')) $('memBizOtherChk').checked = true;
+        $('memBizOtherWrap')?.classList.remove('hidden');
+        if ($('memBizOtherText')) $('memBizOtherText').value = otherText;
+      } else {
+        $('memBizOtherWrap')?.classList.add('hidden');
+        if ($('memBizOtherText')) $('memBizOtherText').value = '';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminMembersView() {
+      const pinInp = $('memPin');
+      if (pinInp && !($('editMemberId')?.value || '') && !/^\d{4}$/.test(pinInp.value.trim())) {
+        pinInp.value = gen4DigitPin();
+      }
+      const dSel = $('memDealerId');
+      if (dSel) {
+        const prevD = dSel.value || '';
+        dSel.innerHTML = '<option value="">-- डायरेक्ट / कंपनी --</option>' +
+          (db.dealers || []).map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.city)})</option>`).join('');
+        if (Array.from(dSel.options).some(o => o.value === prevD)) dSel.value = prevD;
+      }
+
+      const allRows = getMemberMasterRowsWithStats();
+      const totalMem = allRows.length;
+      const purchasedMem = allRows.filter(m => m.purchased).length;
+      const withEmailMem = allRows.filter(m => m.hasEmail).length;
+      const noEmailMem = totalMem - withEmailMem;
+      const repeatMem = allRows.filter(m => m.wsCount > 1).length;
+
+      if ($('memberMasterKpiGrid')) {
+        $('memberMasterKpiGrid').innerHTML = `
+          <div class="kpi-box" data-mem-kpi-filter="all" style="cursor:pointer;"><div class="kpi-num">${totalMem}</div><div class="kpi-lbl">कुल यूनिक मेंबर्स</div></div>
+          <div class="kpi-box green" data-mem-kpi-filter="purchased" style="cursor:pointer;"><div class="kpi-num">${purchasedMem}</div><div class="kpi-lbl">सॉफ्टवेयर ग्राहक</div></div>
+          <div class="kpi-box blue" data-mem-kpi-filter="has_email" style="cursor:pointer;"><div class="kpi-num">${withEmailMem}</div><div class="kpi-lbl">ईमेल अपडेटेड</div></div>
+          <div class="kpi-box amber" data-mem-kpi-filter="no_email" style="cursor:pointer;"><div class="kpi-num">${noEmailMem}</div><div class="kpi-lbl">ईमेल बाकी (Pending)</div></div>
+          <div class="kpi-box" data-mem-kpi-filter="repeat" style="cursor:pointer;"><div class="kpi-num">${repeatMem}</div><div class="kpi-lbl">रिपीट मेंबर (2+ बैच)</div></div>
+        `;
+      }
+
+      const stSel = $('memberFilterState');
+      if (stSel) {
+        const prevSt = stSel.value || 'all';
+        const states = Array.from(new Set(allRows.map(m => m.stateNorm).filter(Boolean))).sort();
+        stSel.innerHTML = '<option value="all">राज्य (सभी)</option>' + states.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        if (Array.from(stSel.options).some(o => o.value === prevSt)) stSel.value = prevSt;
+      }
+      const cSel = $('memberFilterCity');
+      if (cSel) {
+        const prevC = cSel.value || 'all';
+        const cities = Array.from(new Set(allRows.map(m => m.cityNorm).filter(Boolean))).sort();
+        cSel.innerHTML = '<option value="all">शहर (सभी)</option>' + cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (Array.from(cSel.options).some(o => o.value === prevC)) cSel.value = prevC;
+      }
+
+      const rows = getFilteredMemberMasterRows(allRows);
+      if ($('memberFilteredCountBadge')) $('memberFilteredCountBadge').textContent = String(rows.length);
+
+      const wrap = $('adminMembersTableWrap');
+      if (!wrap) return;
+      if (!rows.length) {
+        wrap.innerHTML = '<p class="muted-note">चयनित खोज में कोई मेंबर नहीं मिला।</p>';
+        return;
+      }
+
+      wrap.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>मेंबर व स्टूडियो</th>
+            <th>मोबाइल / PIN</th>
+            <th>शहर व स्टेट</th>
+            <th>ईमेल आईडी</th>
+            <th>वर्कशॉप व खरीद</th>
+            <th>एक्शन</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rows.map(m => {
+            const waText = encodeURIComponent(`नमस्ते ${m.name} जी,\nAI POWER ALBUM पोर्टल लॉगिन:\nUser ID: ${m.mobile}\nPIN: ${m.pin}`);
+            return `<tr>
+              <td>
+                <strong>${esc(m.name)}</strong>${m.status === 'Inactive' ? ' <span class="badge badge-red">Inactive</span>' : ''}
+                ${m.studio ? `<br><span class="muted-note">🏪 ${esc(m.studio)}</span>` : ''}
+                ${m.businessType ? `<br><span class="muted-note">💼 ${esc(m.businessType)}</span>` : ''}
+              </td>
+              <td>
+                <strong>${esc(m.mobile || '-')}</strong><br>
+                <span class="muted-note">PIN: <code>${esc(m.pin || '-')}</code></span>
+              </td>
+              <td>
+                <strong>${esc(m.clientCity || '-')}</strong><br>
+                <span class="muted-note">${esc(m.stateNorm || '-')}</span>
+                ${m.address && m.address !== m.clientCity ? `<br><span class="muted-note">📍 ${esc(m.address)}</span>` : ''}
+              </td>
+              <td>${m.hasEmail ? `<span style="color:#15803d;font-weight:700;">📧 ${esc(m.email)}</span>` : '<span class="badge badge-amber">ईमेल बाकी</span>'}</td>
+              <td>
+                <span class="badge ${m.wsCount > 1 ? 'badge-blue' : 'badge-slate'}">${m.wsCount > 1 ? `🔁 ${m.wsCount} बैच` : (m.wsCount === 1 ? '1 बैच' : 'Direct')}</span>
+                <span class="badge ${m.purchased ? 'badge-green' : 'badge-red'}" style="margin-left:3px;">${m.purchased ? '✔ ग्राहक' : 'Lead'}</span>
+              </td>
+              <td class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-member="${esc(m.id)}" title="विवरण/ईमेल एडिट करें">✎ एडिट</button>
+                <button type="button" class="btn btn-sm btn-outline-blue" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="मेंबर हिस्ट्री व फॉलोअप">👁️ हिस्ट्री</button>
+                ${m.mobile ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/91${esc(m.mobile)}?text=${waText}" title="WhatsApp पर ID/PIN भेजें">💬 WA</a>` : ''}
+                <button type="button" class="btn btn-sm btn-red" data-del-member="${esc(m.id)}" title="मेंबर हटाएं">🗑</button>
+              </td>
+            </tr>`;
+          }).join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
     function renderPermissionsMatrix() {
       const wrap = $('rolePermissionsMatrixWrap');
       if (!wrap) return;
@@ -6800,38 +7071,51 @@
       if (session.role === 'End User') {
         euView?.classList.remove('hidden');
         dlrView?.classList.add('hidden');
-        const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile);
+        const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile)
+          || (db.members || []).find(m => m.id === session.id || m.mobile === session.mobile);
         if (!reg) return;
         if ($('euWelcomeName')) $('euWelcomeName').textContent = 'नमस्ते, ' + reg.name;
-        if ($('euUserIdLabel')) $('euUserIdLabel').textContent = reg.userId;
+        if ($('euUserIdLabel')) $('euUserIdLabel').textContent = reg.userId || reg.mobile;
         if ($('euPinLabel')) $('euPinLabel').textContent = reg.pin;
 
         if ($('euBookingsList')) {
-          const ws = getWorkshopById(reg.workshopId);
-          const insts = reg.installmentSchedule || [];
-          const paidTotal = reg.paidAmount !== undefined ? Number(reg.paidAmount) : (reg.purchased ? Number(reg.finalAmount) : 0);
-          const balTotal = reg.balanceAmount !== undefined ? Number(reg.balanceAmount) : 0;
-          const instHtml = insts.length
-            ? `<div class="bn-important-notice mt-10" style="text-align:left;">
-                <strong style="color:#dc2626;">💳 मेरी सॉफ्टवेयर इंस्टॉलमेंट (कुल: ${fmtMoney(reg.finalAmount)} | जमा: ${fmtMoney(paidTotal)} | बकाया: ${fmtMoney(balTotal)})</strong>
-                <div class="bn-due-lines mt-8">
-                  ${insts.map(i => `<div class="bn-due-item" style="color:${i.paid ? '#15803d' : '#dc2626'};"><span>${esc(i.label)} INSTALMENT (${esc(fmtDateIN(i.dueDate))})</span><span>${fmtMoney(i.amount)} ${i.paid ? '✔ जमा' : '⏳ देय'}</span></div>`).join('')}
+          const allMyRegs = (db.registrations || []).filter(r => r.mobile === (reg.mobile || session.mobile));
+          if (!allMyRegs.length) {
+            $('euBookingsList').innerHTML = `
+              <div class="epass-card">
+                <p><strong>मेंबर प्रोफ़ाइल:</strong> ${esc(reg.name)}${reg.studio ? ' (' + esc(reg.studio) + ')' : ''}</p>
+                <p><strong>शहर / स्टेट:</strong> ${esc(reg.clientCity || '-')}${reg.state ? ' (' + esc(reg.state) + ')' : ''}</p>
+                <p class="muted-note">अभी किसी वर्कशॉप में बुकिंग दर्ज नहीं है — नीचे "ऑनलाइन रजिस्ट्रेशन" से नया बैच चुन सकते हैं।</p>
+              </div>
+            `;
+          } else {
+            $('euBookingsList').innerHTML = allMyRegs.map(cur => {
+              const ws = getWorkshopById(cur.workshopId);
+              const insts = cur.installmentSchedule || [];
+              const paidTotal = cur.paidAmount !== undefined ? Number(cur.paidAmount) : (cur.purchased ? Number(cur.finalAmount) : 0);
+              const balTotal = cur.balanceAmount !== undefined ? Number(cur.balanceAmount) : 0;
+              const instHtml = insts.length
+                ? `<div class="bn-important-notice mt-10" style="text-align:left;">
+                    <strong style="color:#dc2626;">💳 मेरी सॉफ्टवेयर इंस्टॉलमेंट (कुल: ${fmtMoney(cur.finalAmount)} | जमा: ${fmtMoney(paidTotal)} | बकाया: ${fmtMoney(balTotal)})</strong>
+                    <div class="bn-due-lines mt-8">
+                      ${insts.map(i => `<div class="bn-due-item" style="color:${i.paid ? '#15803d' : '#dc2626'};"><span>${esc(i.label)} INSTALMENT (${esc(fmtDateIN(i.dueDate))})</span><span>${fmtMoney(i.amount)} ${i.paid ? '✔ जमा' : '⏳ देय'}</span></div>`).join('')}
+                    </div>
+                    <div class="muted-note" style="margin-top:6px;color:#991b1b;font-weight:700;">⚠️ तय समय में भुगतान न होने पर सॉफ्टवेयर स्वतः बंद हो जाएगा और भुगतान के बाद पुनः चालू हो जाएगा।</div>
+                  </div>`
+                : '';
+              return `
+              <div class="epass-card mb-10">
+                <p><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : cur.city)} (${esc(modeHindi(ws || cur))})</p>
+                <p><strong>दिनांक व समय:</strong> ${esc(fmtDateIN(cur.date))} · ${esc(cur.time)}</p>
+                <p><strong>स्थान:</strong> ${esc(ws ? ws.venue : cur.city)}</p>
+                <p><strong>स्थिति:</strong> ${statusBadge(cur)}</p>
+                <div class="mt-8">
+                  <button type="button" class="btn btn-sm btn-primary" data-open-pass="${esc(cur.id)}">🎫 ई-पास खोलें / प्रिंट करें</button>
                 </div>
-                <div class="muted-note" style="margin-top:6px;color:#991b1b;font-weight:700;">⚠️ तय समय में भुगतान न होने पर सॉफ्टवेयर स्वतः बंद हो जाएगा और भुगतान के बाद पुनः चालू हो जाएगा।</div>
-              </div>`
-            : '';
-          $('euBookingsList').innerHTML = `
-          <div class="epass-card">
-            <p><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)} (${esc(modeHindi(ws || reg))})</p>
-            <p><strong>दिनांक व समय:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</p>
-            <p><strong>स्थान:</strong> ${esc(ws ? ws.venue : reg.city)}</p>
-            <p><strong>स्थिति:</strong> ${statusBadge(reg)}</p>
-            <div class="mt-8">
-              <button type="button" class="btn btn-sm btn-primary" data-open-pass="${esc(reg.id)}">🎫 ई-पास खोलें / प्रिंट करें</button>
-            </div>
-            ${instHtml}
-          </div>
-        `;
+                ${instHtml}
+              </div>`;
+            }).join('');
+          }
         }
       } else if (session.role === 'Dealer') {
         euView?.classList.add('hidden');
@@ -7465,6 +7749,7 @@
       view_m_partner: 'Master: Promoter Share %',
       view_m_staff: 'Master: Staff',
       view_m_admin: 'Master: Admin Users',
+      view_m_member: 'Master: Member Master',
       view_m_permissions: 'Master: Role Permissions',
       view_r_workshop: 'Report: Registration & Sales Report',
       view_r_followup: 'Report: Follow-up & Member Activity History',
@@ -7472,7 +7757,7 @@
       view_r_financial: 'Report: Financial Position & Share',
       view_r_ledger: 'Report: Dealer & Promoter Ledger',
       view_r_credentials: 'Report: Client User ID & PIN List',
-      view_user: 'My User / My Portal',
+      view_user: 'My Portal',
       view_backup: 'Backup & System Settings',
       eu_view_pass: 'End User Portal: View Pass Card',
       eu_view_software: 'End User Portal: Change PIN Card',
@@ -8101,6 +8386,51 @@
             city: String(rec.City || '').trim()
           })).filter(a => a.userId);
           db.admins = mergeOrReplaceArray(db.admins, mapped, bounds, mode, null, (c, n) => c.id === n.id || c.userId.toLowerCase() === n.userId.toLowerCase());
+          return mapped.length;
+        }
+      },
+      {
+        key: 'members',
+        group: 'master',
+        sheetName: 'Members_Master',
+        aliases: ['members_master', 'members', 'm_member', 'client_master'],
+        enLabel: 'Member Master',
+        label: '🧑‍💻 मेंबर मास्टर (Clients)',
+        dated: false,
+        getRows() {
+          syncMembersFromRegistrations(db, true);
+          return {
+            headers: ['ID', 'Name', 'Mobile', 'UserID', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DealerID', 'Status', 'JoinedDate', 'Note'],
+            rows: (db.members || []).map(m => [
+              m.id || '', m.name || '', m.mobile || '', m.userId || m.mobile || '', m.pin || '',
+              m.studio || '', m.address || '', m.clientCity || '', m.state || '', m.email || '',
+              m.businessType || '', m.dealerId || '', m.status || 'Active', m.joinedDate || '', m.note || ''
+            ])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => {
+            const mob = String(rec.Mobile || '').replace(/\D/g, '').slice(-10);
+            return {
+              id: String(rec.ID || ('MBR-' + Date.now() + '-' + i)).trim(),
+              name: String(rec.Name || '').trim(),
+              mobile: mob,
+              userId: String(rec.UserID || mob).trim(),
+              pin: String(rec.PIN || gen4DigitPin()).trim(),
+              studio: String(rec.Studio || '').trim(),
+              address: String(rec.Address || '').trim(),
+              clientCity: String(rec.City || rec.ClientCity || '').trim(),
+              state: String(rec.State || 'CHHATTISGARH').trim().toUpperCase(),
+              email: String(rec.Email || '').trim(),
+              businessType: String(rec.BusinessType || '').trim(),
+              dealerId: String(rec.DealerID || '').trim(),
+              status: String(rec.Status || 'Active').trim(),
+              joinedDate: normalizeExcelDate(rec.JoinedDate) || getTodayIsoLocal(),
+              note: String(rec.Note || '').trim(),
+              createdAt: new Date().toISOString()
+            };
+          }).filter(m => m.name && m.mobile);
+          db.members = mergeOrReplaceArray(db.members, mapped, bounds, mode, null, (c, n) => c.id === n.id || (n.mobile && c.mobile === n.mobile));
           return mapped.length;
         }
       },
@@ -9033,7 +9363,16 @@
       let rows = [];
       let filename = 'export.csv';
 
-      if (kind === 'workshop') {
+      if (kind === 'members') {
+        const allRows = getMemberMasterRowsWithStats();
+        const filtered = getFilteredMemberMasterRows(allRows);
+        headers = ['MemberID', 'Name', 'Mobile', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'Workshops', 'Purchased', 'Status', 'Note'];
+        rows = filtered.map(m => [
+          m.id, m.name, m.mobile, m.pin, m.studio || '', m.address || '', m.clientCity || '', m.stateNorm || '', m.email || '',
+          m.businessType || '', m.wsCount, m.purchased ? 'Yes' : 'NO', m.status || 'Active', m.note || ''
+        ]);
+        filename = 'members-master.csv';
+      } else if (kind === 'workshop') {
         headers = ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
         rows = getFilteredWorkshopReportRows().map(r => {
           const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
@@ -10116,6 +10455,145 @@
         }
       });
 
+      // Member Master CRUD, Sync & Filters
+      $('memBizOtherChk')?.addEventListener('change', () => {
+        const isOn = !!$('memBizOtherChk')?.checked;
+        $('memBizOtherWrap')?.classList.toggle('hidden', !isOn);
+        if (!isOn && $('memBizOtherText')) $('memBizOtherText').value = '';
+      });
+      $('regenMemPinBtn')?.addEventListener('click', () => {
+        if ($('memPin')) $('memPin').value = gen4DigitPin();
+      });
+      $('syncMembersNowBtn')?.addEventListener('click', () => {
+        syncMembersFromRegistrations(db, true);
+        saveDB();
+        renderAdminMembersView();
+        showToast('✔ सभी रजिस्ट्रेशन से मेंबर डेटाबेस सिंक हो गया!');
+      });
+      ['memberSearchInput', 'memberFilterStatus', 'memberFilterState', 'memberFilterCity'].forEach(id => {
+        $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
+      });
+      $('resetMemberFormBtn')?.addEventListener('click', () => {
+        $('adminMemberForm')?.reset();
+        if ($('editMemberId')) $('editMemberId').value = '';
+        if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया मेंबर जोड़ें / एडिट करें';
+        $('resetMemberFormBtn')?.classList.add('hidden');
+        $('memBizOtherWrap')?.classList.add('hidden');
+        if ($('memPin')) $('memPin').value = gen4DigitPin();
+      });
+      $('adminMemberForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editMemberId')?.value || '').trim();
+        const mobile = ($('memMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
+        const name = ($('memName')?.value || '').trim();
+        const studio = ($('memStudio')?.value || '').trim();
+        const address = ($('memAddress')?.value || '').trim();
+        const clientCity = ($('memCity')?.value || '').trim();
+        const state = ($('memState')?.value || '').trim().toUpperCase();
+        const email = ($('memEmail')?.value || '').trim();
+        const pin = ($('memPin')?.value || '').replace(/\D/g, '');
+        const dealerId = ($('memDealerId')?.value || '').trim();
+        const status = $('memStatus')?.value || 'Active';
+        const note = ($('memNote')?.value || '').trim();
+
+        if (!name || mobile.length !== 10 || !address || !clientCity || !state) {
+          showToast('कृपया नाम, 10 अंकों का मोबाइल, पता, शहर व स्टेट सही से भरें।');
+          return;
+        }
+        if (!/^\d{4}$/.test(pin)) {
+          showToast('लॉगिन PIN ठीक 4 अंकों का होना चाहिए।');
+          $('memPin')?.focus();
+          return;
+        }
+
+        const bizChecked = Array.from(document.querySelectorAll('.mem-biz-chk:checked')).map(c => c.value);
+        const bizOtherTxt = ($('memBizOtherText')?.value || '').trim();
+        if ($('memBizOtherChk')?.checked && !bizOtherTxt) {
+          showToast('कृपया Other व्यवसाय के आगे विवरण लिखें।');
+          $('memBizOtherText')?.focus();
+          return;
+        }
+        const businessTypes = bizChecked.map(v => (v === 'Other' && bizOtherTxt ? `Other (${bizOtherTxt})` : v));
+        const businessType = businessTypes.join(', ');
+
+        if (!Array.isArray(db.members)) db.members = [];
+        const dupMob = db.members.find(m => m.id !== editId && String(m.mobile || '').trim() === mobile);
+        if (dupMob) {
+          showToast('⚠️ यह मोबाइल नंबर (' + mobile + ') पहले से मेंबर मास्टर में दर्ज है (' + dupMob.name + ')!');
+          return;
+        }
+
+        const doSaveMember = () => {
+          const existing = editId ? db.members.find(m => m.id === editId) : null;
+          const prevMob = existing ? String(existing.mobile || '').trim() : mobile;
+          const rec = Object.assign({}, existing || {}, {
+            id: editId || nextId('MBR', db.members),
+            name,
+            mobile,
+            userId: mobile,
+            pin,
+            studio,
+            address,
+            clientCity,
+            state,
+            email,
+            businessType,
+            businessTypes,
+            businessOther: bizOtherTxt,
+            dealerId,
+            status,
+            note,
+            joinedDate: (existing && existing.joinedDate) || getTodayIsoLocal(),
+            createdAt: (existing && existing.createdAt) || new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          });
+          if (editId) {
+            const idx = db.members.findIndex(m => m.id === editId);
+            if (idx >= 0) db.members[idx] = rec;
+          } else {
+            db.members.push(rec);
+          }
+
+          // Cascade profile edits to all registrations & follow-ups for this member!
+          (db.registrations || []).forEach(r => {
+            if (String(r.mobile || '').trim() === prevMob || (editId && String(r.mobile || '').trim() === mobile)) {
+              r.name = name;
+              r.mobile = mobile;
+              r.userId = mobile;
+              r.pin = pin;
+              r.studio = studio;
+              r.address = address;
+              r.clientCity = clientCity;
+              r.state = state;
+              r.email = email;
+              r.businessType = businessType;
+              r.businessTypes = businessTypes.slice();
+              r.businessOther = bizOtherTxt;
+              if (dealerId) r.dealerId = dealerId;
+            }
+          });
+          (db.followups || []).forEach(f => {
+            if (String(f.mobile || '').trim() === prevMob || String(f.memberKey || '') === prevMob) {
+              f.mobile = mobile;
+              f.memberKey = mobile;
+              f.memberName = name;
+            }
+          });
+
+          saveDB();
+          $('resetMemberFormBtn')?.click();
+          renderAdminMembersView();
+          flashScreen(editId ? 'edit' : 'save');
+          showToast(editId ? '✔ मेंबर प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया मेंबर मास्टर रिकॉर्ड जुड़ गया!');
+        };
+
+        if (editId) {
+          askConfirm(`क्या आप मेंबर "${name}" (${mobile}) के बदलाव सेव व सभी जुड़े रिकॉर्ड्स में सिंक करना चाहते हैं?`, doSaveMember);
+        } else {
+          doSaveMember();
+        }
+      });
+
       // Permissions Matrix: Auto-save every checkbox click + Manual Bulk Save
       $('rolePermissionsMatrixWrap')?.addEventListener('change', e => {
         const chk = e.target.closest('.perm-check');
@@ -10469,9 +10947,11 @@
 
         const eu = db.registrations.find(
           r => (r.userId === uid || r.mobile === uid) && String(r.pin) === pwd
+        ) || (db.members || []).find(
+          m => (m.userId === uid || m.mobile === uid) && String(m.pin) === pwd && m.status !== 'Inactive'
         );
         if (eu) {
-          saveSession({ role: 'End User', id: eu.id, userId: eu.userId, mobile: eu.mobile, name: eu.name });
+          saveSession({ role: 'End User', id: eu.id, userId: eu.userId || eu.mobile, mobile: eu.mobile, name: eu.name });
           applyThemeAndPermissions();
           navigateTo('user');
           showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
@@ -10523,7 +11003,8 @@
       $('euChangePinForm')?.addEventListener('submit', e => {
         e.preventDefault();
         if (!session || session.role !== 'End User') return;
-        const reg = db.registrations.find(r => r.id === session.id);
+        const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile)
+          || (db.members || []).find(m => m.id === session.id || m.mobile === session.mobile);
         if (!reg) return;
         const oldP = $('euOldPin').value.trim();
         const newP = $('euNewPin').value.trim();
@@ -10536,7 +11017,12 @@
           showToast('नया PIN ठीक 4 अंकों का होना चाहिए और दोनों बॉक्स में समान होना चाहिए।');
           return;
         }
+        const mob = String(reg.mobile || session.mobile || '').trim();
         reg.pin = newP;
+        if (mob) {
+          (db.registrations || []).forEach(r => { if (String(r.mobile || '').trim() === mob) r.pin = newP; });
+          (db.members || []).forEach(m => { if (String(m.mobile || '').trim() === mob) m.pin = newP; });
+        }
         saveDB();
         $('euChangePinForm').reset();
         renderUserPortalView();
@@ -11293,6 +11779,47 @@
               showToast('एडमिन अकाउंट हटाया गया।');
             });
           }
+          return;
+        }
+
+        const editMemBtn = target.closest('[data-edit-member]');
+        if (editMemBtn) {
+          loadMemberIntoForm(editMemBtn.getAttribute('data-edit-member'));
+          return;
+        }
+
+        const delMemBtn = target.closest('[data-del-member]');
+        if (delMemBtn) {
+          const mid = delMemBtn.getAttribute('data-del-member');
+          const m = (db.members || []).find(x => x.id === mid);
+          if (!m) return;
+          const mob = String(m.mobile || '').trim();
+          const linkedRegs = (db.registrations || []).filter(r => mob && String(r.mobile || '').trim() === mob);
+          if (linkedRegs.some(r => !!r.purchased)) {
+            showToast('🚫 इस मेंबर के नाम पर सॉफ्टवेयर सेल / पेमेंट दर्ज है, इसलिए इसे डिलीट नहीं किया जा सकता!', 4500);
+            return;
+          }
+          const msg = linkedRegs.length
+            ? `⚠️ इस मेंबर "${m.name}" (${mob}) के ${linkedRegs.length} वर्कशॉप रजिस्ट्रेशन भी जुड़े हैं।\nक्या आप वाकई इस मेंबर व इसके सभी अनपेड रजिस्ट्रेशन डिलीट करना चाहते हैं?`
+            : `⚠️ क्या आप वाकई मेंबर "${m.name}" (${mob}) को डिलीट करना चाहते हैं?`;
+          askConfirm(msg, () => {
+            db.members = (db.members || []).filter(x => x.id !== mid);
+            if (mob) {
+              db.registrations = (db.registrations || []).filter(r => String(r.mobile || '').trim() !== mob);
+            }
+            saveDB();
+            renderAdminMembersView();
+            flashScreen('delete');
+            showToast('मेंबर मास्टर से रिकॉर्ड हटाया गया।');
+          });
+          return;
+        }
+
+        const memKpiBtn = target.closest('[data-mem-kpi-filter]');
+        if (memKpiBtn) {
+          const val = memKpiBtn.getAttribute('data-mem-kpi-filter') || 'all';
+          if ($('memberFilterStatus')) $('memberFilterStatus').value = val;
+          renderAdminMembersView();
           return;
         }
 

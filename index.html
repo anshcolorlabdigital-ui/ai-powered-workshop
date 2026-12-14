@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215f" />
+  <link rel="stylesheet" href="styles.css?v=20261215g" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -150,6 +150,7 @@
           <button class="sub-side-btn" data-view="m-partner" type="button">प्रमोटर मास्टर (शेयर %)</button>
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
           <button class="sub-side-btn" data-view="m-admin" type="button">एडमिन मास्टर</button>
+          <button class="sub-side-btn" data-view="m-member" type="button">मेंबर मास्टर (Member)</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
       </div>
@@ -176,10 +177,10 @@
         </div>
       </div>
 
-      <button class="side-btn side-btn-sky" data-view="user" type="button" title="मेरा यूज़र (My Portal)">
+      <button class="side-btn side-btn-sky" data-view="user" type="button" title="मेरा पोर्टल (My Portal)">
         <i class="sb-ico" aria-hidden="true">👤</i>
-        <em class="sb-mini-lbl">मेरा यूज़र</em>
-        <span>मेरा यूज़र</span>
+        <em class="sb-mini-lbl">मेरा पोर्टल</em>
+        <span>मेरा पोर्टल</span>
         <small>MY PORTAL</small>
       </button>
 
@@ -1704,6 +1705,153 @@
         </div>
       </section>
 
+      <!-- 8G-2: MEMBER MASTER (UNIFIED PARTY / CLIENT MASTER) -->
+      <section id="view-m-member" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">मेंबर मास्टर (Unified Client / Member Master)</h2>
+          <div class="report-export-actions">
+            <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 सभी रजिस्ट्रेशन से सिंक करें</button>
+            <button class="btn btn-outline-blue btn-sm" data-export-csv="members" type="button">⬇ एक्सेल / CSV</button>
+          </div>
+        </div>
+        <div id="memberMasterKpiGrid" class="kpi-grid mb-12"></div>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="memberFormHeading">नया मेंबर जोड़ें / एडिट करें</h3>
+              <button id="resetMemberFormBtn" class="btn-link hidden" type="button">+ नया मेंबर</button>
+            </div>
+            <form id="adminMemberForm" class="styled-form">
+              <input type="hidden" id="editMemberId" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="memMobile">मोबाइल नंबर (User ID) *</label>
+                  <input id="memMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" />
+                </div>
+                <div class="form-group">
+                  <label for="memName">पूरा नाम *</label>
+                  <input id="memName" type="text" required placeholder="जैसे: राहुल शर्मा" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="memStudio">स्टूडियो / फर्म का नाम</label>
+                <input id="memStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो" />
+              </div>
+              <div class="form-group">
+                <label for="memAddress">पता *</label>
+                <input id="memAddress" type="text" required placeholder="गली / मोहल्ला / तहसील / पिनकोड" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="memCity">शहर *</label>
+                  <input id="memCity" type="text" required placeholder="जैसे: बिलासपुर / मुंगेली" />
+                </div>
+                <div class="form-group">
+                  <label for="memState">स्टेट (राज्य) *</label>
+                  <select id="memState" required>
+                    <option value="">-- स्टेट (राज्य) चुनें --</option>
+                    <option value="CHHATTISGARH">छत्तीसगढ़ (Chhattisgarh)</option>
+                    <option value="MADHYA PRADESH">मध्य प्रदेश (Madhya Pradesh)</option>
+                    <option value="MAHARASHTRA">महाराष्ट्र (Maharashtra)</option>
+                    <option value="ODISHA">ओडिशा (Odisha)</option>
+                    <option value="JHARKHAND">झारखंड (Jharkhand)</option>
+                    <option value="UTTAR PRADESH">उत्तर प्रदेश (Uttar Pradesh)</option>
+                    <option value="BIHAR">बिहार (Bihar)</option>
+                    <option value="DELHI">दिल्ली (Delhi)</option>
+                    <option value="RAJASTHAN">राजस्थान (Rajasthan)</option>
+                    <option value="GUJARAT">गुजरात (Gujarat)</option>
+                    <option value="WEST BENGAL">पश्चिम बंगाल (West Bengal)</option>
+                    <option value="HARYANA">हरियाणा (Haryana)</option>
+                    <option value="PUNJAB">पंजाब (Punjab)</option>
+                    <option value="UTTARAKHAND">उत्तराखंड (Uttarakhand)</option>
+                    <option value="HIMACHAL PRADESH">हिमाचल प्रदेश (Himachal Pradesh)</option>
+                    <option value="TELANGANA">तेलंगाना (Telangana)</option>
+                    <option value="ANDHRA PRADESH">आंध्र प्रदेश (Andhra Pradesh)</option>
+                    <option value="KARNATAKA">कर्नाटक (Karnataka)</option>
+                    <option value="TAMIL NADU">तमिलनाडु (Tamil Nadu)</option>
+                    <option value="KERALA">केरल (Kerala)</option>
+                    <option value="ASSAM">असम (Assam)</option>
+                    <option value="GOA">गोवा (Goa)</option>
+                    <option value="OTHER">अन्य (Other State)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="memEmail">ईमेल आईडी (पासवर्ड व सूचना हेतु)</label>
+                  <input id="memEmail" type="email" placeholder="जैसे: rahul@gmail.com" />
+                </div>
+                <div class="form-group">
+                  <label for="memPin">4-अंक लॉगिन पासवर्ड (PIN) *</label>
+                  <div class="pin-row-inline">
+                    <input id="memPin" type="text" required pattern="[0-9]{4}" maxlength="4" placeholder="4 अंक" />
+                    <button id="regenMemPinBtn" type="button" class="btn btn-sm btn-outline-blue">🎲 नया PIN</button>
+                  </div>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Business Type (व्यवसाय)</label>
+                <div class="biz-check-row">
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Studio" /> <span>Studio</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Freelancer" /> <span>Freelancer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Album Designer" /> <span>Album Designer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Video Editor" /> <span>Video Editor</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="CSC / Online Job" /> <span>CSC / Online Job</span></label>
+                  <label class="biz-chip"><input type="checkbox" id="memBizOtherChk" class="mem-biz-chk" value="Other" /> <span>Other</span></label>
+                </div>
+                <div id="memBizOtherWrap" class="hidden mt-8">
+                  <input id="memBizOtherText" type="text" placeholder="अन्य व्यवसाय लिखें..." />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="memDealerId">जुड़े डीलर (वैकल्पिक)</label>
+                  <select id="memDealerId">
+                    <option value="">-- डायरेक्ट / कंपनी --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="memStatus">स्टेटस</label>
+                  <select id="memStatus">
+                    <option value="Active">Active (सक्रिय)</option>
+                    <option value="Inactive">Inactive (निष्क्रिय)</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="memNote">नोट / टिप्पणी</label>
+                <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
+              </div>
+              <button id="memberSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 मेंबर सेव करें</button>
+            </form>
+          </div>
+
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>मेंबर सूची (<span id="memberFilteredCountBadge">0</span>)</h3>
+            </div>
+            <div class="ws-rep-filter-bar" style="grid-template-columns:1.4fr 1fr 1fr 1fr;margin-bottom:10px;">
+              <input id="memberSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, ईमेल, शहर खोजें..." />
+              <select id="memberFilterStatus">
+                <option value="all">सभी मेंबर</option>
+                <option value="no_email">⚠️ ईमेल बाकी (No Email)</option>
+                <option value="has_email">📧 ईमेल दर्ज (Has Email)</option>
+                <option value="purchased">💳 सॉफ्टवेयर ग्राहक (Yes)</option>
+                <option value="not_purchased">⏳ खरीद बाकी (NO)</option>
+                <option value="repeat">🔁 रिपीट मेंबर (2+)</option>
+              </select>
+              <select id="memberFilterState">
+                <option value="all">राज्य (सभी)</option>
+              </select>
+              <select id="memberFilterCity">
+                <option value="all">शहर (सभी)</option>
+              </select>
+            </div>
+            <div id="adminMembersTableWrap" class="table-responsive" style="max-height:680px;overflow:auto;"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- 8H: USER MANAGEMENT & GRANULAR ROLE PERMISSIONS -->
       <section id="view-m-permissions" class="view-section">
         <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट एवं सूक्ष्म रोल परमिशन (Tick ON / OFF)</h2>
@@ -2169,7 +2317,7 @@
 
       <!-- ==================== 11. MY USER / DEALER PORTAL ==================== -->
       <section id="view-user" class="view-section">
-        <h2 class="section-red-heading left-align">मेरा यूज़र (My Portal)</h2>
+        <h2 class="section-red-heading left-align">मेरा पोर्टल (My Portal)</h2>
         <div id="portalNotLoggedInBox" class="theme-card" style="max-width:480px;">
           <p class="muted-text">अपना पास, उपस्थिति, कमीशन या पासवर्ड बदलने के लिए पहले लॉगिन करें।</p>
           <button class="btn btn-primary" data-jump="login" type="button">🔐 लॉगिन पेज पर जाएं</button>
@@ -2771,7 +2919,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215f"></script>
+  <script src="portal.js?v=20261215g"></script>
 </body>
 
 </html>
