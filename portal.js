@@ -1899,22 +1899,29 @@
 
     if (session) {
       if (session.role === 'Admin') {
+        const liveAdm = (db.admins || []).find(a => a.id === session.id || String(a.userId || '').toLowerCase() === String(session.userId || '').toLowerCase());
+        const admName = (liveAdm && liveAdm.name) || session.name || session.userId;
+        const admUid = (liveAdm && liveAdm.userId) || session.userId || '';
         themeCls = 'theme-admin';
         roleTitle = 'एडमिन (Admin)';
-        welcomeLine = session.name || session.userId;
-        headerPill = 'लॉगिन: ' + (session.name || session.userId) + ' (Admin)';
+        welcomeLine = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
+        headerPill = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
         mobBadge = 'Admin';
       } else if (session.role === 'Dealer') {
+        const liveDlr = (db.dealers || []).find(d => d.id === session.id || String(d.userId || '').toLowerCase() === String(session.userId || '').toLowerCase());
+        const dlrName = (liveDlr && liveDlr.name) || session.name || session.userId;
         themeCls = 'theme-dealer';
         roleTitle = 'डीलर (Dealer)';
-        welcomeLine = session.name || session.userId;
-        headerPill = 'डीलर: ' + (session.name || session.userId);
+        welcomeLine = `👤 ${dlrName}`;
+        headerPill = `डीलर: ${dlrName}`;
         mobBadge = 'Dealer';
       } else {
+        const liveEu = (db.registrations || []).find(r => r.id === session.id || r.mobile === session.mobile);
+        const euName = (liveEu && liveEu.name) || session.name || session.userId;
         themeCls = 'theme-enduser';
         roleTitle = 'मेंबर (End User)';
-        welcomeLine = session.name || session.userId;
-        headerPill = 'यूज़र: ' + (session.name || session.userId);
+        welcomeLine = `👤 ${euName}`;
+        headerPill = `यूज़र: ${euName}`;
         mobBadge = 'User';
       }
     }
@@ -1923,7 +1930,10 @@
     if ($('sidebarRoleTitle')) $('sidebarRoleTitle').textContent = roleTitle;
     if ($('sidebarUserWelcome')) $('sidebarUserWelcome').textContent = welcomeLine;
     if ($('headerModeChip')) $('headerModeChip').textContent = roleTitle;
-    if ($('headerLoggedUserPill')) $('headerLoggedUserPill').textContent = headerPill;
+    if ($('headerLoggedUserPill')) {
+      $('headerLoggedUserPill').textContent = headerPill;
+      $('headerLoggedUserPill').classList.toggle('hidden', !session);
+    }
     if ($('mobileSessionBadge')) $('mobileSessionBadge').textContent = mobBadge;
 
     if ($('sidebarTopAuthBtn')) $('sidebarTopAuthBtn').textContent = session ? 'स्विच / पोर्टल' : 'LOGIN';

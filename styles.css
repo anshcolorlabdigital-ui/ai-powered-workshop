@@ -92,11 +92,16 @@ body {
 }
 
 .slc-welcome {
-  font-size: 11px;
-  font-weight: 600;
-  color: #475569;
-  margin: 2px 0 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #1e1b4b;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(109, 40, 217, 0.25);
+  border-radius: 5px;
+  padding: 3px 6px;
+  margin: 4px 0 6px;
   word-break: break-word;
+  line-height: 1.3;
 }
 
 .slc-btn {
