@@ -1,0 +1,10449 @@
+/* ==========================================================================
+   AI POWER ALBUM — Workshop, Class & Dealer Management Portal (app.js)
+   Pure Vanilla JS (Works offline via file:/// or hosted HTTP/HTTPS)
+   ========================================================================== */
+
+(function () {
+  'use strict';
+
+  const STORAGE_KEY = 'ai_power_album_workshop_db_v3';
+  const LEGACY_KEYS = ['ai_power_album_workshop_db_v2', 'ai_power_album_workshop_db_v1'];
+  const SESSION_KEY = 'ai_power_album_session_v3';
+  const MAINT_SNAPSHOT_KEY = 'ai_power_album_maint_snapshot_v1';
+
+  const HINDI_DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
+  const ROLE_THEME_CLASSES = ['theme-guest', 'theme-enduser', 'theme-dealer', 'theme-admin'];
+
+  const VIEW_PERM_MAP = {
+    dashboard: 'view_dashboard',
+    software: 'view_software',
+    workshops: 'view_workshops',
+    registration: 'view_registration',
+    'add-user': 'view_add_user',
+    help: 'view_help',
+    attendance: 'view_attendance',
+    'tx-sale': 'view_tx_sale',
+    'tx-received': 'view_tx_received',
+    'tx-expense': 'view_tx_expense',
+    'tx-staff': 'view_tx_staff',
+    'm-category': 'view_m_category',
+    'm-workshop': 'view_m_workshop',
+    'm-exphead': 'view_m_exphead',
+    'm-price': 'view_m_price',
+    'm-dealer': 'view_m_dealer',
+    'm-developer': 'view_m_developer',
+    'm-partner': 'view_m_partner',
+    'm-staff': 'view_m_staff',
+    'm-admin': 'view_m_admin',
+    'm-permissions': 'view_m_permissions',
+    'r-workshop': 'view_r_workshop',
+    'r-staff': 'view_r_staff',
+    'r-financial': 'view_r_financial',
+    'r-ledger': 'view_r_ledger',
+    'r-credentials': 'view_r_credentials',
+    user: 'view_user',
+    backup: 'view_backup',
+    login: 'public'
+  };
+
+  const PERMISSION_ROWS = [
+    { key: 'view_dashboard', label: 'डैशबोर्ड (Dashboard)' },
+    { key: 'view_software', label: 'सॉफ्टवेयर जानकारी व कीमत (Software & Price)' },
+    { key: 'view_workshops', label: 'वर्कशॉप व मास्टर क्लास सूची (Workshop & Master Class)' },
+    { key: 'view_registration', label: 'ऑनलाइन रजिस्ट्रेशन फॉर्म (Registration Form)' },
+    { key: 'view_add_user', label: 'नया सदस्य जोड़ें / एडमिन द्वारा बुकिंग' },
+    { key: 'view_help', label: 'सहायता / अनुरोध / सुझाव' },
+    { key: 'view_attendance', label: 'उपस्थिति / Geo Check-in (Attendance)' },
+    { key: 'view_tx_sale', label: 'लेनदेन: सॉफ्टवेयर सेल (Sale)' },
+    { key: 'view_tx_received', label: 'लेनदेन: प्राप्त/भुगतान राशि (Money Received/Paid)' },
+    { key: 'view_tx_expense', label: 'लेनदेन: वर्कशॉप खर्च (Expense Entry)' },
+    { key: 'view_tx_staff', label: 'लेनदेन: स्टाफ सैलरी/पेमेंट (Staff Payment)' },
+    { key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर (ऑन/ऑफ)' },
+    { key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
+    { key: 'view_m_exphead', label: 'मास्टर: खर्च शीर्षक (Expense Head)' },
+    { key: 'view_m_price', label: 'मास्टर: प्राइस व ऑफर मास्टर' },
+    { key: 'view_m_dealer', label: 'मास्टर: डीलर मास्टर' },
+    { key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
+    { key: 'view_m_partner', label: 'मास्टर: प्रमोटर व प्रॉफिट शेयर' },
+    { key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
+    { key: 'view_m_admin', label: 'मास्टर: एडमिन यूज़र मास्टर' },
+    { key: 'view_m_permissions', label: 'मास्टर: रोल परमिशन मैट्रिक्स' },
+    { key: 'view_r_workshop', label: 'रिपोर्ट: वर्कशॉप व मास्टर क्लास रिपोर्ट' },
+    { key: 'view_r_staff', label: 'रिपोर्ट: स्टाफ रिपोर्ट' },
+    { key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
+    { key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
+    { key: 'view_r_credentials', label: 'रिपोर्ट: क्लाइंट यूज़र ID व PIN लिस्ट' },
+    { key: 'view_user', label: 'मेरा यूज़र / माय पोर्टल (My Portal)' },
+    { key: 'view_backup', label: 'बैकअप व सिस्टम सेटिंग्स (Backup & Settings)' },
+    { key: 'eu_view_pass', label: 'एंड यूज़र पोर्टल: ई-पास कार्ड देखें' },
+    { key: 'eu_view_software', label: 'एंड यूज़र पोर्टल: पासवर्ड बदलें कार्ड देखें' },
+    { key: 'eu_change_pin', label: 'एंड यूज़र पोर्टल: अपना PIN बदलें' },
+    { key: 'dlr_view_sales', label: 'डीलर पोर्टल: अपनी सेल व कमीशन देखें' },
+    { key: 'dlr_view_ledger', label: 'डीलर पोर्टल: लेनदेन खाता देखें' },
+    { key: 'dlr_change_pass', label: 'डीलर पोर्टल: पासवर्ड बदलें' },
+    { key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
+    { key: 'view_dash_carousel', label: 'डैशबोर्ड स्लाइड्स — सभी एक साथ ऑन/ऑफ (मास्टर स्विच)' },
+    { key: 'dash_slide_features', label: '  ↳ खास विशेषताएँ (Special Features)' },
+    { key: 'dash_slide_benefits', label: '  ↳ सॉफ्टवेयर के फायदे (Software Benefits)' },
+    { key: 'dash_slide_mrp', label: '  ↳ एमआरपी (Software MRP)' },
+    { key: 'dash_slide_launching', label: '  ↳ सॉफ्टवेयर लॉन्चिंग ऑफर (Software Launching Offer)' },
+    { key: 'dash_slide_ws_offer', label: '  ↳ वर्कशॉप डे स्पेशल ऑफर (Workshop Day Special Offer)' }
+  ];
+
+  const DASH_SLIDE_SUB_KEYS = [
+    'dash_slide_features',
+    'dash_slide_benefits',
+    'dash_slide_mrp',
+    'dash_slide_launching',
+    'dash_slide_ws_offer'
+  ];
+
+  function getDefaultRolePermissions() {
+    return {
+      Public: {
+        view_dashboard: true,
+        view_software: true,
+        view_workshops: true,
+        view_registration: true,
+        view_add_user: false,
+        view_help: true,
+        view_attendance: true,
+        view_tx_sale: false,
+        view_tx_received: false,
+        view_tx_expense: false,
+        view_tx_staff: false,
+        view_m_category: false,
+        view_m_workshop: false,
+        view_m_exphead: false,
+        view_m_price: false,
+        view_m_dealer: false,
+        view_m_developer: false,
+        view_m_partner: false,
+        view_m_staff: false,
+        view_m_admin: false,
+        view_m_permissions: false,
+        view_r_workshop: false,
+        view_r_staff: false,
+        view_r_financial: false,
+        view_r_ledger: false,
+        view_r_credentials: false,
+        view_user: true,
+        view_backup: false,
+        eu_view_pass: false,
+        eu_view_software: false,
+        eu_change_pin: false,
+        dlr_view_sales: false,
+        dlr_view_ledger: false,
+        dlr_change_pass: false,
+        manage_installments: false,
+        view_dash_carousel: true,
+        dash_slide_features: true,
+        dash_slide_benefits: true,
+        dash_slide_mrp: true,
+        dash_slide_launching: true,
+        dash_slide_ws_offer: true
+      },
+      'End User': {
+        view_dashboard: true,
+        view_software: true,
+        view_workshops: true,
+        view_registration: true,
+        view_add_user: false,
+        view_help: true,
+        view_attendance: true,
+        view_tx_sale: false,
+        view_tx_received: false,
+        view_tx_expense: false,
+        view_tx_staff: false,
+        view_m_category: false,
+        view_m_workshop: false,
+        view_m_exphead: false,
+        view_m_price: false,
+        view_m_dealer: false,
+        view_m_developer: false,
+        view_m_partner: false,
+        view_m_staff: false,
+        view_m_admin: false,
+        view_m_permissions: false,
+        view_r_workshop: false,
+        view_r_staff: false,
+        view_r_financial: false,
+        view_r_ledger: false,
+        view_r_credentials: false,
+        view_user: true,
+        view_backup: false,
+        eu_view_pass: true,
+        eu_view_software: true,
+        eu_change_pin: true,
+        dlr_view_sales: false,
+        dlr_view_ledger: false,
+        dlr_change_pass: false,
+        manage_installments: false,
+        view_dash_carousel: true,
+        dash_slide_features: true,
+        dash_slide_benefits: true,
+        dash_slide_mrp: true,
+        dash_slide_launching: true,
+        dash_slide_ws_offer: true
+      },
+      Promoter: {
+        view_dashboard: true,
+        view_software: true,
+        view_workshops: true,
+        view_registration: true,
+        view_add_user: true,
+        view_help: true,
+        view_attendance: true,
+        view_tx_sale: true,
+        view_tx_received: false,
+        view_tx_expense: false,
+        view_tx_staff: false,
+        view_m_category: false,
+        view_m_workshop: false,
+        view_m_exphead: false,
+        view_m_price: false,
+        view_m_dealer: false,
+        view_m_developer: false,
+        view_m_partner: false,
+        view_m_staff: false,
+        view_m_admin: false,
+        view_m_permissions: false,
+        view_r_workshop: true,
+        view_r_staff: false,
+        view_r_financial: true,
+        view_r_ledger: true,
+        view_r_credentials: false,
+        view_user: true,
+        view_backup: false,
+        eu_view_pass: false,
+        eu_view_software: true,
+        eu_change_pin: false,
+        dlr_view_sales: true,
+        dlr_view_ledger: true,
+        dlr_change_pass: true,
+        manage_installments: true,
+        view_dash_carousel: true,
+        dash_slide_features: true,
+        dash_slide_benefits: true,
+        dash_slide_mrp: true,
+        dash_slide_launching: true,
+        dash_slide_ws_offer: true
+      },
+      Dealer: {
+        view_dashboard: true,
+        view_software: true,
+        view_workshops: true,
+        view_registration: true,
+        view_add_user: true,
+        view_help: true,
+        view_attendance: true,
+        view_tx_sale: true,
+        view_tx_received: false,
+        view_tx_expense: false,
+        view_tx_staff: false,
+        view_m_category: false,
+        view_m_workshop: false,
+        view_m_exphead: false,
+        view_m_price: false,
+        view_m_dealer: false,
+        view_m_developer: false,
+        view_m_partner: false,
+        view_m_staff: false,
+        view_m_admin: false,
+        view_m_permissions: false,
+        view_r_workshop: true,
+        view_r_staff: false,
+        view_r_financial: false,
+        view_r_ledger: false,
+        view_r_credentials: false,
+        view_user: true,
+        view_backup: false,
+        eu_view_pass: false,
+        eu_view_software: true,
+        eu_change_pin: false,
+        dlr_view_sales: true,
+        dlr_view_ledger: true,
+        dlr_change_pass: true,
+        manage_installments: true,
+        view_dash_carousel: true,
+        dash_slide_features: true,
+        dash_slide_benefits: true,
+        dash_slide_mrp: true,
+        dash_slide_launching: true,
+        dash_slide_ws_offer: true
+      },
+      Admin: {
+        view_dashboard: true,
+        view_software: true,
+        view_workshops: true,
+        view_registration: true,
+        view_add_user: true,
+        view_help: true,
+        view_attendance: true,
+        view_tx_sale: true,
+        view_tx_received: true,
+        view_tx_expense: true,
+        view_tx_staff: true,
+        view_m_category: true,
+        view_m_workshop: true,
+        view_m_exphead: true,
+        view_m_price: true,
+        view_m_dealer: true,
+        view_m_developer: true,
+        view_m_partner: true,
+        view_m_staff: true,
+        view_m_admin: true,
+        view_m_permissions: true,
+        view_r_workshop: true,
+        view_r_staff: true,
+        view_r_financial: true,
+        view_r_ledger: true,
+        view_r_credentials: true,
+        view_user: true,
+        view_backup: true,
+        eu_view_pass: true,
+        eu_view_software: true,
+        eu_change_pin: true,
+        dlr_view_sales: true,
+        dlr_view_ledger: true,
+        dlr_change_pass: true,
+        manage_installments: true,
+        view_dash_carousel: true,
+        dash_slide_features: true,
+        dash_slide_benefits: true,
+        dash_slide_mrp: true,
+        dash_slide_launching: true,
+        dash_slide_ws_offer: true
+      }
+    };
+  }
+
+  const BILASPUR_WS101_ROWS = [
+    ['2026-11-15T21:23:18', 'Saurabh Dewangan', '9752642979', 'BILASPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T21:30:32', 'Pradeep mitra', '9329339778', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T21:35:30', 'Amar Gupta', '9399241877', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T21:35:58', 'Yogesh', '8839588878', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T21:37:57', 'Vicky Bhaskar', '9098020064', 'Takhatpur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-15T21:42:11', 'Ravi Shankar', '9111606000', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T21:57:57', 'HORILAL Rajak', '9827171698', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T22:12:44', 'Manish sahu', '9109204850', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T22:18:24', 'Ajay yadav', '9340344963', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-15T22:22:23', 'Ravikant', '9009228428', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T22:22:56', 'Krishna sahu Golu', '7999392264', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-15T22:53:04', 'RAKESH SHARMA', '9827910253', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T01:27:48', 'Rishikesh verma', '9713975794', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T06:29:38', 'Ram patel', '7999748575', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T07:00:19', 'Hemant thakur', '9893207571', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T07:19:00', 'Rupesh Sahu', '6262420062', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T07:33:16', 'Hemant Singh Chouhan', '9754014399', 'BILASPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T09:03:48', 'Tushar Kanti Ghosh', '9827904565', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T10:14:05', 'Raju kashyap', '9755769502', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T10:21:35', 'Ansh Chouhan', '8319672013', 'BILASPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T11:17:04', 'Mukesh Kumar Singh', '9827496818', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T11:39:26', 'Roshan singh rajput', '7999522353', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T11:40:17', 'Karan rao', '9302517139', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T12:16:46', 'Prem Kumar sahu', '9340321461', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T12:18:03', 'Adarsh studio', '9993805301', 'RATANPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T12:39:40', 'Ravi Kumar Yadav', '7987399289', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T12:48:53', 'Balwant singh thakur', '9644458589', 'SENDARI', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T12:49:10', 'LOKESH RATNAKAR', '7224983085', 'Sakari Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T12:52:19', 'Pupesh kumar sahu', '9109932931', 'Chicholi', 'Studio, CSC / Online Job', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T12:54:55', 'SURENDRA KUMAR KAUSHIK', '9926533120', 'CHHATAUNA', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:04:46', 'Ajay kumar sahu', '7389309940', 'Lakhram, ratanpur,bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T13:07:18', 'Yogesh', '9617534862', 'Mungeli', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:10:36', 'Raja badole', '9039129157', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:12:24', 'PRITHVI KANT', '9174893206', 'BIRRA', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:12:28', 'Harishankar kanwar', '9098005479', 'Akaltara', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:37:51', 'Vikash sahu', '9399173302', 'Sakri , Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:38:18', 'Parekh kumar', '7879476859', 'Kasdol', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T13:49:47', 'Mohammad sailani', '9425229074', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T14:50:06', 'Rajesh Sahu', '9691408448', 'Korba', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T14:58:40', 'Panchi photo studio', '9630124421', 'Mopka Bilaspur (C.G.)', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:18:58', 'Abhinav gupta', '9926561548', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:19:47', 'Zaheer jafri', '7999272699', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:25:00', 'Amar Yadav', '8817772752', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:37:38', 'Ravi kumar patel', '6267764811', 'Baloda', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:27:55', 'Pradeep kumar', '7697332968', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T15:29:35', 'shyam', '8085050352', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:32:42', 'Manish patel', '9098958099', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:41:39', 'Rakesh Kumar Sahu', '8516015889', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T15:58:27', 'GK Sahu', '8103044491', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:02:55', 'Pratap kewat', '8103573802', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:05:24', 'Ajay', '7489937449', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:09:17', 'Navin Chandrakar', '8878528170', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (3x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T16:14:21', 'Kaleshwar ratre', '8319392959', 'Akaltara', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:21:43', 'Manish Patel', '8085391666', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T16:23:08', 'DEEPAK CHAKRADHARI', '9827282412', 'bhatapara', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:32:39', 'HARISH CHANDRAKAR', '9111731487', 'BILASPUR', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:39:00', 'Prem Singh', '8345955961', 'Kharagpur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T16:53:49', 'Ankit pathak', '7987391077', 'Bilaspur Chhattisgarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:00:02', 'Sagar', '7828630314', 'Gaurella', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:04:52', 'नवीन कुमार दुबे', '9977939412', 'बिलासपुर', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:05:39', 'laxmi narayan rathore', '9301535471', 'Korba', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:19:15', 'dhanpatkumarsuryavanshi', '9399268340', 'Bilaspur sarkanda', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:19:59', 'Ritesh khande', '9343697985', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T17:33:13', 'Laxmi Narayan mourya', '7566028620', 'Bilaspur Chhattisgarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:08:35', 'Shashank gupta', '7770862596', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T18:09:14', 'Ajay Biswas', '9301885510', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:12:19', 'veeru rajak', '8982852996', 'BILASPUR', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:13:15', 'Lokesh Banjare', '7566133393', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:16:55', 'vikramkewat', '9755296351', 'Bsp', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:30:07', 'Shine multimedia', '9827123809', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:30:57', 'Pavel Prajapati', '8878164094', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:32:08', 'Durgesh patel studio Dindori lormi', '8349386342', 'Dindori lormi cg', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:33:11', 'Rakesh hajari', '9770711412', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T18:34:37', 'Sachin Hajari', '9907998976', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T18:37:51', 'Hemant thakur', '', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:00:02', 'Parkash sahu', '9691067284', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:01:11', 'Gulshan Singh Rajput', '7869894225', 'Nawagaon Venkat', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:03:46', 'Kailash jaiswal', '9754411958', 'Takhatpur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:09:51', 'Arun Pal', '9827169635', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:33:41', 'Gupteshwar', '8839476168', 'Jhalrounda,sakti', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:50:29', 'Kishan yadav', '9111474739', 'Bhothiya', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:52:18', 'Akshay diwan', '8319138685', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T19:59:03', 'Rajkumar patel', '9171766617', 'Mangla bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T20:13:10', 'Firoj kumar', '7987937124', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T20:20:51', 'Gajendra sahu', '7828147143', 'Raigarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T20:33:44', 'Dinesh kumar chandra', '6263471418', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T20:50:27', 'Ravi Kumar', '6264155587', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (3x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T20:57:32', 'Srinivasa Rao', '9229466622', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T21:07:46', 'Omkar jaiswal', '9827134719', 'Takhatpur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T21:05:36', 'Aman patel', '7805980198', 'Bilashpur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (3x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T21:28:33', 'Pramila porte', '7697054728', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-16T21:34:12', 'Yuvraj Chandra', '8103434928', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T21:37:24', 'Yogesh Sahi', '7694932304', 'Sargaon', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T21:41:12', 'Sanskar upadhyay', '6265900179', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T22:03:20', 'Click by ankit', '7489732733', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T22:05:09', 'Rajesh Gupta', '9131884886', 'Bilaspur Chhattisgarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T22:29:41', 'Sujal shrivas', '6268537620', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T23:07:13', 'Sunil yadav', '9340435109', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-16T23:18:18', 'ajesh Kumar', '9238073902', 'CHAMPA', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-17T00:28:39', 'Ramesh dewangan ( Rishi Digital)', '7489344176', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T00:57:36', 'Ravi patel', '7999251348', 'Turkadih', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T06:09:55', 'Bablu Digital studio', '7773068026', 'Bahatara', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T08:19:10', 'Abhijeet Dubey', '6232340052', 'Akt', 'Video Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T08:19:38', 'Surendra Kumar', '9179650057', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T08:35:13', 'Sanju yadav', '9770806058', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T08:47:36', 'Devendra Jaiswal', '6263079984', 'Thakatpur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T09:04:32', 'Dharam Kumar (The Kids Studio)', '7772002793', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T09:11:55', 'Pushpendra prajapati', '7879776527', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T09:15:19', 'Dharmendra kaushik', '8770271458', 'Bilaspur-Chhattisgarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T09:26:36', 'Vijay kumar', '7869504624', 'Balodabazar', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T10:15:44', 'KD Mahant', '9669117309', 'Akaltara', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T10:22:01', 'Rama (Ramkalesh)', '9993686040', 'Belmundi', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T10:29:24', 'Monu kanwar', '9302071639', 'Champa Chhattisgarh', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T10:46:17', 'Tukeshwar singh kanwar', '8815300772', 'Sakreli (baradwar)', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T10:59:41', 'Sagar Patel', '8839325804', 'Baradwar', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-17T11:11:17', 'Dhanraj yadav', '7999636964', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T11:46:29', 'Alfaiz raza', '9109590081', 'Bsp', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T14:26:03', 'Ravi Anand Tirkey', '7089557886', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T19:06:32', 'SURAJ MANDAL', '8817950299', 'BILASPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T19:07:49', 'Raju singh', '9301351416', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T19:21:18', 'suraj kumar rajak', '7828785806', 'ved parsada masturi bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T20:03:41', 'SATISH DAS MANIKPURI', '9302552293', 'Akaltara', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T22:17:51', 'Rakesh walde', '9993273749', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-17T22:29:45', 'Birendra Jaiswal', '9340447517', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (3x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T11:28:39', 'Ashok Patel', '7222940419', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T11:35:02', 'Vicky Agrawal', '9302851667', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T11:59:35', 'Kamlesh sahu', '9827820260', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T12:42:38', 'Bhupendra', '9203196255', 'Bilaspur', 'Video Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T12:45:07', 'Shruti Dhruw', '6267314659', 'Bilaspur/Salfa', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T12:48:18', 'Radhika dhruw', '8982805511', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T12:48:40', 'Syamu sonwani', '9302877418', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T12:51:38', 'Khushboo ayam', '7828494041', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T12:51:49', 'Dhanush yadav', '7489503860', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (3x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T12:51:49', 'Mamta dhiwar', '6267919078', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T12:53:29', 'Shubham Agrawal', '7000183022', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T13:00:00', 'Pooja Nishad', '9111587703', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T13:06:23', 'Dikesh sahu', '8085160664', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T13:11:16', 'Kishore Yadav', '6260431100', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T13:46:20', 'Devraj yadav', '6260776873', 'अकलतरा', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T13:58:48', 'ASHOK KUMAR VISHWKARMA', '8964866122', 'Kasniya(katghora)', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T15:05:39', 'Ganesh dhiwar', '9301612519', 'Seepat', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T15:09:39', 'Dhananjay Kumar Dhiwar', '8878426096', 'Tekar', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (4x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T15:51:37', 'Chandni', '6262812892', 'BILaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T16:00:13', 'Ravindra kumar Rajak', '9826687420', 'Bilaspur', 'Album Designer, Photo Editor', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T16:23:50', 'Sanjeet jangde', '7389749847', 'Kotmi sonar', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T16:27:53', 'Shubham gupta', '7000641154', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T16:44:59', 'balraj patel', '9826127230', 'champa', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T17:19:36', 'Nikhil', '8349781994', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T18:11:57', 'Rajesh Kumar Sahu', '9131865331', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T18:14:53', 'Yash batra', '7471199915', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T18:16:41', 'D.suresh kumar', '8770238283', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T18:41:24', 'Rajesh kumar', '9644731748', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T18:57:41', 'deepak patel', '8120954494', 'bhatchoura', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T19:20:53', 'Sanju photography', '8839804303', 'Janjgir Champa Akaltara', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T19:32:38', 'Laxminarayan taigore', '9300422525', 'Akaltara', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T20:16:51', 'Amar kashyap', '9907724396', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-18T20:46:56', 'Raja Dhiwar', '9399194345', 'Tekar', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-18T22:42:22', 'Barun Kumar taigore', '9770374530', 'Akaltara', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-19T06:21:58', 'Yogendra vaishnav', '7692053672', 'Akaltara', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T07:14:18', 'Bombay photo studio', '9981369825', 'Pali', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T08:31:46', 'Suyash Mishra', '9303677326', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T09:00:18', 'Vikas kaushik', '7389082806', 'BILASPUR', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T09:10:55', 'devesh kaushik', '9617399051', 'sakri bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T10:08:37', 'Abhay yadav', '7869337990', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T11:33:17', 'Prashant Kumar Bareth', '6264654934', 'Sakti', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T11:48:55', 'Anish gupta', '9039369369', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T12:36:02', 'Kamal sahu', '9754090501', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T12:36:09', 'durgesh sahu', '7722957919', 'Bilaspur', 'Freelancer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T12:56:50', 'Roshan Dewangan', '9340776199', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T14:24:14', 'Archana Tembhurnikar', '9584623445', 'Bilaspur', 'Album Designer', 'BILASPUR STUDIO.xlsx से अपलोड'],
+    ['2026-11-19T16:06:28', 'Umashankar sahu', '9926855565', 'Bilaspur', 'Studio', 'BILASPUR STUDIO.xlsx से अपलोड']
+  ];
+
+  function createBilaspurWs101Workshop() {
+    return {
+      id: 'WS-101',
+      categoryId: 'CAT-OFFLINE',
+      mode: 'Offline',
+      organizerType: 'Developer',
+      organizerDeveloperId: 'DEV-102',
+      organizerName: 'ANSH COLOR LAB, BILASPUR',
+      contactNo: '9111999801',
+      title: 'बिलासपुर AI पावर एल्बम लाइव वर्कशॉप (होटल प्रीत)',
+      city: 'BILASPUR (C.G.)',
+      duration: '4 घंटे',
+      venue: 'होटल प्रीत (Hotel Preet), बिलासपुर',
+      date: '2026-11-19',
+      time: '11:00 AM - 03:00 PM',
+      lat: 22.0797,
+      lng: 82.1409,
+      radiusMeters: 300,
+      capacity: 220,
+      status: 'Expired'
+    };
+  }
+
+  function buildBilaspurWs101Registrations() {
+    if (!Array.isArray(BILASPUR_WS101_ROWS)) return [];
+    return BILASPUR_WS101_ROWS.map((row, idx) => {
+      const [createdAt, name, mobile, clientCity, bizType, note] = row;
+      const id = 'WS101-' + String(idx + 1).padStart(3, '0');
+      const pin = String(1000 + ((idx * 137 + 421) % 8999));
+      return {
+        id,
+        name: name || '',
+        mobile: mobile || '',
+        clientCity: clientCity || 'Bilaspur',
+        address: clientCity || 'Bilaspur',
+        email: '',
+        studio: '',
+        businessType: bizType || 'Studio',
+        workshopId: 'WS-101',
+        mode: 'Offline',
+        city: 'BILASPUR (C.G.)',
+        date: '2026-11-19',
+        time: '11:00 AM - 03:00 PM',
+        userId: mobile || id,
+        pin,
+        status: 'Registered',
+        attendanceMethod: '',
+        checkinAt: '',
+        purchased: false,
+        finalAmount: 0,
+        paidAmount: 0,
+        balanceAmount: 0,
+        payMode: '',
+        dealerId: '',
+        commissionAmount: 0,
+        licenseKey: '',
+        rescheduledFrom: '',
+        note: note || 'BILASPUR STUDIO.xlsx से अपलोड',
+        regDate: String(createdAt || '2026-11-19').slice(0, 10),
+        createdAt: createdAt || '2026-11-19T10:00:00'
+      };
+    });
+  }
+
+  const CHAMPA_WS102_ROWS = [
+    ['2026-11-23T16:05:59', 'Praveen Kasera', '7067267453', 'Sakti', 'Sakti', 'Freelancer, Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T16:45:00', 'Swarup purkait', '7000368756', 'bada bazar', 'Chirimiri', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T17:12:59', 'DEVENDRA SURYAWANSHI', '9685088232', 'BARADWAR', 'BARADWAR', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T17:21:00', 'Pawan chandra (Avinash studio) [1]', '9753811996', 'Kirari malkharauda dist sakti', 'Kirari malkharauda dist sakti', 'Studio', 'WS-102 Champa Excel से अपलोड (5x फॉर्म एंट्री मर्ज; अन्य नाम: Pawan chandra, Ajay Kumar Chandra, Pawan chandra (Avinash studio ))'],
+    ['2026-11-23T17:26:59', 'Lokesh patel', '9098267500', 'Hasoud', 'Hasoud', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T17:51:59', 'Ritesh Kumar Jaiswal', '9617633832', 'Dabhara', 'Dabhara', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T17:57:59', 'Rauf khan', '9329292917', 'Baloda', 'Janjgir champa', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T18:00:59', 'Riteshwar dewangan', '6260606087', 'Birra', 'Birra', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T18:06:00', 'Mahendra chandra', '9131671253', 'Lakhurri', 'Janjgir champa', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T18:31:59', 'Vinod dewangan', '9981550220', 'Janjgir', 'Janjgir', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-23T21:54:00', 'Vikas kaushik', '7389082806', 'BILASPUR', 'BILASPUR', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Krishna Dewangan', '9131940721', 'Champa', 'Champa', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-24T12:53:00', 'Dev kumar kashyap', '8817414474', 'Mehanda', 'Janjgir champa', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-24T13:23:59', 'Harishankar kanwar', '9098005479', 'Akaltara', 'Akaltara', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-24T17:35:59', 'Satish Das Manikputi', '9302552293', 'Akaltara', 'Akaltara', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-24T19:36:59', 'Hori Sahu', '9691631675', 'Sakti Malkharoda', 'Sakti Malkharoda', 'Freelancer', 'WS-102 Champa Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-24T20:57:59', 'Ritesh', '7828729243', 'Sakti', 'Sakti', 'Freelancer, Photo Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-24T21:36:00', 'Shivam Jaiswal', '9131883113', 'Portha , Sakti', 'Portha , Sakti', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'MANISHANKAR DANSENA', '9575722884', 'Bodasagar', 'Bodasagar', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T12:56:00', 'Upendra dewangan', '7828276608', 'Sakti', 'Sakti', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T13:05:00', 'Raju singh', '9893982850', 'Akaltara', 'Akaltara', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T13:05:00', 'Durgesh Dewangan', '6265172819', 'Kharod', 'Kharod', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T13:14:00', 'Manoj kumar sahu', '9300903663', 'Akaltara', 'Akaltara', 'Freelancer, Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T13:41:00', 'Shree studio shrinarayan', '9617931931', 'Shrinarayan', 'Shrinarayan', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T14:12:00', 'Yogiraj sahu', '6267779235', 'Gariaband', 'Gariaband', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-25T16:54:59', 'Kulesh kumar sahu', '9098546079', 'Bhilai', 'Bhilai', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T12:31:59', 'Gupteshwar', '8839476168', 'Village post - jhalrounda distr- sa', 'Sakti', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T12:31:59', 'Sunil kashyap', '8827744878', 'Rahoud', 'Rahoud', 'Freelancer, Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T12:53:00', 'Rahul Rathore', '7000131259', 'Janjgir', 'Janjgir', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T13:39:59', 'Tekram shriwas', '7898590534', 'Village post - Bhothiya ( Sakti C.G', 'Bhothiya', 'Freelancer', 'WS-102 Champa Excel से अपलोड (4x फॉर्म एंट्री मर्ज; अन्य नाम: Tekram Shrivas, Tek ram, Tetram)'],
+    ['2026-11-26T14:15:00', 'BHUNESHWAR YADAW', '8319672779', 'AMANDULA', 'AMANDULA', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T15:02:00', 'Pradip Chandra', '9131584893', 'Amlidih', 'Amlidih', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T18:33:00', 'Mithlesh Bhargav', '9399160790', 'Hasoud', 'Hasoud', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T18:36:00', 'sateesh sahu', '7987498992', 'bilaspur', 'bilaspur', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:19:59', 'DEEPAK MANIKPURI', '7879142236', 'Kera', 'Kera', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:24:59', 'Suraj Pratap Singh', '7223026046', 'Janjgir', 'Janjgir', 'Freelancer, Photo Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:30:00', 'Harihar pratap', '9399372960', 'SARKHON', 'SARKHON', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:33:59', 'Tilak dewangan', '7805988321', 'Shivrinarayn kera', 'Shivrinarayn kera', 'Freelancer, Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:46:00', 'RAM Chauhan', '9179215193', 'Jhalraounda', 'Jhalraounda', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T20:51:59', 'Aatish kumar koshle', '7987572566', 'Sendri jaijaipur', 'Sendri jaijaipur', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-26T23:10:00', 'Navin Chandrakar', '8878528170', 'Bilaspur', 'Bilaspur', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Bhuvneshwar Prasad Patel', '9691176811', 'Siladehi janjgir champa', 'janjgir champa', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Pushpendra Dewangan', '9770309042', 'Champa', 'Champa', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Om patel', '9399508861', 'Bilaspur', 'Bilaspur', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Hemant thakur', '9893207571', 'Bilaspur', 'Bilaspur', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'वंश @"ीवास', '9770401860', 'Malkharoda', 'Malkharoda', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T10:00:00', 'Vimal chandra', '9755785331', 'Bartunga', 'Bartunga', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T10:00:59', 'Nikhil shriwas', '9340674766', 'Malkharoda', 'Malkharoda', 'Album Designer, Photo Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T12:27:00', 'Sampat Sahu', '7974990728', 'Dahida', 'Dahida', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T12:38:59', 'Aryan bhaina', '7974928503', 'Dataud', 'Dataud', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T13:21:00', 'RAJKUMAR VERMA', '9302079601', 'TUNDRI', 'TUNDRI', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T14:39:00', 'Laxminarayan taigore kanchan studio', '9300422525', 'Akaltara', 'Akaltara', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T14:46:59', 'Ankit sahu', '9755100566', 'Pamgarh', 'Pamgarh', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:11:59', 'Prakash kashyap', '9993435657', 'Salkhan', 'Salkhan', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:13:00', 'Sanjay kashyap', '8959545318', 'Salkhan', 'Salkhan', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:17:00', 'Dipanshu kashyap', '9770142830', 'Salkhan', 'Salkhan', 'Freelancer', 'WS-102 Champa Excel से अपलोड (2x फॉर्म एंट्री मर्ज; अन्य नाम: chhotelal photo studio barra)'],
+    ['2026-11-27T15:31:00', 'sandeep kumar patel', '7354026680', 'pamgarh', 'pamgarh', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:31:00', 'Maheshwar Sahu', '8871308400', 'Barra', 'Barra', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:33:59', 'Vikash surya', '6266722747', 'Janjgir', 'Janjgir', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:36:00', 'Nilesh dahare', '8815899268', 'Janjgir', 'Janjgir', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:47:00', 'Balraj patel', '9826127230', 'Champa', 'Champa', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T15:56:59', 'RADHE SINGH', '9685346568', 'AMODA HARDI', 'AMODA HARDI', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T16:18:00', 'Tushar yadav', '8959353588', 'Janjgir', 'Janjgir', 'Freelancer, Video Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T16:18:00', 'Hemant Kumar ( THE PHOTODRAWE', '6267249442', 'Nawapara Kothari', 'Nawapara Kothari', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T16:23:59', 'Gautam Rajak', '6268258561', 'Janjgir', 'Janjgir', 'Freelancer', 'WS-102 Champa Excel से अपलोड (2x फॉर्म एंट्री मर्ज; अन्य नाम: Indrasen)'],
+    ['2026-11-27T16:29:00', 'ALOK PRADHAN', '9424186686', 'SARIYA', 'SARIYA', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T17:30:00', 'Jivan singh', '9755784188', 'Champa', 'Champa', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T17:33:59', 'Govardhan chandra', '7000619875', 'Jaijaipur', 'Jaijaipur', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T17:46:59', 'CHANDRAHAS NIRALA', '9827603448', 'PAMGARH', 'PAMGARH', 'Freelancer, Video Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T18:15:59', 'Yogendra patel', '9691200456', 'Tusma', 'Tusma', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T19:50:00', 'Krishna Yadaw', '6261121666', 'Amandula', 'Malkharod', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T20:01:00', 'Mukesh Kumar nirmalkar', '9343004575', 'Jhalmala Akaltara', 'Jhalmala Akaltara', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T21:11:00', 'Barun Kumar taigore kanchan studio', '9770374530', 'Akaltara', 'Akaltara', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T21:13:59', 'vinaydas', '8085928291', 'Janjgir', 'Janjgir', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-27T22:05:59', 'Chandresh Kumar Kashyap', '7509434366', 'Janjgir', 'Janjgir', 'Photo Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Bhanu Pratap', '6261707037', 'Champa', 'Champa', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Mitesh Dewangan', '9285549719', 'Pamgarh', 'Pamgarh', 'Album Designer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Manaharan Dewangan', '9098173030', 'Pamgarh', 'Pamgarh', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Daimand chandra', '9981781839', 'Jaijaipur', 'Jaijaipur', 'Freelancer', 'WS-102 Champa Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-11-28T10:00:00', 'Kamlesh jaiswal', '8817639061', 'Kanwalajhar', 'Kanwalajhar', 'Freelancer, Photo Editor', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Puran Sahu', '9009313010', 'Malkharoda', 'Malkharoda', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Lav Kumar Sahu', '6267865457', 'Godhana', 'Godhana', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'Bhagirathi kashyap', '9009652502', 'Semra', 'Semra', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:00:00', 'JAY DEWANGAN', '9691692148', 'Akaltara', 'Akaltara', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:34:59', 'Prakash kahsyap', '7987634580', 'Naila Janjgir', 'Naila Janjgir', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:57:59', 'Raju Bareth', '9977212484', 'Baradwar', 'Baradwar', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T10:59:59', 'Devesh Dewangan', '6262100874', 'Saktii', 'Saktii', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T11:48:00', 'Mahendra Surya', '6266555395', 'Janzgir Champa', 'Janzgir Champa', 'Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:17:00', 'Pradeep barman', '7024917093', 'Janjgir', 'Janjgir', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:18:00', 'Sankesh bhardwaj', '8602758312', 'Champa', 'Champa', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:18:00', 'Yash Yadav', '9302537446', 'Sarkhon', 'Sarkhon', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:22:00', 'Akash Suryavanshi', '9171788058', 'Janjgir', 'Janjgir', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:27:00', 'Kanha jaltare', '7489215783', 'Janjgir', 'Janjgir', 'Beginner', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T12:29:59', 'Kishan yadav', '9111474739', 'Bhothiya', 'Bhothiya', 'Studio', 'WS-102 Champa Excel से अपलोड'],
+    ['2026-11-28T15:47:59', 'Chandrakant soni', '9827988731', 'Champa', 'Champa', 'Studio, Freelancer', 'WS-102 Champa Excel से अपलोड']
+  ];
+
+  function createChampaWs102Workshop() {
+    return {
+      id: 'WS-102',
+      categoryId: 'CAT-OFFLINE',
+      mode: 'Offline',
+      organizerType: 'Developer',
+      organizerDeveloperId: 'DEV-102',
+      organizerName: 'ANSH COLOR LAB',
+      contactNo: '9111999801',
+      title: 'जांजगीर-चांपा AI पावर एल्बम लाइव वर्कशॉप',
+      city: 'JANJGIR-CHAMPA (C.G.)',
+      duration: '4 घंटे',
+      venue: 'जांजगीर-चांपा वर्कशॉप हॉल (Champa)',
+      date: '2026-11-28',
+      time: '11:00 AM - 03:00 PM',
+      lat: 22.0252,
+      lng: 82.6512,
+      radiusMeters: 300,
+      capacity: 150,
+      status: 'Expired'
+    };
+  }
+
+  function buildChampaWs102Registrations() {
+    if (!Array.isArray(CHAMPA_WS102_ROWS)) return [];
+    return CHAMPA_WS102_ROWS.map((row, idx) => {
+      const [createdAt, name, mobile, addr, clientCity, bizType, note] = row;
+      const id = 'WS102-' + String(idx + 1).padStart(3, '0');
+      const pin = String(1000 + ((idx * 173 + 519) % 8999));
+      return {
+        id,
+        name: name || '',
+        mobile: mobile || '',
+        clientCity: clientCity || 'Janjgir-Champa',
+        address: addr || clientCity || 'Janjgir-Champa',
+        email: '',
+        studio: '',
+        businessType: bizType || 'Studio',
+        workshopId: 'WS-102',
+        mode: 'Offline',
+        city: 'JANJGIR-CHAMPA (C.G.)',
+        date: '2026-11-28',
+        time: '11:00 AM - 03:00 PM',
+        userId: mobile || id,
+        pin,
+        status: 'Registered',
+        attendanceMethod: '',
+        checkinAt: '',
+        purchased: false,
+        finalAmount: 0,
+        paidAmount: 0,
+        balanceAmount: 0,
+        payMode: '',
+        dealerId: '',
+        commissionAmount: 0,
+        licenseKey: '',
+        rescheduledFrom: '',
+        note: note || 'WS-102 Champa Excel से अपलोड',
+        regDate: String(createdAt || '2026-11-28').slice(0, 10),
+        createdAt: createdAt || '2026-11-28T10:00:00'
+      };
+    });
+  }
+
+  function createDefaultData() {
+    return {
+      settings: {
+        companySupportName: 'ANSH COLOR LAB, Bilaspur (C.G.) - SD ALBUM',
+        whatsappNumber: '919111999801',
+        upiId: '9111999801@ybl',
+        emailScriptUrl: '',
+        sendWelcomeEmail: true,
+        bilaspurWs101Loaded: true,
+        champaWs102Loaded: true
+      },
+      pricing: {
+        mrp: 10000,
+        discountName: 'सॉफ्टवेयर लॉन्चिंग ऑफर',
+        discountBadge: '(Limited Time)',
+        discountPct: 30,
+        offerEnabled: true,
+        offerTitle: 'अतिरिक्त छूट',
+        offerExtraType: 'flat',
+        offerExtraValue: 1000,
+        offerEarlyEnabled: true,
+        offerEarlyTitle: 'फर्स्ट हॉल एंट्री / अर्ली अटेंडेंस ऑफर',
+        offerEarlyCount: 5,
+        offerEarlyType: 'flat',
+        offerEarlyValue: 500,
+        offerFirstBookEnabled: true,
+        offerFirstBookTitle: 'फर्स्ट बुकिंग स्पेशल ऑफर',
+        offerFirstBookCount: 5,
+        offerFirstBookType: 'flat',
+        offerFirstBookValue: 500,
+        offer4Enabled: true,
+        offer4Title: 'केवल वर्कशॉप और मास्टर क्लास के दिन बुक करने पर अतिरिक्त छूट + 1 साल की फ्री एआई अपडेट',
+        offer5Enabled: false,
+        offer5Title: '',
+        offer5Type: 'none',
+        offer5Value: 0,
+        offerNote: '',
+        allowInstallment: true,
+        installmentCount: 2,
+        installmentDurationDays: 30
+      },
+      workshopPricing: {},
+      categories: [
+        {
+          id: 'CAT-OFFLINE',
+          name: 'आगामी वर्कशॉप',
+          mode: 'Offline',
+          typeLabel: 'ऑफलाइन हॉल प्रोग्राम',
+          enabled: true,
+          allowDeveloper: true,
+          allowDealer: true
+        },
+        {
+          id: 'CAT-ONLINE',
+          name: 'मास्टर क्लास',
+          mode: 'Online',
+          typeLabel: 'ऑनलाइन',
+          enabled: true,
+          allowDeveloper: true,
+          allowDealer: true
+        }
+      ],
+      workshops: [
+        createBilaspurWs101Workshop(),
+        createChampaWs102Workshop(),
+        {
+          id: 'WS-107',
+          categoryId: 'CAT-OFFLINE',
+          mode: 'Offline',
+          organizerType: 'Dealer',
+          organizerDealerId: 'DLR-101',
+          organizerName: 'अमित बेगराई (बिलासपुर डीलर)',
+          contactNo: '9301189261',
+          title: 'मुंगेली लाइव वेडिंग एल्बम वर्कशॉप',
+          city: 'MUNGELI (C.G.)',
+          duration: '4 घंटे',
+          venue: 'HOTEL PUNIT, NEAR VAISHNAV HOTEL CHOWK',
+          date: '2026-12-15',
+          time: '11:00 AM - 03:00 PM',
+          lat: 22.0652,
+          lng: 81.6869,
+          radiusMeters: 250,
+          capacity: 60,
+          status: 'Active'
+        },
+        {
+          id: 'WS-103',
+          categoryId: 'CAT-ONLINE',
+          mode: 'Online',
+          organizerType: 'Developer',
+          organizerName: 'ANSH COLOR LAB',
+          contactNo: '9111999804',
+          title: 'AI Color Correction & PSD Sheet Automation',
+          city: 'ONLINE (All India)',
+          duration: 'एक घंटा',
+          venue: 'Zoom Live / लिंक रजिस्टर्ड मोबाइल पर',
+          date: '2026-12-16',
+          time: '11:00 AM - 12:00 PM',
+          lat: 22.0797,
+          lng: 82.1409,
+          radiusMeters: 300,
+          capacity: 200,
+          status: 'Active'
+        },
+        {
+          id: 'WS-104',
+          categoryId: 'CAT-OFFLINE',
+          mode: 'Offline',
+          organizerType: 'Dealer',
+          organizerDealerId: 'DLR-102',
+          organizerName: 'नितिन शर्मा (रायगढ़ डीलर)',
+          contactNo: '9301189261',
+          title: 'रायगढ़ मेगा एल्बम डिजाइनिंग सेमिनार',
+          city: 'RAIGARH (C.G.)',
+          duration: '4 घंटे',
+          venue: 'HOTEL CELEBRATION POINT, STATION ROAD',
+          date: '2026-12-20',
+          time: '11:00 AM - 03:00 PM',
+          lat: 21.8974,
+          lng: 83.395,
+          radiusMeters: 250,
+          capacity: 80,
+          status: 'Active'
+        },
+        {
+          id: 'WS-105',
+          categoryId: 'CAT-OFFLINE',
+          mode: 'Offline',
+          organizerType: 'Developer',
+          organizerName: 'SD ALBUM TEAM',
+          contactNo: '9111999801',
+          title: 'रायपुर AI पावर एल्बम मास्टरक्लास',
+          city: 'RAIPUR (C.G.)',
+          duration: '4 घंटे',
+          venue: 'HOTEL BABAYLON INN, VIP ROAD',
+          date: '2026-12-27',
+          time: '11:00 AM - 03:00 PM',
+          lat: 21.2514,
+          lng: 81.6296,
+          radiusMeters: 250,
+          capacity: 100,
+          status: 'Active'
+        },
+        {
+          id: 'WS-106',
+          categoryId: 'CAT-ONLINE',
+          mode: 'Online',
+          organizerType: 'Dealer',
+          organizerDealerId: 'DLR-101',
+          organizerName: 'अमित बेगराई (बिलासपुर डीलर)',
+          contactNo: '9301189261',
+          title: 'डीलर विशेष ऑनलाइन AI एल्बम ट्रेनिंग क्लास',
+          city: 'BILASPUR / ONLINE',
+          duration: 'एक घंटा',
+          venue: 'Zoom Live लिंक (डीलर द्वारा संचालित)',
+          date: '2026-12-22',
+          time: '04:00 PM - 05:00 PM',
+          lat: 22.0797,
+          lng: 82.1409,
+          radiusMeters: 300,
+          capacity: 100,
+          status: 'Active'
+        }
+      ],
+      registrations: [
+        {
+          id: 'REG-1001',
+          name: 'राजेश वर्मा',
+          mobile: '9826101101',
+          clientCity: 'बिलासपुर',
+          address: 'दयालबंद रोड, पुराना बस स्टैंड, बिलासपुर (छ.ग.)',
+          email: 'rajesh.studio@example.com',
+          studio: 'राजेश डिजिटल स्टूडियो',
+          businessType: 'Studio',
+          workshopId: 'WS-107',
+          mode: 'Offline',
+          city: 'MUNGELI (C.G.)',
+          date: '2026-12-15',
+          time: '11:00 AM - 03:00 PM',
+          userId: '9826101101',
+          pin: '4521',
+          status: 'Attended',
+          attendanceMethod: 'Admin Desk',
+          checkinAt: '2026-12-15T11:10:00',
+          purchased: true,
+          finalAmount: 10800,
+          payMode: 'UPI',
+          dealerId: 'DLR-101',
+          commissionAmount: 1620,
+          licenseKey: 'SD-AI-2026-8801',
+          rescheduledFrom: '',
+          note: 'फुल डेमो के बाद लाइसेंस एक्टिवेटेड',
+          regDate: '2026-12-08',
+          createdAt: '2026-12-08T10:15:00'
+        },
+        {
+          id: 'REG-1002',
+          name: 'संदीप साहू',
+          mobile: '9826101102',
+          clientCity: 'मुंगेली',
+          address: 'गोल बाजार चौक, मुंगेली (छ.ग.)',
+          email: '',
+          studio: 'साहू कलर लैब',
+          businessType: 'Studio, Album Designer',
+          workshopId: 'WS-107',
+          mode: 'Offline',
+          city: 'MUNGELI (C.G.)',
+          date: '2026-12-15',
+          time: '11:00 AM - 03:00 PM',
+          userId: '9826101102',
+          pin: '7319',
+          status: 'Absent',
+          attendanceMethod: '',
+          checkinAt: '',
+          purchased: false,
+          finalAmount: 0,
+          payMode: '',
+          dealerId: '',
+          commissionAmount: 0,
+          licenseKey: '',
+          rescheduledFrom: '',
+          note: 'री-शेड्यूल फॉलोअप के लिए कॉल करना है',
+          regDate: '2026-12-09',
+          createdAt: '2026-12-09T12:40:00'
+        },
+        {
+          id: 'REG-1003',
+          name: 'पंकज देवांगन',
+          mobile: '9826101103',
+          clientCity: 'रायगढ़',
+          address: 'स्टेशन चौक, सुभाष नगर, रायगढ़ (छ.ग.)',
+          email: 'pankaj.photo@example.com',
+          studio: 'शुभम वेडिंग फोटोग्राफी',
+          businessType: 'Freelancer',
+          workshopId: 'WS-103',
+          mode: 'Online',
+          city: 'ONLINE (All India)',
+          date: '2026-12-16',
+          time: '11:00 AM - 12:00 PM',
+          userId: '9826101103',
+          pin: '6194',
+          status: 'Registered',
+          attendanceMethod: '',
+          checkinAt: '',
+          purchased: false,
+          finalAmount: 0,
+          payMode: '',
+          dealerId: '',
+          commissionAmount: 0,
+          licenseKey: '',
+          rescheduledFrom: '',
+          note: '',
+          regDate: '2026-12-10',
+          createdAt: '2026-12-10T09:20:00'
+        },
+        ...buildBilaspurWs101Registrations(),
+        ...buildChampaWs102Registrations()
+      ],
+      expenseHeads: [
+        { id: 'EH-1', name: 'भवन / हॉल किराया (Venue Rent)' },
+        { id: 'EH-2', name: 'नाश्ता-पानी (Tea & Snacks)' },
+        { id: 'EH-3', name: 'भोजन व्यवस्था (Lunch / Dinner)' },
+        { id: 'EH-4', name: 'आना-जाना / ट्रैवलिंग (Travelling)' },
+        { id: 'EH-5', name: 'प्रचार, बैनर व प्रोजेक्टर (Promotion)' }
+      ],
+      expenses: [
+        {
+          id: 'EXP-1',
+          workshopId: 'WS-102',
+          headId: 'EH-1',
+          amount: 4500,
+          date: '2026-12-10',
+          paidBy: 'Cash',
+          note: 'होटल पुनीत हॉल एडवांस बुकिंग'
+        },
+        {
+          id: 'EXP-2',
+          workshopId: 'WS-102',
+          headId: 'EH-2',
+          amount: 1800,
+          date: '2026-12-10',
+          paidBy: 'UPI',
+          note: 'चाय-नाश्ता व पानी एडवांस'
+        }
+      ],
+      dealers: [
+        {
+          id: 'DLR-101',
+          name: 'अमित बेगराई (बिलासपुर डीलर)',
+          city: 'बिलासपुर',
+          mobile: '9301189261',
+          email: 'amit.dealer@example.com',
+          userId: 'DLR101',
+          password: 'dealer123',
+          commType: 'percent',
+          commValue: 15,
+          target: 15
+        },
+        {
+          id: 'DLR-102',
+          name: 'नितिन शर्मा (रायगढ़ डीलर)',
+          city: 'रायगढ़',
+          mobile: '9826199804',
+          email: 'nitin.dealer@example.com',
+          userId: 'DLR102',
+          password: '1234',
+          commType: 'flat',
+          commValue: 1500,
+          target: 10
+        }
+      ],
+      developers: [
+        {
+          id: 'DEV-101',
+          name: 'SD ALBUM (मुख्य डेवलपर)',
+          city: 'बिलासपुर',
+          mobile: '9111999801',
+          email: 'sdalbum@example.com',
+          roleNote: 'सॉफ्टवेयर डेवलपमेंट व AI इंजन',
+          status: 'Active'
+        },
+        {
+          id: 'DEV-102',
+          name: 'ANSH COLOR LAB (टेक्निकल डेवलपर)',
+          city: 'बिलासपुर',
+          mobile: '9111999804',
+          email: 'anshcolorlab@example.com',
+          roleNote: 'वर्कशॉप संचालन व तकनीकी सहायता',
+          status: 'Active'
+        }
+      ],
+      partners: [
+        { id: 'PRT-1', name: 'SD ALBUM (मुख्य डेवलपर)', mobile: '9111999801', sharePct: 50, roleNote: 'सॉफ्टवेयर डेवलपमेंट व अपडेट' },
+        { id: 'PRT-2', name: 'ANSH COLOR LAB (मार्केटिंग)', mobile: '9111999804', sharePct: 30, roleNote: 'वर्कशॉप संचालन व मार्केटिंग' },
+        { id: 'PRT-3', name: 'सपोर्ट व ट्रेनिंग पार्टनर', mobile: '9301189261', sharePct: 20, roleNote: 'टेक्निकल सपोर्ट व इंस्टॉलेशन' }
+      ],
+      staff: [
+        { id: 'STF-1', name: 'रवि कश्यप', mobile: '9981100011', role: 'टेक्निकल डेमो ट्रेनर', salary: 18000, city: 'बिलासपुर' },
+        { id: 'STF-2', name: 'मनीष पटेल', mobile: '9981100022', role: 'रजिस्ट्रेशन व कॉल सपोर्ट', salary: 12000, city: 'बिलासपुर' }
+      ],
+      staffPayments: [
+        { id: 'SP-1', staffId: 'STF-1', type: 'Salary', amount: 9000, date: '2026-12-05', mode: 'Bank Transfer', note: 'दिसंबर हाफ सैलरी' }
+      ],
+      ledger: [
+        {
+          id: 'LED-1',
+          category: 'Dealer',
+          partyId: 'DLR-101',
+          partyName: 'अमित बेगराई (बिलासपुर डीलर)',
+          type: 'Paid',
+          amount: 1000,
+          date: '2026-12-09',
+          mode: 'UPI',
+          note: 'कमीशन एडवांस भुगतान'
+        }
+      ],
+      helpRequests: [
+        {
+          id: 'HLP-1',
+          name: 'विकास ठाकुर',
+          mobile: '9826543210',
+          type: 'Demo',
+          city: 'कोरबा',
+          message: 'कोरबा शहर में भी अगले माह ऑफलाइन वर्कशॉप आयोजित करें।',
+          status: 'Pending',
+          createdAt: '2026-12-10T14:30:00'
+        }
+      ],
+      admins: [
+        { id: 'ADM-1', name: 'मुख्य एडमिन (SD ALBUM)', userId: 'admin', password: 'admin123', role: 'Admin', city: 'Bilaspur' },
+        { id: 'ADM-2', name: 'वर्कशॉप इंचार्ज', userId: 'ADMIN01', password: 'admin123', role: 'Admin', city: 'Bilaspur' }
+      ],
+      rolePermissions: getDefaultRolePermissions(),
+      tokenBookings: []
+    };
+  }
+
+  let db = null;
+  try {
+    db = loadDB();
+  } catch (e) {
+    db = createDefaultData();
+  }
+  let session = loadSession();
+  let currentView = 'dashboard';
+  let wsListFilter = 'all';
+  let wsTimelineFilter = 'upcoming';
+  let wrSubTab = 'all';
+  let currentSlideIdx = 0;
+  let slideInterval = null;
+  let slidePlaying = true;
+  let activePassRegId = null;
+  let selectedPricingWsId = 'global';
+  let _lastDupPopupMobile = '';
+  let adminInboxFilter = 'all';
+  let activePartyHelpId = null;
+  let lastSavedWsId = '';
+
+  function loadDB() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) {
+        for (let i = 0; i < LEGACY_KEYS.length; i++) {
+          const old = localStorage.getItem(LEGACY_KEYS[i]);
+          if (old) {
+            raw = old;
+            break;
+          }
+        }
+      }
+    } catch (e) {
+      raw = null;
+    }
+
+    if (!raw) {
+      const def = createDefaultData();
+      saveDB(def);
+      return def;
+    }
+
+    try {
+      const parsed = JSON.parse(raw);
+      return migrateDB(parsed);
+    } catch (e) {
+      const def = createDefaultData();
+      saveDB(def);
+      return def;
+    }
+  }
+
+  function migrateDB(parsed) {
+    const def = createDefaultData();
+    const out = Object.assign({}, def, parsed || {});
+    out.settings = Object.assign({}, def.settings, out.settings || {});
+    out.pricing = Object.assign({}, def.pricing, out.pricing || {});
+    if (typeof out.pricing.offer4Title === 'string' && out.pricing.offer4Title.includes('रेगुलर क्लास')) {
+      out.pricing.offer4Title = out.pricing.offer4Title.replace(/रेगुलर क्लास/g, 'मास्टर क्लास');
+    }
+    out.workshopPricing =
+      parsed && parsed.workshopPricing && typeof parsed.workshopPricing === 'object' && !Array.isArray(parsed.workshopPricing)
+        ? parsed.workshopPricing
+        : {};
+    out.categories = Array.isArray(parsed && parsed.categories) && parsed.categories.filter(Boolean).length
+      ? parsed.categories
+        .filter(Boolean)
+        .map(c => {
+          const item = Object.assign({
+            typeLabel: c.typeLabel !== undefined ? c.typeLabel : (c.mode === 'Online' ? 'ऑनलाइन' : 'ऑफलाइन हॉल प्रोग्राम'),
+            enabled: true,
+            allowDeveloper: true,
+            allowDealer: true
+          }, c);
+          if (typeof item.name === 'string' && item.name.includes('रेगुलर क्लास')) {
+            item.name = item.name.replace(/रेगुलर क्लास/g, 'मास्टर क्लास');
+          }
+          return item;
+        })
+        .sort((a, b) => (a.mode === 'Offline' ? 0 : 1) - (b.mode === 'Offline' ? 0 : 1))
+      : def.categories;
+    out.workshops = Array.isArray(out.workshops) ? out.workshops.filter(Boolean).map(w => Object.assign({
+      categoryId: w.mode === 'Online' ? 'CAT-ONLINE' : 'CAT-OFFLINE',
+      organizerType: 'Developer',
+      organizerName: 'ANSH COLOR LAB',
+      contactNo: out.settings.whatsappNumber || '9111999801',
+      duration: w.mode === 'Online' ? 'एक घंटा' : '4 घंटे',
+      lat: 22.0797,
+      lng: 82.1409,
+      radiusMeters: 250,
+      status: 'Active'
+    }, w)) : def.workshops;
+    out.registrations = Array.isArray(out.registrations) ? out.registrations.filter(Boolean) : def.registrations;
+
+    const alreadyLoadedBilaspur = !!(parsed && parsed.settings && parsed.settings.bilaspurWs101Loaded);
+    if (!alreadyLoadedBilaspur) {
+      let targetWs = out.workshops.find(w => w.id === 'WS-101') || null;
+      if (targetWs && (String(targetWs.title || '').includes('AI Photo Selection') || targetWs.date === '2026-12-11')) {
+        const idx101 = out.workshops.findIndex(w => w.id === 'WS-101');
+        const ws101Obj = createBilaspurWs101Workshop();
+        out.workshops[idx101] = ws101Obj;
+        targetWs = ws101Obj;
+      }
+      if (!targetWs) {
+        targetWs = out.workshops.find(w => String(w.date || '') === '2026-11-19') || null;
+      }
+      if (!targetWs) {
+        targetWs = createBilaspurWs101Workshop();
+        out.workshops.unshift(targetWs);
+      } else {
+        if ((Number(targetWs.capacity) || 0) < 220) targetWs.capacity = 220;
+        if (!targetWs.venue) targetWs.venue = 'होटल प्रीत (Hotel Preet), बिलासपुर';
+      }
+
+      out.registrations = out.registrations.map(r =>
+        r.id === 'REG-1003' && r.workshopId === 'WS-101' && targetWs.id === 'WS-101' && out.workshops.some(w => w.id === 'WS-103')
+          ? Object.assign({}, r, { workshopId: 'WS-103', city: 'ONLINE (All India)', date: '2026-12-16' })
+          : r
+      );
+
+      const existingIds = new Set(out.registrations.map(r => r.id));
+      const existingMobiles = new Set(out.registrations.map(r => String(r.mobile || '').trim()).filter(m => m.length === 10));
+      buildBilaspurWs101Registrations().forEach(item => {
+        const mappedItem = Object.assign({}, item, {
+          workshopId: targetWs.id,
+          mode: targetWs.mode || item.mode,
+          city: targetWs.city || item.city,
+          date: targetWs.date || item.date,
+          time: targetWs.time || item.time
+        });
+        const dupMob = mappedItem.mobile && existingMobiles.has(mappedItem.mobile);
+        if (!existingIds.has(mappedItem.id) && !dupMob) {
+          out.registrations.push(mappedItem);
+          existingIds.add(mappedItem.id);
+          if (mappedItem.mobile) existingMobiles.add(mappedItem.mobile);
+        }
+      });
+      out.settings.bilaspurWs101Loaded = true;
+    }
+
+    const alreadyLoadedChampa = !!(parsed && parsed.settings && parsed.settings.champaWs102Loaded);
+    if (!alreadyLoadedChampa) {
+      let targetWs2 = out.workshops.find(w => w.id === 'WS-102') || null;
+      const isDefaultMungeliSample =
+        targetWs2 &&
+        String(targetWs2.title || '').includes('मुंगेली') &&
+        String(targetWs2.venue || '').includes('HOTEL PUNIT');
+      if (isDefaultMungeliSample) {
+        const idx102 = out.workshops.findIndex(w => w.id === 'WS-102');
+        const preservedId = !out.workshops.some(w => w.id === 'WS-107') ? 'WS-107' : nextId('WS', out.workshops);
+        const oldMungeli = Object.assign({}, targetWs2, { id: preservedId });
+        out.workshops.push(oldMungeli);
+        const ws102Obj = createChampaWs102Workshop();
+        out.workshops[idx102] = ws102Obj;
+        targetWs2 = ws102Obj;
+        out.registrations = out.registrations.map(r =>
+          (r.id === 'REG-1001' || r.id === 'REG-1002') && r.workshopId === 'WS-102'
+            ? Object.assign({}, r, { workshopId: preservedId })
+            : r
+        );
+      } else if (
+        targetWs2 &&
+        !/janjgir|champa|जांजगीर|चांपा|चाम्पा/i.test((targetWs2.city || '') + ' ' + (targetWs2.title || '') + ' ' + (targetWs2.venue || ''))
+      ) {
+        const existingChampa = out.workshops.find(w =>
+          /janjgir|champa|जांजगीर|चांपा|चाम्पा/i.test((w.city || '') + ' ' + (w.title || '') + ' ' + (w.venue || ''))
+        );
+        if (existingChampa) {
+          targetWs2 = existingChampa;
+        } else {
+          const movedId = nextId('WS', out.workshops);
+          const preservedUserWs = Object.assign({}, targetWs2, { id: movedId });
+          const idx102 = out.workshops.findIndex(w => w.id === 'WS-102');
+          out.workshops[idx102] = createChampaWs102Workshop();
+          out.workshops.push(preservedUserWs);
+          targetWs2 = out.workshops[idx102];
+          out.registrations = out.registrations.map(r =>
+            r.workshopId === 'WS-102' ? Object.assign({}, r, { workshopId: movedId }) : r
+          );
+        }
+      }
+      if (!targetWs2) {
+        targetWs2 =
+          out.workshops.find(w =>
+            /janjgir|champa|जांजगीर|चांपा|चाम्पा/i.test((w.city || '') + ' ' + (w.title || '') + ' ' + (w.venue || ''))
+          ) || null;
+      }
+      if (!targetWs2) {
+        targetWs2 = createChampaWs102Workshop();
+        const idx101 = out.workshops.findIndex(w => w.id === 'WS-101');
+        if (idx101 >= 0) out.workshops.splice(idx101 + 1, 0, targetWs2);
+        else out.workshops.push(targetWs2);
+      } else {
+        if ((Number(targetWs2.capacity) || 0) < 150) targetWs2.capacity = 150;
+        if (!targetWs2.venue) targetWs2.venue = 'जांजगीर-चांपा वर्कशॉप हॉल (Champa)';
+      }
+
+      const existingIds2 = new Set(out.registrations.map(r => r.id));
+      const existingWs2Mobiles = new Set(
+        out.registrations
+          .filter(r => r.workshopId === targetWs2.id)
+          .map(r => String(r.mobile || '').trim())
+          .filter(m => m.length === 10)
+      );
+      const pinByMobile = {};
+      out.registrations.forEach(r => {
+        const m = String(r.mobile || '').trim();
+        if (m.length === 10 && r.pin && !pinByMobile[m]) pinByMobile[m] = r.pin;
+      });
+      buildChampaWs102Registrations().forEach(item => {
+        const mappedItem = Object.assign({}, item, {
+          workshopId: targetWs2.id,
+          mode: targetWs2.mode || item.mode,
+          city: targetWs2.city || item.city,
+          date: targetWs2.date || item.date,
+          time: targetWs2.time || item.time,
+          pin: item.mobile && pinByMobile[item.mobile] ? pinByMobile[item.mobile] : item.pin
+        });
+        const dupMobInWs2 = mappedItem.mobile && existingWs2Mobiles.has(mappedItem.mobile);
+        if (!existingIds2.has(mappedItem.id) && !dupMobInWs2) {
+          out.registrations.push(mappedItem);
+          existingIds2.add(mappedItem.id);
+          if (mappedItem.mobile) existingWs2Mobiles.add(mappedItem.mobile);
+        }
+      });
+      out.settings.champaWs102Loaded = true;
+    }
+    out.expenseHeads = Array.isArray(out.expenseHeads) ? out.expenseHeads.filter(Boolean) : def.expenseHeads;
+    out.expenses = Array.isArray(out.expenses) ? out.expenses.filter(Boolean) : def.expenses;
+    out.dealers = Array.isArray(out.dealers) ? out.dealers.filter(Boolean) : def.dealers;
+    out.developers = Array.isArray(out.developers) && out.developers.length ? out.developers.filter(Boolean) : def.developers;
+    out.partners = Array.isArray(out.partners) ? out.partners.filter(Boolean) : def.partners;
+    out.staff = Array.isArray(out.staff) ? out.staff.filter(Boolean) : def.staff;
+    out.staffPayments = Array.isArray(out.staffPayments) ? out.staffPayments.filter(Boolean) : def.staffPayments;
+    out.ledger = Array.isArray(out.ledger) ? out.ledger.filter(Boolean) : def.ledger;
+    out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
+    out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
+    if (!out.settings.upiId) out.settings.upiId = '9111999801@ybl';
+    out.admins = Array.isArray(out.admins) && out.admins.length
+      ? out.admins.filter(Boolean).map(a => Object.assign({}, a, {
+        userId: String(a.userId || a.username || 'admin'),
+        password: String(a.password || a.pass || 'admin123')
+      }))
+      : def.admins;
+
+    // Ensure default admin/admin123 works even on previously saved localStorage data
+    const hasLowerAdmin = out.admins.some(a => String(a.userId || '').toLowerCase() === 'admin');
+    if (!hasLowerAdmin) {
+      out.admins.unshift({ id: 'ADM-1', name: 'मुख्य एडमिन (SD ALBUM)', userId: 'admin', password: 'admin123', role: 'Admin', city: 'Bilaspur' });
+    } else {
+      out.admins = out.admins.map(a =>
+        String(a.userId || '').toLowerCase() === 'admin' && a.password === '1234'
+          ? Object.assign({}, a, { userId: 'admin', password: 'admin123' })
+          : a
+      );
+    }
+
+    const defPerms = getDefaultRolePermissions();
+    const curPerms = out.rolePermissions || {};
+    out.rolePermissions = {
+      Public: Object.assign({}, defPerms.Public, curPerms.Public || {}),
+      'End User': Object.assign({}, defPerms['End User'], curPerms['End User'] || {}),
+      Promoter: Object.assign({}, defPerms.Promoter, curPerms.Promoter || {}),
+      Dealer: Object.assign({}, defPerms.Dealer, curPerms.Dealer || {}),
+      Admin: Object.assign({}, defPerms.Admin, curPerms.Admin || {})
+    };
+    saveDB(out);
+    return out;
+  }
+
+  function saveDB(target) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(target || db));
+    } catch (e) {
+      // Ignore storage quota exceptions
+    }
+  }
+
+  function loadSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession(nextSession) {
+    session = nextSession;
+    try {
+      if (nextSession) localStorage.setItem(SESSION_KEY, JSON.stringify(nextSession));
+      else localStorage.removeItem(SESSION_KEY);
+    } catch (e) {
+      // Ignore
+    }
+  }
+
+  function $(id) {
+    return document.getElementById(id);
+  }
+
+  function esc(val) {
+    return String(val === null || val === undefined ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function fmtMoney(num) {
+    const n = Math.round(Number(num) || 0);
+    return '₹' + n.toLocaleString('en-IN');
+  }
+
+  function fmtDateIN(isoDate) {
+    if (!isoDate) return '-';
+    const parts = String(isoDate).split('-');
+    if (parts.length !== 3) return isoDate;
+    return parts[2] + '-' + parts[1] + '-' + parts[0];
+  }
+
+  function getHindiDayName(isoDate) {
+    if (!isoDate) return '';
+    const d = new Date(isoDate + 'T00:00:00');
+    if (isNaN(d.getTime())) return '';
+    return HINDI_DAYS[d.getDay()] || '';
+  }
+
+  function showToast(msg, durationMs) {
+    const el = $('toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => {
+      el.classList.add('hidden');
+    }, durationMs || 3400);
+  }
+
+  function gen4DigitPin() {
+    return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  function nextId(prefix, arr) {
+    let maxN = 100;
+    (arr || []).forEach(item => {
+      const m = String(item.id || '').match(/(\d+)$/);
+      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    });
+    return prefix + '-' + (maxN + 1);
+  }
+
+  let _confirmCallback = null;
+  function askConfirm(message, onConfirm) {
+    const modal = $('confirmActionModal');
+    const msgEl = $('confirmActionMessage');
+    if (!modal || !msgEl) {
+      if (window.confirm(message)) onConfirm();
+      return;
+    }
+    _confirmCallback = onConfirm;
+    msgEl.textContent = message;
+    modal.classList.remove('hidden');
+  }
+
+  function flashScreen(kind) {
+    const cls = kind === 'delete' ? 'action-flash-delete' : 'action-flash-success';
+    document.body.classList.remove('action-flash-success', 'action-flash-delete');
+    void document.body.offsetWidth;
+    document.body.classList.add(cls);
+    clearTimeout(document.body._flashTimer);
+    document.body._flashTimer = setTimeout(() => {
+      document.body.classList.remove('action-flash-success', 'action-flash-delete');
+    }, 2400);
+  }
+
+  function getCategoryLabelPair(mode) {
+    const cats = db.categories || [];
+    const match = cats.find(c => c.mode === mode && c.enabled !== false) || cats.find(c => c.mode === mode);
+    if (match) {
+      return {
+        name: match.name || (mode === 'Online' ? 'मास्टर क्लास' : 'आगामी वर्कशॉप'),
+        typeLabel: match.typeLabel || (mode === 'Online' ? 'ऑनलाइन' : 'ऑफलाइन हॉल प्रोग्राम')
+      };
+    }
+    return {
+      name: mode === 'Online' ? 'मास्टर क्लास' : 'आगामी वर्कशॉप',
+      typeLabel: mode === 'Online' ? 'ऑनलाइन' : 'ऑफलाइन हॉल प्रोग्राम'
+    };
+  }
+
+  function modeHindi(modeOrWs) {
+    if (modeOrWs && typeof modeOrWs === 'object') {
+      const cat = getWorkshopCategory(modeOrWs);
+      if (cat) return cat.name + (cat.typeLabel ? ' (' + cat.typeLabel + ')' : '');
+      const pair = getCategoryLabelPair(modeOrWs.mode);
+      return pair.name + ' (' + pair.typeLabel + ')';
+    }
+    const pair = getCategoryLabelPair(modeOrWs);
+    return pair.name + ' (' + pair.typeLabel + ')';
+  }
+
+  function orgHindi(type) {
+    return type === 'Dealer' ? 'डीलर / इंचार्ज' : 'डेवलपर (SD ALBUM)';
+  }
+
+  function statusBadge(reg) {
+    if (reg.purchased) return '<span class="badge badge-green">✔ सॉफ्टवेयर खरीदा</span>';
+    if (reg.status === 'Attended') return '<span class="badge badge-green">✔ उपस्थित (Present)</span>';
+    if (reg.status === 'Absent') return '<span class="badge badge-red">✖ अनुपस्थित (Absent)</span>';
+    if (reg.status === 'Rescheduled') return '<span class="badge badge-amber">↻ री-शेड्यूल (Rescheduled)</span>';
+    return '<span class="badge badge-blue">पंजीकृत (Registered)</span>';
+  }
+
+  function numberToEnglishWords(num) {
+    const n = Math.round(Math.max(0, Number(num) || 0));
+    if (n === 0) return 'Zero Rs. Only';
+    const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine',
+      'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+    const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    function twoDigit(v) {
+      if (v < 20) return ones[v];
+      return tens[Math.floor(v / 10)] + (v % 10 ? ' ' + ones[v % 10] : '');
+    }
+    function threeDigit(v) {
+      const h = Math.floor(v / 100);
+      const rem = v % 100;
+      return (h ? ones[h] + ' Hundred' + (rem ? ' ' : '') : '') + (rem ? twoDigit(rem) : '');
+    }
+    const parts = [];
+    const crore = Math.floor(n / 10000000);
+    const lakh = Math.floor((n % 10000000) / 100000);
+    const thousand = Math.floor((n % 100000) / 1000);
+    const rest = n % 1000;
+    if (crore) parts.push(twoDigit(crore) + ' Crore');
+    if (lakh) parts.push(twoDigit(lakh) + ' Lakh');
+    if (thousand) parts.push(twoDigit(thousand) + ' Thousand');
+    if (rest) parts.push(threeDigit(rest));
+    return parts.join(' ').trim() + ' Rs. Only';
+  }
+
+  function inferModeFromLabel(text, fallback) {
+    const t = String(text || '').toLowerCase();
+    if (/ऑफलाइन|हॉल|offline|hall|venue|सेमिनार|seminar/.test(t)) return 'Offline';
+    if (/ऑनलाइन|online|zoom|meet|live class|वेबिनार/.test(t)) return 'Online';
+    if (/वर्कशॉप|work\s*shop/.test(t)) return 'Offline';
+    if (/मास्टर क्लास|master\s*class/.test(t)) return 'Online';
+    return fallback || 'Online';
+  }
+
+  function getTodayIsoLocal() {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  function addDaysIso(baseIso, days) {
+    const parts = String(baseIso || getTodayIsoLocal()).split('-').map(Number);
+    const d = new Date(parts[0] || new Date().getFullYear(), (parts[1] || 1) - 1, parts[2] || 1);
+    d.setDate(d.getDate() + (Number(days) || 0));
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function ordinalInstLabel(num) {
+    if (num === 1) return '1st';
+    if (num === 2) return '2nd';
+    if (num === 3) return '3rd';
+    return num + 'th';
+  }
+
+  function computeInstallmentSchedule(totalRate, firstPay, allowInst, count, durationDays, startIso) {
+    const total = Math.max(0, Math.round(Number(totalRate) || 0));
+    const upfront = Math.min(total, Math.max(0, Math.round(Number(firstPay) || 0)));
+    const balance = Math.max(0, total - upfront);
+    const n = Math.max(1, Math.min(12, Math.round(Number(count) || 2)));
+    const dur = Math.max(1, Math.min(365, Math.round(Number(durationDays) || 30)));
+    const baseDate = startIso || getTodayIsoLocal();
+    const schedule = [];
+    if (allowInst && balance > 0) {
+      const perInst = Math.floor(balance / n);
+      let rem = balance;
+      for (let i = 1; i <= n; i++) {
+        const amt = i === n ? rem : perInst;
+        rem -= amt;
+        schedule.push({
+          instNo: i + 1,
+          label: ordinalInstLabel(i + 1),
+          daysOffset: dur * i,
+          dueDate: addDaysIso(baseDate, dur * i),
+          amount: amt,
+          paid: false,
+          paidDate: '',
+          payMode: '',
+          utr: ''
+        });
+      }
+    }
+    return { total, upfront, balance, allowInst: !!allowInst, count: n, durationDays: dur, schedule };
+  }
+
+  function isWorkshopDayOfferValid(reg) {
+    if (!reg || reg.status !== 'Attended') return { valid: false, reason: 'not_attended' };
+    const ws = getWorkshopById(reg.workshopId);
+    const wsDate = (ws && ws.date) || reg.date || '';
+    const today = getTodayIsoLocal();
+    if (!wsDate || today !== wsDate) {
+      return { valid: false, reason: 'expired_or_wrong_day', wsDate, today };
+    }
+    return { valid: true, reason: 'ok', wsDate, today };
+  }
+
+  function getWorkshopStatusMeta(w) {
+    if (!w) return { code: 'Open', label: 'बुकिंग चालू', badgeCls: 'badge-green', isOpen: false, autoExpired: false };
+    const raw = String(w.status || 'Open');
+    const today = getTodayIsoLocal();
+    const datePassed = !!(w.date && String(w.date) < today);
+    if (raw === 'Expired' || (datePassed && (raw === 'Active' || raw === 'Open' || raw === 'Full' || raw === 'Completed'))) {
+      return {
+        code: 'Expired',
+        label: 'समाप्त (तिथि समाप्त)',
+        badgeCls: 'badge-red',
+        isOpen: false,
+        autoExpired: raw !== 'Expired' && datePassed
+      };
+    }
+    if (raw === 'Completed') {
+      return { code: 'Completed', label: 'पूर्ण', badgeCls: 'badge-blue', isOpen: false, autoExpired: false };
+    }
+    if (raw === 'Full') {
+      return { code: 'Full', label: 'सीट फुल', badgeCls: 'badge-amber', isOpen: false, autoExpired: false };
+    }
+    return { code: 'Open', label: 'बुकिंग चालू', badgeCls: 'badge-green', isOpen: true, autoExpired: false };
+  }
+
+  function isWsOpen(w) {
+    return getWorkshopStatusMeta(w).isOpen;
+  }
+
+  function isWsUpcoming(w) {
+    if (!isWsOpen(w)) return false;
+    if (!w.date) return true;
+    return String(w.date) >= getTodayIsoLocal();
+  }
+
+  function isWsFutureOrToday(w) {
+    const st = getWorkshopStatusMeta(w);
+    if (st.code === 'Expired' || st.code === 'Completed') return false;
+    if (!w || !w.date) return true;
+    return String(w.date) >= getTodayIsoLocal();
+  }
+
+  function getWorkshopCategory(ws) {
+    const cats = db.categories || [];
+    if (ws && ws.categoryId) {
+      const exact = cats.find(c => c.id === ws.categoryId);
+      if (exact) return exact;
+    }
+    if (ws && ws.mode) {
+      const byMode = cats.find(c => c.mode === ws.mode);
+      if (byMode) return byMode;
+    }
+    return cats.find(c => c.enabled !== false) || cats[0] || null;
+  }
+
+  function isCategoryOffline(catOrWs) {
+    if (!catOrWs) return false;
+    const cat = catOrWs.typeLabel !== undefined ? catOrWs : getWorkshopCategory(catOrWs);
+    const label = (cat ? (cat.typeLabel || cat.name) : '') || catOrWs.mode || '';
+    return inferModeFromLabel(label, cat ? cat.mode : catOrWs.mode) === 'Offline';
+  }
+
+  function isModeEnabled(mode) {
+    const cats = (db.categories || []).filter(c => c.mode === mode);
+    return cats.some(c => c.enabled !== false);
+  }
+
+  function isWorkshopAllowedByCategory(ws) {
+    const cat = getWorkshopCategory(ws);
+    if (!cat) return false;
+    if (cat.enabled === false) return false;
+    return ws.organizerType === 'Dealer' ? cat.allowDealer !== false : cat.allowDeveloper !== false;
+  }
+
+  function computeOfferAdj(basePrice, type, val) {
+    const v = Number(val) || 0;
+    if (v <= 0 || basePrice <= 0) return 0;
+    return type === 'flat' ? Math.min(basePrice, v) : Math.round((basePrice * v) / 100);
+  }
+
+  function formatOfferRate(type, val) {
+    const v = Number(val) || 0;
+    return type === 'flat' ? fmtMoney(v) : v + '%';
+  }
+
+  function getPricingSourceForWs(wsId) {
+    if (wsId && wsId !== 'global' && db.workshopPricing && db.workshopPricing[wsId]) {
+      return db.workshopPricing[wsId];
+    }
+    return db.pricing;
+  }
+
+  function getPricingCalc(pricingOverride, options) {
+    const p = Object.assign({}, db.pricing || {}, pricingOverride || {});
+    const opts = options || {};
+    const applyOffer1 = opts.applyOffer1 !== undefined ? !!opts.applyOffer1 : !!p.offerEnabled;
+    const bonusChoice = opts.bonusChoice || 'none';
+
+    const mrp = Number(p.mrp) || 0;
+    const discountName = (p.discountName || 'सामान्य डिस्काउंट').trim();
+    const discountBadge = (p.discountBadge !== undefined ? p.discountBadge : '').trim();
+    const discPct = Number(p.discountPct) || 0;
+    const discAmt = Math.round((mrp * discPct) / 100);
+    const afterDisc = Math.max(0, mrp - discAmt);
+
+    const offerEnabled = !!p.offerEnabled;
+    const offerTitle = p.offerTitle || 'अतिरिक्त छूट';
+    const offerExtraType = p.offerExtraType || 'flat';
+    const offerExtraValue = Number(p.offerExtraValue) || 0;
+    const extraAmt = applyOffer1 && offerEnabled ? computeOfferAdj(afterDisc, offerExtraType, offerExtraValue) : 0;
+    const workshopFinal = Math.max(0, afterDisc - extraAmt);
+
+    const offerEarlyEnabled = !!p.offerEarlyEnabled;
+    const offerEarlyTitle = p.offerEarlyTitle || 'फर्स्ट हॉल एंट्री / अर्ली अटेंडेंस ऑफर';
+    const offerEarlyCount = Math.max(1, Number(p.offerEarlyCount) || 1);
+    const offerEarlyType = p.offerEarlyType || 'flat';
+    const offerEarlyValue = Number(p.offerEarlyValue) || 0;
+    const earlyAmt = offerEarlyEnabled ? computeOfferAdj(workshopFinal, offerEarlyType, offerEarlyValue) : 0;
+    const afterEarly = Math.max(0, workshopFinal - earlyAmt);
+
+    const offerFirstBookEnabled = !!p.offerFirstBookEnabled;
+    const offerFirstBookTitle = p.offerFirstBookTitle || 'फर्स्ट बुकिंग स्पेशल ऑफर';
+    const offerFirstBookCount = Math.max(1, Number(p.offerFirstBookCount) || 1);
+    const offerFirstBookType = p.offerFirstBookType || 'flat';
+    const offerFirstBookValue = Number(p.offerFirstBookValue) || 0;
+    const firstBookAmt = offerFirstBookEnabled ? computeOfferAdj(workshopFinal, offerFirstBookType, offerFirstBookValue) : 0;
+    const afterFirstBook = Math.max(0, workshopFinal - firstBookAmt);
+
+    const offer4Enabled = p.offer4Enabled !== undefined ? !!p.offer4Enabled : true;
+    const offer4Title = (p.offer4Title || '').trim();
+
+    const offer5Enabled = !!p.offer5Enabled;
+    const offer5Title = (p.offer5Title || '').trim();
+    const offer5Type = p.offer5Type || 'none';
+    const offer5Value = Number(p.offer5Value) || 0;
+    const offer5Amt =
+      offer5Enabled && offer5Type !== 'none' && offer5Value > 0
+        ? computeOfferAdj(workshopFinal, offer5Type, offer5Value)
+        : 0;
+
+    let chosenBonusAmt = 0;
+    let chosenBonusLabel = '';
+    if (bonusChoice === 'early_entry' && offerEarlyEnabled) {
+      chosenBonusAmt = earlyAmt;
+      chosenBonusLabel = offerEarlyTitle + ' (' + formatOfferRate(offerEarlyType, offerEarlyValue) + ')';
+    } else if (bonusChoice === 'first_booking' && offerFirstBookEnabled) {
+      chosenBonusAmt = firstBookAmt;
+      chosenBonusLabel = offerFirstBookTitle + ' (' + formatOfferRate(offerFirstBookType, offerFirstBookValue) + ')';
+    }
+
+    const displayBonusAmt = offerEarlyEnabled ? earlyAmt : offerFirstBookEnabled ? firstBookAmt : 0;
+    const sheetNetWithOneBonus = Math.max(0, workshopFinal - displayBonusAmt - offer5Amt);
+    const finalPrice = Math.max(0, workshopFinal - chosenBonusAmt - offer5Amt);
+
+    return {
+      mrp,
+      discountName,
+      discountBadge,
+      discPct,
+      discAmt,
+      afterDisc,
+      offerEnabled,
+      offerTitle,
+      offerExtraType,
+      offerExtraValue,
+      extraAmt,
+      workshopFinal,
+      offerEarlyEnabled,
+      offerEarlyTitle,
+      offerEarlyCount,
+      offerEarlyType,
+      offerEarlyValue,
+      earlyAmt,
+      afterEarly,
+      offerFirstBookEnabled,
+      offerFirstBookTitle,
+      offerFirstBookCount,
+      offerFirstBookType,
+      offerFirstBookValue,
+      firstBookAmt,
+      afterFirstBook,
+      offer4Enabled,
+      offer4Title,
+      offer5Enabled,
+      offer5Title,
+      offer5Type,
+      offer5Value,
+      offer5Amt,
+      displayBonusAmt,
+      sheetNetWithOneBonus,
+      bonusChoice,
+      chosenBonusAmt,
+      chosenBonusLabel,
+      finalPrice,
+      offerNote: p.offerNote || ''
+    };
+  }
+
+  function getParticipantOfferEligibility(reg) {
+    const calc = getPricingCalc(reg ? getPricingSourceForWs(reg.workshopId) : null);
+    if (!reg) {
+      return {
+        entryRank: 0,
+        bookingRank: 1,
+        earlyEligible: false,
+        firstBookEligible: false,
+        bothEligible: false,
+        recommendedBonus: 'none',
+        note: ''
+      };
+    }
+    const attendedInWs = db.registrations
+      .filter(r => r.workshopId === reg.workshopId && r.status === 'Attended')
+      .slice()
+      .sort((a, b) => String(a.checkinAt || a.createdAt || '').localeCompare(String(b.checkinAt || b.createdAt || '')));
+    const entryIdx = attendedInWs.findIndex(r => r.id === reg.id);
+    const entryRank = entryIdx >= 0 ? entryIdx + 1 : 0;
+
+    const soldInWs = db.registrations.filter(r => r.workshopId === reg.workshopId && r.purchased && r.id !== reg.id).length;
+    const bookingRank = soldInWs + 1;
+
+    const earlyEligible = calc.offerEarlyEnabled && entryRank > 0 && entryRank <= calc.offerEarlyCount;
+    const firstBookEligible = calc.offerFirstBookEnabled && bookingRank <= calc.offerFirstBookCount;
+    const bothEligible = earlyEligible && firstBookEligible;
+
+    // Mutual exclusion rule: only ONE of Offer 2 or Offer 3 applies (never both).
+    let recommendedBonus = 'none';
+    if (earlyEligible) recommendedBonus = 'early_entry';
+    else if (firstBookEligible) recommendedBonus = 'first_booking';
+
+    let note = '';
+    if (bothEligible) {
+      note = `पात्रता जांच: यह क्लाइंट फर्स्ट एंट्री (रैंक #${entryRank}) और फर्स्ट बुकिंग (#${bookingRank}) दोनों में पात्र है। नियम अनुसार दोनों में से केवल एक ही बोनस (फर्स्ट एंट्री बोनस) लागू होगा।`;
+    } else if (earlyEligible) {
+      note = `पात्रता जांच: हॉल एंट्री रैंक #${entryRank} (शुरुआती ${calc.offerEarlyCount} में) — ऑफर 3 पात्र।`;
+    } else if (firstBookEligible) {
+      note = `पात्रता जांच: वर्कशॉप सॉफ्टवेयर बुकिंग #${bookingRank} (शुरुआती ${calc.offerFirstBookCount} में) — ऑफर 4 पात्र।`;
+    }
+
+    return { entryRank, bookingRank, earlyEligible, firstBookEligible, bothEligible, recommendedBonus, note };
+  }
+
+  function getBookedCount(wsId) {
+    return db.registrations.filter(r => r.workshopId === wsId).length;
+  }
+
+  function getWorkshopById(wsId) {
+    return db.workshops.find(w => w.id === wsId) || null;
+  }
+
+  function sortedWorkshops(list) {
+    return (list || []).slice().sort((a, b) => {
+      const cmpD = String(a.date || '').localeCompare(String(b.date || ''));
+      if (cmpD !== 0) return cmpD;
+      return String(a.time || '').localeCompare(String(b.time || ''));
+    });
+  }
+
+  function haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = d => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  /* ==========================================================================
+     PERMISSIONS & SESSION THEME
+     ========================================================================== */
+  function hasPermission(permKey) {
+    if (!permKey || permKey === 'public') return true;
+    const activeRole = session ? session.role : 'Public';
+    const roleMap = (db.rolePermissions && db.rolePermissions[activeRole]) || {};
+    if (activeRole === 'Admin' && permKey in roleMap === false) return true;
+    return !!roleMap[permKey];
+  }
+
+  function applyThemeAndPermissions() {
+    document.body.classList.remove(...ROLE_THEME_CLASSES);
+    let themeCls = 'theme-guest';
+    let roleTitle = 'पब्लिक मोड (Public Mode)';
+    let welcomeLine = 'पब्लिक एक्सेस (खुला क्लाइंट)';
+    let headerPill = 'मोड: पब्लिक मोड';
+    let mobBadge = 'पब्लिक';
+
+    if (session) {
+      if (session.role === 'Admin') {
+        themeCls = 'theme-admin';
+        roleTitle = 'एडमिन (Admin)';
+        welcomeLine = session.name || session.userId;
+        headerPill = 'लॉगिन: ' + (session.name || session.userId) + ' (Admin)';
+        mobBadge = 'Admin';
+      } else if (session.role === 'Dealer') {
+        themeCls = 'theme-dealer';
+        roleTitle = 'डीलर (Dealer)';
+        welcomeLine = session.name || session.userId;
+        headerPill = 'डीलर: ' + (session.name || session.userId);
+        mobBadge = 'Dealer';
+      } else {
+        themeCls = 'theme-enduser';
+        roleTitle = 'मेंबर (End User)';
+        welcomeLine = session.name || session.userId;
+        headerPill = 'यूज़र: ' + (session.name || session.userId);
+        mobBadge = 'User';
+      }
+    }
+    document.body.classList.add(themeCls);
+
+    if ($('sidebarRoleTitle')) $('sidebarRoleTitle').textContent = roleTitle;
+    if ($('sidebarUserWelcome')) $('sidebarUserWelcome').textContent = welcomeLine;
+    if ($('headerModeChip')) $('headerModeChip').textContent = roleTitle;
+    if ($('headerLoggedUserPill')) $('headerLoggedUserPill').textContent = headerPill;
+    if ($('mobileSessionBadge')) $('mobileSessionBadge').textContent = mobBadge;
+
+    if ($('sidebarTopAuthBtn')) $('sidebarTopAuthBtn').textContent = session ? 'स्विच / पोर्टल' : 'LOGIN';
+    if ($('headerAuthBtn')) {
+      $('headerAuthBtn').textContent = session ? '🚪 लॉगआउट' : '🔐 लॉगिन करें';
+      $('headerAuthBtn').classList.toggle('is-logout', !!session);
+    }
+    if ($('mobileTopAuthBtn')) {
+      $('mobileTopAuthBtn').textContent = session ? '🚪 लॉगआउट' : '🔐 लॉगिन करें';
+      $('mobileTopAuthBtn').classList.toggle('is-logout', !!session);
+    }
+    if ($('sidebarBottomLogoutBtn')) {
+      $('sidebarBottomLogoutBtn').classList.toggle('hidden', !session);
+    }
+
+    // Apply sidebar permissions visibility
+    document.querySelectorAll('.sidebar [data-view]').forEach(btn => {
+      const view = btn.getAttribute('data-view');
+      const perm = VIEW_PERM_MAP[view];
+      const allowed = hasPermission(perm);
+      btn.classList.toggle('hidden', !allowed);
+    });
+
+    // Hide entire sidebar accordion groups if all sub-items are hidden
+    document.querySelectorAll('.sidebar .nav-group').forEach(grp => {
+      const visibleItems = grp.querySelectorAll('[data-view]:not(.hidden)');
+      grp.classList.toggle('hidden', visibleItems.length === 0);
+    });
+
+    // Portal sub-card permissions
+    if ($('euPassModuleCard')) $('euPassModuleCard').classList.toggle('hidden', !hasPermission('eu_view_pass'));
+    if ($('euSoftwareModuleCard')) $('euSoftwareModuleCard').classList.toggle('hidden', !hasPermission('eu_view_software'));
+    if ($('euChangePinForm')) $('euChangePinForm').closest('.theme-card')?.classList.toggle('hidden', !hasPermission('eu_change_pin'));
+
+    if ($('dlrSalesModuleCard')) $('dlrSalesModuleCard').classList.toggle('hidden', !hasPermission('dlr_view_sales'));
+    if ($('dlrLedgerModuleCard')) $('dlrLedgerModuleCard').classList.toggle('hidden', !hasPermission('dlr_view_ledger'));
+    if ($('dlrChangePassForm')) $('dlrChangePassForm').closest('.theme-card')?.classList.toggle('hidden', !hasPermission('dlr_change_pass'));
+    syncDashCarouselVisibility();
+    renderTopRoleNavBar();
+    renderGroupTopSubNavBar();
+  }
+
+  const SIDEBAR_GROUP_META = {
+    transaction: { title: '💳 ट्रांज़ैक्शन', domId: 'group-transaction' },
+    master: { title: '⚙️ मास्टर सेटअप', domId: 'group-master' },
+    report: { title: '📊 रिपोर्ट', domId: 'group-report' }
+  };
+
+  function getGroupPermittedItems(groupName) {
+    const meta = SIDEBAR_GROUP_META[groupName];
+    if (!meta) return [];
+    const container = $(meta.domId);
+    if (!container) return [];
+    return Array.from(container.querySelectorAll('[data-view]'))
+      .map(btn => ({
+        view: btn.getAttribute('data-view'),
+        label: (btn.textContent || '').trim()
+      }))
+      .filter(it => it.view && hasPermission(VIEW_PERM_MAP[it.view]));
+  }
+
+  function findGroupForView(viewName) {
+    if (!viewName) return null;
+    const grp = document.querySelector(`.sidebar .nav-group [data-view="${viewName}"]`)?.closest('.nav-group');
+    return grp ? grp.getAttribute('data-group') : null;
+  }
+
+  function renderGroupTopSubNavBar() {
+    const bar = $('groupTopSubNavBar');
+    const activeGroup = findGroupForView(currentView);
+    document.querySelectorAll('.sidebar [data-open-group]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-open-group') === activeGroup);
+    });
+    if (!bar) return;
+    if (!activeGroup) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    const items = getGroupPermittedItems(activeGroup);
+    if (!items.length) {
+      bar.classList.add('hidden');
+      bar.innerHTML = '';
+      return;
+    }
+    const meta = SIDEBAR_GROUP_META[activeGroup];
+    bar.classList.remove('hidden');
+    bar.innerHTML =
+      `<span class="group-top-label">${esc(meta.title)} ›</span>` +
+      items
+        .map(
+          it =>
+            `<button type="button" class="group-top-tab ${it.view === currentView ? 'active' : ''}" data-view="${esc(it.view)}">${esc(it.label)}</button>`
+        )
+        .join('');
+  }
+
+  function renderTopRoleNavBar() {
+    const isPublicOrUser = !session || session.role === 'End User';
+    const topNav = $('topRoleNavBar');
+    const sideTopIcons = $('sidebarTopMirrorIcons');
+    if (sideTopIcons) {
+      sideTopIcons.classList.toggle('hidden', !isPublicOrUser);
+      const mirrorAuthBtn = $('sidebarMirrorAuthBtn');
+      if (mirrorAuthBtn) {
+        const icoEl = mirrorAuthBtn.querySelector('.sb-ico');
+        const lblEl = mirrorAuthBtn.querySelector('.mini-lbl');
+        if (session) {
+          if (icoEl) icoEl.textContent = '🚪';
+          if (lblEl) lblEl.textContent = 'लॉगआउट';
+          mirrorAuthBtn.title = 'लॉगआउट करें';
+        } else {
+          if (icoEl) icoEl.textContent = '🔐';
+          if (lblEl) lblEl.textContent = 'लॉगिन';
+          mirrorAuthBtn.title = 'लॉगिन करें';
+        }
+      }
+    }
+    if (!topNav) return;
+    topNav.classList.toggle('hidden', !isPublicOrUser);
+    if (!isPublicOrUser) {
+      topNav.innerHTML = '';
+      return;
+    }
+
+    const items = [
+      { view: 'dashboard', ico: '🏠', label: 'डैशबोर्ड', cls: 'top-nav-yellow' },
+      { view: 'registration', ico: '📝', label: 'ऑनलाइन रजिस्ट्रेशन / साइन इन', cls: 'top-nav-red' },
+      { view: 'software', ico: '💰', label: 'सॉफ्टवेयर एवं कीमत', cls: '' },
+      { view: 'workshops', ico: '📅', label: 'वर्कशॉप व मास्टर क्लास', cls: '' },
+      { view: 'add-user', ico: '➕', label: 'नए सदस्य जोड़ें', cls: '' },
+      { view: 'help', ico: '❓', label: 'सहायता / अनुरोध / सुझाव', cls: '' },
+      { view: 'attendance', ico: '📍', label: 'उपस्थिति (लोकेशन सहित)', cls: '' },
+      { view: 'user', ico: '👤', label: 'मेरा यूज़र', cls: '' }
+    ];
+
+    const htmlParts = items
+      .filter(it => hasPermission(VIEW_PERM_MAP[it.view]))
+      .map(
+        it =>
+          `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
+      );
+
+    if (session && session.role === 'End User') {
+      htmlParts.push(`<button type="button" class="top-nav-btn" data-trigger="headerAuthBtn">🚪 लॉगआउट</button>`);
+    }
+
+    topNav.innerHTML = htmlParts.join('');
+  }
+
+  function getSlideAllowedMap() {
+    const masterOn = hasPermission('view_dash_carousel');
+    const allowFeat = masterOn && hasPermission('dash_slide_features');
+    const allowBen = masterOn && hasPermission('dash_slide_benefits');
+    const allowMrp = masterOn && hasPermission('dash_slide_mrp');
+    const allowLaunch = masterOn && hasPermission('dash_slide_launching');
+    const allowWsOffer = masterOn && hasPermission('dash_slide_ws_offer');
+    return {
+      0: allowFeat,
+      1: allowBen,
+      2: allowMrp || allowLaunch,
+      3: allowWsOffer,
+      allowMrp,
+      allowLaunch,
+      allowWsOffer
+    };
+  }
+
+  function syncDashCarouselVisibility() {
+    const box = $('dashCarouselBox');
+    const bar = $('dashCarouselHiddenBar');
+    const hideBtn = $('hideDashCarouselBtn');
+    const isAdminOrDealer = !!(session && (session.role === 'Admin' || session.role === 'Dealer'));
+    const map = getSlideAllowedMap();
+    const allowedIndices = [0, 1, 2, 3].filter(i => map[i]);
+    const permAllows = allowedIndices.length > 0;
+
+    if (hideBtn) hideBtn.classList.toggle('hidden', !isAdminOrDealer);
+
+    [0, 1, 2, 3].forEach(i => {
+      const tabBtn = document.querySelector(`#dashSlideTabs .slide-tab-btn[data-slide="${i}"]`);
+      const panelEl = document.querySelector(`.carousel-slide[data-slide-panel="${i}"]`);
+      const ok = !!map[i];
+      if (tabBtn) tabBtn.classList.toggle('hidden', !ok);
+      if (panelEl) panelEl.classList.toggle('hidden', !ok);
+    });
+
+    const mrpLaunchBtn = document.querySelector('#dashSlideTabs .slide-tab-btn[data-slide="2"]');
+    if (mrpLaunchBtn) {
+      if (map.allowMrp && map.allowLaunch) mrpLaunchBtn.textContent = '💰 MRP व सॉफ्टवेयर लॉन्चिंग ऑफर';
+      else if (map.allowMrp) mrpLaunchBtn.textContent = '🏷️ एमआरपी (MRP)';
+      else mrpLaunchBtn.textContent = '💰 सॉफ्टवेयर लॉन्चिंग ऑफर';
+    }
+
+    if (!permAllows) {
+      box?.classList.add('hidden');
+      bar?.classList.add('hidden');
+      clearInterval(slideInterval);
+      return;
+    }
+
+    if (!map[currentSlideIdx]) {
+      showSlide(allowedIndices[0]);
+    }
+
+    const hiddenMap = (db.settings && db.settings.carouselManualHidden) || {};
+    const manuallyHidden = isAdminOrDealer && !!hiddenMap[session.role];
+
+    box?.classList.toggle('hidden', manuallyHidden);
+    bar?.classList.toggle('hidden', !manuallyHidden);
+    if (manuallyHidden) {
+      clearInterval(slideInterval);
+    } else if (slidePlaying && currentView === 'dashboard') {
+      startCarouselTimer();
+    }
+  }
+
+  /* ==========================================================================
+     NAVIGATION & ROUTING
+     ========================================================================== */
+  function closeMobileSidebar() {
+    $('sidebar')?.classList.remove('open');
+    $('sidebarBackdrop')?.classList.add('hidden');
+  }
+
+  function navigateTo(viewName, skipHashUpdate) {
+    let target = viewName || 'dashboard';
+    const perm = VIEW_PERM_MAP[target];
+    if (perm && !hasPermission(perm)) {
+      if (!session) {
+        target = 'login';
+        showToast('इस सेक्शन को देखने के लिए कृपया लॉगिन करें।');
+      } else {
+        showToast('आपके रोल (' + session.role + ') के लिए यह अनुमति बंद है।');
+        target = 'dashboard';
+      }
+    }
+
+    const section = $('view-' + target);
+    if (!section) target = 'dashboard';
+    currentView = target;
+
+    document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
+    $('view-' + target)?.classList.add('active');
+
+    document.querySelectorAll('.sidebar [data-view], #topRoleNavBar [data-view], #groupTopSubNavBar [data-view]').forEach(btn => {
+      const match = btn.getAttribute('data-view') === target;
+      btn.classList.toggle('active', match);
+    });
+    renderGroupTopSubNavBar();
+
+    if (!skipHashUpdate) {
+      try {
+        window.location.hash = '#' + target;
+      } catch (e) {
+        // Ignore
+      }
+    }
+
+    closeMobileSidebar();
+    renderCurrentView();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderCurrentView() {
+    switch (currentView) {
+      case 'dashboard':
+        renderDashboardView();
+        break;
+      case 'software':
+        renderSoftwareView();
+        break;
+      case 'workshops':
+        renderWorkshopsView();
+        break;
+      case 'registration':
+        syncRegistrationView();
+        break;
+      case 'help':
+        renderHelpView();
+        break;
+      case 'attendance':
+        renderAttendanceView();
+        break;
+      case 'tx-sale':
+        renderTxSaleView();
+        break;
+      case 'tx-received':
+        renderTxReceivedView();
+        break;
+      case 'tx-expense':
+        renderTxExpenseView();
+        break;
+      case 'tx-staff':
+        renderTxStaffView();
+        break;
+      case 'm-category':
+        renderAdminCategoryView();
+        break;
+      case 'm-workshop':
+        renderAdminWorkshopsView();
+        break;
+      case 'm-exphead':
+        renderAdminExpHeadView();
+        break;
+      case 'm-price':
+        renderAdminPricingView();
+        break;
+      case 'm-dealer':
+        renderAdminDealersView();
+        break;
+      case 'm-developer':
+        renderAdminDevelopersView();
+        break;
+      case 'm-partner':
+        renderAdminPartnersView();
+        break;
+      case 'm-staff':
+        renderAdminStaffView();
+        break;
+      case 'm-admin':
+        renderAdminUsersView();
+        break;
+      case 'm-permissions':
+        renderPermissionsMatrix();
+        break;
+      case 'r-workshop':
+        renderWorkshopReportView();
+        break;
+      case 'r-staff':
+        renderStaffReportView();
+        break;
+      case 'r-financial':
+        renderFinancialReportView();
+        break;
+      case 'r-ledger':
+        renderLedgerReportView();
+        break;
+      case 'r-credentials':
+        renderCredentialsReportView();
+        break;
+      case 'user':
+        renderUserPortalView();
+        break;
+      case 'backup':
+        renderBackupSettingsView();
+        break;
+      case 'login':
+        renderLoginView();
+        break;
+      default:
+        break;
+    }
+  }
+
+  /* ==========================================================================
+     DASHBOARD & CAROUSEL & SOFTWARE PRICING
+     ========================================================================== */
+  function buildPricingHtml(calc, showHeading, forceShowAll) {
+    const withTitle = showHeading !== false;
+    const showMrp = forceShowAll ? true : hasPermission('dash_slide_mrp');
+    const showLaunch = forceShowAll ? true : hasPermission('dash_slide_launching');
+    const showWsOffer = forceShowAll ? true : hasPermission('dash_slide_ws_offer');
+    const showLeft = showMrp || showLaunch;
+    const bonusLines = [];
+    if (calc.offerEarlyEnabled) {
+      bonusLines.push(
+        `<div><strong>ऑफर 3 — ${esc(calc.offerEarlyTitle)} (प्रथम ${calc.offerEarlyCount} सदस्य):</strong> ${esc(formatOfferRate(calc.offerEarlyType, calc.offerEarlyValue))} छूट</div>`
+      );
+    }
+    if (calc.offerFirstBookEnabled) {
+      bonusLines.push(
+        `<div><strong>ऑफर 4 — ${esc(calc.offerFirstBookTitle)} (प्रथम ${calc.offerFirstBookCount} बुकिंग):</strong> ${esc(formatOfferRate(calc.offerFirstBookType, calc.offerFirstBookValue))} छूट</div>`
+      );
+    }
+
+    const bonusRightText =
+      calc.offerEarlyEnabled && calc.offerFirstBookEnabled && calc.earlyAmt !== calc.firstBookAmt
+        ? `${calc.earlyAmt} Rs. / ${calc.firstBookAmt} Rs.`
+        : `${calc.displayBonusAmt} Rs.`;
+
+    const bottomNotes = [];
+    if (showWsOffer && calc.offer4Enabled && calc.offer4Title) {
+      bottomNotes.push(`<div class="ps-offer4-note"><strong>ऑफर 5 (विशेष नोट):</strong> ${esc(calc.offer4Title)}</div>`);
+    }
+    if (showWsOffer && calc.offer5Enabled && calc.offer5Title) {
+      bottomNotes.push(
+        `<div class="ps-offer5-note"><strong>ऑफर 6:</strong> ${esc(calc.offer5Title)}${calc.offer5Amt > 0 ? ' (अतिरिक्त छूट: ' + calc.offer5Amt + ' Rs.)' : ''}</div>`
+      );
+    }
+    if (calc.offerNote) {
+      bottomNotes.push(`<div class="muted-note">${esc(calc.offerNote)}</div>`);
+    }
+
+    const leftHeadText =
+      showMrp && showLaunch
+        ? 'सॉफ्टवेयर एमआरपी व ऑफर 1 (सामान्य ऑफर)'
+        : showMrp
+          ? 'सॉफ्टवेयर एमआरपी (MRP)'
+          : 'सॉफ्टवेयर लॉन्चिंग ऑफर (ऑफर 1)';
+
+    const leftSideHtml = showLeft
+      ? `
+      <div class="ps-split-pane">
+        <div class="ps-col-head">${leftHeadText}</div>
+        ${showMrp ? `
+        <div class="ps-row">
+          <div class="ps-label-strong">SOFTWARE MRP</div>
+          <div class="ps-right-col">${Math.round(calc.mrp)} Rs.</div>
+        </div>` : ''}
+        ${showLaunch ? `
+        <div class="ps-row">
+          <div class="ps-label-norm">
+            <strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%)
+            ${calc.discountBadge ? `<span class="ps-tag-red">${esc(calc.discountBadge)}</span>` : ''}
+          </div>
+          <div class="ps-right-col"><span class="ps-save-red">बचत</span> ${Math.round(calc.discAmt)} Rs.</div>
+        </div>
+        <div class="ps-dash-line"></div>
+        <div class="ps-row">
+          <div class="ps-label-strong">TOTAL PRICE (बिना उपस्थिति फुल रेट)</div>
+          <div class="ps-right-col">${Math.round(calc.afterDisc)} Rs.</div>
+        </div>
+        <div class="ps-words">(${esc(numberToEnglishWords(calc.afterDisc))})</div>` : ''}
+      </div>
+    `
+      : '';
+
+    const rightSideHtml = showWsOffer
+      ? `
+      <div class="ps-split-pane">
+        <h4 class="ps-subhead">वर्कशॉप डे स्पेशल ऑफर (केवल उपस्थित सदस्यों हेतु)</h4>
+        ${calc.offerEnabled
+        ? `
+          <div class="ps-row">
+            <div class="ps-label-norm"><strong>ऑफर - 02</strong> ${esc(calc.offerTitle)}${calc.offerExtraType === 'percent' ? ' (' + calc.offerExtraValue + '%)' : ''} :</div>
+            <div class="ps-right-col">${Math.round(calc.extraAmt)} Rs.</div>
+          </div>
+          ${bonusLines.length
+          ? `
+            <div class="ps-bonus-row">
+              <div class="ps-bonus-list">
+                ${bonusLines.join('')}
+                <div class="ps-rule-box">नियम: ऑफर 3 और ऑफर 4 में से केवल एक ही बोनस लागू होगा।</div>
+              </div>
+              <div class="ps-right-col">${esc(bonusRightText)}</div>
+            </div>
+          `
+          : ''
+        }
+          ${calc.offer5Enabled && calc.offer5Amt > 0
+          ? `
+            <div class="ps-row mt-8">
+              <div class="ps-label-norm"><strong>ऑफर - 06</strong> ${esc(calc.offer5Title || 'कस्टम ऑफर')}${calc.offer5Type === 'percent' ? ' (' + calc.offer5Value + '%)' : ''} :</div>
+              <div class="ps-right-col">${Math.round(calc.offer5Amt)} Rs.</div>
+            </div>
+          `
+          : ''
+        }
+          <div class="ps-dash-line"></div>
+          <div class="ps-row">
+            <div class="ps-label-strong">वर्कशॉप फाइनल प्राइस</div>
+            <div class="ps-right-col">${Math.round(calc.sheetNetWithOneBonus)} Rs.</div>
+          </div>
+          <div class="ps-words">(${esc(numberToEnglishWords(calc.sheetNetWithOneBonus))})</div>
+        `
+        : '<p class="muted-note" style="text-align:center;margin-top:8px;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — स्टैंडर्ड प्राइस लागू।</p>'
+      }
+      </div>
+    `
+      : '';
+
+    return `
+      <div class="price-sheet-box">
+        ${withTitle ? '<h3 class="ps-main-title">सॉफ्टवेयर प्राइसिंग एवं वर्कशॉप स्पेशल ऑफर</h3>' : ''}
+        <div class="${showLeft && showWsOffer ? 'ps-split-grid' : ''}">
+          ${leftSideHtml}
+          ${showLeft && showWsOffer ? '<div class="ps-split-divider" aria-hidden="true"></div>' : ''}
+          ${rightSideHtml}
+        </div>
+        ${bottomNotes.length ? `<div class="ps-bottom-notes">${bottomNotes.join('')}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function showSlide(idx) {
+    const panels = document.querySelectorAll('.carousel-slide[data-slide-panel]');
+    if (!panels.length) return;
+    const map = getSlideAllowedMap();
+    const allowed = [0, 1, 2, 3].filter(i => map[i]);
+    if (!allowed.length) return;
+    let target = ((idx % panels.length) + panels.length) % panels.length;
+    if (!map[target]) {
+      const next = allowed.find(i => i >= target);
+      target = next !== undefined ? next : allowed[0];
+    }
+    currentSlideIdx = target;
+    panels.forEach(p => {
+      p.classList.toggle('active', Number(p.getAttribute('data-slide-panel')) === currentSlideIdx);
+    });
+    document.querySelectorAll('#dashSlideTabs .slide-tab-btn').forEach(btn => {
+      btn.classList.toggle('active', Number(btn.getAttribute('data-slide')) === currentSlideIdx);
+    });
+    if (currentSlideIdx === 3) syncWsOfferBookBtnState();
+  }
+
+  function startCarouselTimer() {
+    clearInterval(slideInterval);
+    if (!slidePlaying) return;
+    slideInterval = setInterval(() => {
+      if (currentView === 'dashboard') {
+        showSlide(currentSlideIdx + 1);
+      }
+    }, 9000);
+  }
+
+  function parseWorkshopStartMinutes(timeStr) {
+    const m = String(timeStr || '').match(/(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?/i);
+    if (!m) return 0;
+    let hr = Number(m[1]) || 0;
+    const min = Number(m[2]) || 0;
+    const meridiem = (m[3] || '').toUpperCase();
+    if (meridiem === 'PM' && hr < 12) hr += 12;
+    else if (meridiem === 'AM' && hr === 12) hr = 0;
+    return hr * 60 + min;
+  }
+
+  function getWorkshopDaySpecialOfferWindowStatus(nowDate) {
+    const now = nowDate instanceof Date ? nowDate : new Date();
+    const y = now.getFullYear();
+    const mo = String(now.getMonth() + 1).padStart(2, '0');
+    const dy = String(now.getDate()).padStart(2, '0');
+    const todayIso = `${y}-${mo}-${dy}`;
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+    const allowedWs = sortedWorkshops(db.workshops).filter(
+      w => isWorkshopAllowedByCategory(w) && w.status !== 'Expired' && w.status !== 'Completed'
+    );
+    const todayList = allowedWs.filter(w => String(w.date || '') === todayIso);
+    const activeToday = todayList.filter(w => nowMinutes >= parseWorkshopStartMinutes(w.time));
+    const nextWs = allowedWs.find(w => String(w.date || '') >= todayIso) || null;
+    return {
+      active: activeToday.length > 0,
+      todayList,
+      activeToday,
+      nextWs,
+      todayIso
+    };
+  }
+
+  function syncWsOfferBookBtnState() {
+    const btn = $('dashWsOfferBookBtn');
+    if (!btn) return;
+    const st = getWorkshopDaySpecialOfferWindowStatus();
+    btn.classList.toggle('is-inactive', !st.active);
+    btn.setAttribute('aria-disabled', st.active ? 'false' : 'true');
+    if (st.active) {
+      btn.textContent = '🛒 अभी बुक करें (Book Now)';
+      btn.title = 'वर्कशॉप डे स्पेशल ऑफर अभी सक्रिय है (रात 12:00 बजे तक)';
+    } else {
+      btn.textContent = '🛒 बुक नाउ (Book Now)';
+      btn.title = 'यह ऑफर केवल वर्कशॉप वाले दिन स्टार्टिंग टाइम से रात 12:00 बजे तक सक्रिय रहता है';
+    }
+  }
+
+  function openWsOfferInactiveModal() {
+    const st = getWorkshopDaySpecialOfferWindowStatus();
+    const hintBox = $('wsOfferInactiveNextHint');
+    if (hintBox) {
+      if (st.todayList && st.todayList.length) {
+        const w = st.todayList[0];
+        hintBox.innerHTML =
+          `📅 <strong>आज का आगामी प्रोग्राम:</strong> ${esc(w.title || w.city)}<br>` +
+          `🕒 <strong>एक्टिव समय:</strong> आज ${esc(w.time || '')} से रात 12:00 बजे तक`;
+        hintBox.classList.remove('hidden');
+      } else if (st.nextWs) {
+        const w = st.nextWs;
+        hintBox.innerHTML =
+          `📅 <strong>आगामी वर्कशॉप:</strong> ${esc(fmtDateIN(w.date))} · ${esc(w.city)} (${esc(w.time || '')})<br>` +
+          `स्थान: ${esc(w.venue || '-')}`;
+        hintBox.classList.remove('hidden');
+      } else {
+        hintBox.classList.add('hidden');
+      }
+    }
+    $('wsOfferInactiveModal')?.classList.remove('hidden');
+  }
+
+  function renderScheduleRowHtml(ws) {
+    const booked = getBookedCount(ws.id);
+    const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
+    const closed = !isWsOpen(ws) || rem <= 0;
+    const cat = getWorkshopCategory(ws);
+    return `
+      <div class="schedule-row">
+        <div class="sch-date-col">
+          <div>${esc(getHindiDayName(ws.date))} ${esc(fmtDateIN(ws.date))}</div>
+          <div class="muted-note">${esc(ws.time)}</div>
+        </div>
+        <div class="sch-city-col">
+          <div>${esc(ws.city)}</div>
+          <div class="muted-note">${esc(cat && cat.typeLabel ? cat.typeLabel + ' · ' : '')}${esc(ws.duration || '-')}</div>
+        </div>
+        <div class="sch-venue-col">
+          <div><strong>${esc(ws.title)}</strong></div>
+          <div class="muted-note">${esc(ws.venue)}</div>
+        </div>
+        <div class="sch-org-col">
+          <div><strong>${esc(orgHindi(ws.organizerType))}</strong></div>
+          <div>${esc(ws.organizerName)}</div>
+          <div class="muted-note">संपर्क: ${esc(ws.contactNo)} | उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></div>
+        </div>
+        <div>
+          <button type="button" class="btn-register-pink" data-select-ws="${esc(ws.id)}" ${closed ? 'disabled' : ''}>
+            ${closed ? 'सीट फुल / बंद' : 'प्रवेश निःशुल्क<br>रजिस्ट्रेशन करें →'}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  function classifyHelpCategory(typeStr) {
+    const t = String(typeStr || '');
+    if (/पासवर्ड|forgot|pin/i.test(t)) return 'forgot';
+    if (/सुझाव|suggestion/i.test(t)) return 'suggestion';
+    if (/अनुरोध|demo|request/i.test(t)) return 'request';
+    return 'help';
+  }
+
+  function renderAdminDashInbox() {
+    const box = $('adminDashInboxSection');
+    if (!box) return;
+    const isAdmin = !!(session && session.role === 'Admin');
+    box.classList.toggle('hidden', !isAdmin);
+    if (!isAdmin) {
+      box.innerHTML = '';
+      return;
+    }
+
+    const allMsgs = db.helpRequests || [];
+    const pendingMsgs = allMsgs.filter(h => h.status !== 'Resolved');
+    const resolvedMsgs = allMsgs.filter(h => h.status === 'Resolved');
+
+    const cHelp = pendingMsgs.filter(h => classifyHelpCategory(h.type) === 'help').length;
+    const cReq = pendingMsgs.filter(h => classifyHelpCategory(h.type) === 'request').length;
+    const cSug = pendingMsgs.filter(h => classifyHelpCategory(h.type) === 'suggestion').length;
+    const cForgot = pendingMsgs.filter(h => classifyHelpCategory(h.type) === 'forgot').length;
+
+    box.innerHTML = `
+      <div class="dash-circles-head">
+        <span>🔔 सहायता, अनुरोध, सुझाव एवं पासवर्ड संदेश (क्लिक करके खोलें)</span>
+        <span class="muted-note">कुल संदेश: <strong>${allMsgs.length}</strong> | लंबित: <strong>${pendingMsgs.length}</strong> | सॉल्व: <strong>${resolvedMsgs.length}</strong></span>
+      </div>
+      <div class="dash-circles-row">
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="pending" title="सभी लंबित संदेश देखें">
+          <span class="dash-round-num c-red">${pendingMsgs.length}</span>
+          <span class="dash-circle-lbl">लंबित कुल</span>
+        </button>
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="help" title="सहायता संदेश देखें">
+          <span class="dash-round-num c-blue">${cHelp}</span>
+          <span class="dash-circle-lbl">सहायता</span>
+        </button>
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="request" title="अनुरोध संदेश देखें">
+          <span class="dash-round-num c-purple">${cReq}</span>
+          <span class="dash-circle-lbl">अनुरोध</span>
+        </button>
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="suggestion" title="सुझाव संदेश देखें">
+          <span class="dash-round-num c-amber">${cSug}</span>
+          <span class="dash-circle-lbl">सुझाव</span>
+        </button>
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="forgot" title="पासवर्ड भूलने के संदेश देखें">
+          <span class="dash-round-num c-pink">${cForgot}</span>
+          <span class="dash-circle-lbl">फॉरगेट पासवर्ड</span>
+        </button>
+        <button type="button" class="dash-circle-btn" data-jump-help-filter="resolved" title="सॉल्व हो चुके संदेश देखें">
+          <span class="dash-round-num c-green">${resolvedMsgs.length}</span>
+          <span class="dash-circle-lbl">सॉल्व हुए</span>
+        </button>
+      </div>
+    `;
+  }
+
+  function openPartyDetailModal(helpId) {
+    const h = (db.helpRequests || []).find(x => x.id === helpId);
+    if (!h) return;
+    activePartyHelpId = h.id;
+
+    const msgCard = $('pdMessageCard');
+    const dbCard = $('pdDbDetailsCard');
+    const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId) || findPartyByLookup(h.email);
+
+    if (msgCard) {
+      msgCard.innerHTML = `
+        <strong>📌 प्राप्त संदेश (${esc(h.id)} — ${esc(h.type)}):</strong>
+        <span class="badge ${h.status === 'Resolved' ? 'badge-green' : 'badge-red'}" style="margin-left:6px;">${esc(h.status)}</span><br>
+        <strong>प्रेषक:</strong> ${esc(h.name)} | <strong>मोबाइल:</strong> ${esc(h.mobile)} | <strong>शहर/पता:</strong> ${esc(h.city || '-')}<br>
+        <strong>संदेश:</strong> ${esc(h.message)}<br>
+        <span class="muted-note">दिनांक: ${esc(fmtDateIN(String(h.createdAt).slice(0, 10)))} (${esc(String(h.createdAt).slice(11, 16))}) · स्रोत: ${esc(h.channel || 'Portal')}</span>
+      `;
+    }
+
+    if (dbCard) {
+      if (party) {
+        const ws = party.raw && party.raw.workshopId ? getWorkshopById(party.raw.workshopId) : null;
+        const tb = (db.tokenBookings || []).filter(t => String(t.mobile || '').trim() === String(party.mobile || '').trim());
+        dbCard.innerHTML = `
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="color:#1e40af;font-size:14px;">🗄️ पार्टी का पूरा डेटाबेस विवरण (${esc(party.kind)} · ${esc(party.id)})</strong>
+            ${party.kind === 'Registration' ? statusBadge(party.raw) : '<span class="badge badge-blue">डीलर अकाउंट</span>'}
+          </div>
+          <div class="pd-grid">
+            <div><strong>पूरा नाम:</strong> ${esc(party.name)}</div>
+            <div><strong>मोबाइल नंबर:</strong> <code>${esc(party.mobile)}</code></div>
+            <div><strong>शहर:</strong> ${esc(party.city || '-')}</div>
+            <div><strong>पूरा पता:</strong> ${esc(party.address || '-')}</div>
+            <div><strong>स्टूडियो / फर्म:</strong> ${esc(party.studio || '-')}</div>
+            ${party.raw && party.raw.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(party.raw.businessType)}</div>` : ''}
+            <div><strong>यूज़र ID:</strong> <code>${esc(party.userId)}</code></div>
+            <div><strong>पासवर्ड / PIN:</strong> <code style="background:#fef08a;padding:2px 6px;border-radius:4px;font-weight:800;">${esc(party.pin)}</code></div>
+            <div><strong>ईमेल आईडी:</strong> ${party.email ? `<code>${esc(party.email)}</code>` : '<span style="color:#dc2626;font-weight:700;">दर्ज नहीं है</span>'}</div>
+            <div><strong>वर्कशॉप / बैच:</strong> ${ws ? esc(ws.city + ' (' + fmtDateIN(ws.date) + ' · ' + ws.time + ')') : esc(party.kind === 'Dealer' ? 'डीलर पैनल' : '-')}</div>
+            ${party.kind === 'Registration' && party.raw.purchased ? `<div><strong>सॉफ्टवेयर सेल:</strong> ${fmtMoney(party.raw.finalAmount)} · <code>${esc(party.raw.licenseKey || '-')}</code></div>` : ''}
+            ${tb.length ? `<div><strong>टोकन बुकिंग:</strong> ${tb.length} बुकिंग (${fmtMoney(tb.reduce((s, x) => s + (Number(x.tokenAmount) || 0), 0))} प्राप्त)</div>` : ''}
+          </div>
+        `;
+      } else {
+        dbCard.innerHTML = `
+          <strong style="color:#b91c1c;">ℹ️ यह मोबाइल/विवरण (${esc(h.mobile || '-')}) रजिस्ट्रेशन या डीलर डेटाबेस में अभी नहीं मिला (अपंजीकृत / नया संपर्क)।</strong><br>
+          <span class="muted-note">संदेश में प्राप्त विवरण — नाम: ${esc(h.name)}, मोबाइल: ${esc(h.mobile)}, शहर: ${esc(h.city || '-')}, ईमेल: ${esc(h.email || 'दर्ज नहीं')}</span>
+        `;
+      }
+    }
+
+    const emailInp = $('pdEditEmailInput');
+    if (emailInp) {
+      emailInp.value = (party && party.email) || h.email || '';
+    }
+    const emailRow = $('pdEmailUpdateRow');
+    if (emailRow) {
+      emailRow.classList.toggle('hidden', !party);
+    }
+
+    const replyBox = $('pdReplyMessage');
+    if (replyBox) {
+      if (party && party.pin) {
+        replyBox.value =
+          `नमस्ते ${party.name} जी,\n` +
+          `आपका AI POWER ALBUM पोर्टल लॉगिन विवरण:\n` +
+          `User ID: ${party.userId}\n` +
+          `पासवर्ड / PIN: ${party.pin}\n` +
+          `सहायता हेतु संपर्क: ${db.settings.companySupportName}`;
+      } else {
+        replyBox.value = `नमस्ते ${h.name || ''} जी,\nआपके संदेश "${h.message}" के संबंध में ${db.settings.companySupportName} की ओर से संपर्क किया जा रहा है।`;
+      }
+    }
+
+    $('partyDetailModal')?.classList.remove('hidden');
+  }
+
+  function buildMrpWingHtml(mrpVal) {
+    return `
+      <div class="mrp-wing-stage mrp-wing-mrp">
+        <div class="mrp-cut-stamp">
+          <div class="mrp-cut-badge">✦ OFFER STAR ★ MRP ✦</div>
+          <div class="mrp-cut-lbl">MRP</div>
+          <div class="mrp-cut-num">₹${mrpVal}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildOfferWingHtml(badgeText, titleText, priceVal) {
+    return `
+      <div class="mrp-wing-stage mrp-wing-launch">
+        <div class="launch-hero-stamp">
+          <div class="stamp-star-bar">${badgeText}</div>
+          <div class="launch-hero-lbl">${esc(titleText)}</div>
+          <div class="launch-hero-amt">₹${priceVal}/-</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function buildMrpLaunchingSlideHtml(calc) {
+    const mrpVal = Math.round(calc.mrp);
+    const launchVal = Math.round(calc.afterDisc);
+    const showMrp = hasPermission('dash_slide_mrp');
+    const showLaunch = hasPermission('dash_slide_launching');
+    if (!showMrp && !showLaunch) {
+      return '<p class="muted-note" style="text-align:center;">यह सेक्शन वर्तमान रोल के लिए बंद है।</p>';
+    }
+    return `
+      <div class="mrp-slide-trio">
+        ${showMrp ? buildMrpWingHtml(mrpVal) : '<div></div>'}
+
+        <div class="price-sheet-box" style="margin:0;width:100%;">
+          ${showMrp ? `
+          <div class="ps-row">
+            <div class="ps-label-strong">SOFTWARE MRP</div>
+            <div class="ps-right-col">${mrpVal} Rs.</div>
+          </div>` : ''}
+          ${showLaunch ? `
+          <div class="ps-row">
+            <div class="ps-label-norm">
+              <strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%)
+              ${calc.discountBadge ? `<span class="ps-tag-red">${esc(calc.discountBadge)}</span>` : ''}
+            </div>
+            <div class="ps-right-col"><span class="ps-save-red">बचत</span> ${Math.round(calc.discAmt)} Rs.</div>
+          </div>
+          <div class="ps-dash-line"></div>
+          <div class="ps-row ps-total-big">
+            <div class="ps-label-strong">TOTAL PRICE (सॉफ्टवेयर लॉन्चिंग कीमत)</div>
+            <div class="ps-right-col">₹${launchVal} Rs.</div>
+          </div>
+          <div class="ps-words">(${esc(numberToEnglishWords(calc.afterDisc))})</div>` : ''}
+        </div>
+
+        ${showLaunch ? buildOfferWingHtml(`★ ${calc.discPct}% OFF · सीमित समय ★`, 'सॉफ्टवेयर लॉन्चिंग कीमत', launchVal) : '<div></div>'}
+      </div>
+    `;
+  }
+
+  function buildWorkshopSpecialOfferSlideHtml(calc) {
+    const mrpVal = Math.round(calc.mrp);
+    const finalWsVal = Math.round(calc.offerEnabled ? calc.sheetNetWithOneBonus : calc.afterDisc);
+    const totalSaving = Math.max(0, mrpVal - finalWsVal);
+    const showMrp = hasPermission('dash_slide_mrp');
+    const bonusLines = [];
+    if (calc.offerEarlyEnabled) {
+      bonusLines.push(`<div><strong>ऑफर 3 — ${esc(calc.offerEarlyTitle)} (प्रथम ${calc.offerEarlyCount} सदस्य):</strong> ${esc(formatOfferRate(calc.offerEarlyType, calc.offerEarlyValue))} छूट</div>`);
+    }
+    if (calc.offerFirstBookEnabled) {
+      bonusLines.push(`<div><strong>ऑफर 4 — ${esc(calc.offerFirstBookTitle)} (प्रथम ${calc.offerFirstBookCount} बुकिंग):</strong> ${esc(formatOfferRate(calc.offerFirstBookType, calc.offerFirstBookValue))} छूट</div>`);
+    }
+    const bonusRightText =
+      calc.offerEarlyEnabled && calc.offerFirstBookEnabled && calc.earlyAmt !== calc.firstBookAmt
+        ? `${calc.earlyAmt} Rs. / ${calc.firstBookAmt} Rs.`
+        : `${calc.displayBonusAmt} Rs.`;
+
+    const customBadges = Object.entries(db.workshopPricing || {})
+      .map(([wsId, wp]) => {
+        const ws = getWorkshopById(wsId);
+        if (!ws || !isWsUpcoming(ws) || !isWorkshopAllowedByCategory(ws)) return '';
+        const wc = getPricingCalc(wp);
+        return `🎯 <strong>${esc(ws.city)} (${esc(fmtDateIN(ws.date))})</strong>: वर्कशॉप स्पेशल प्राइस <strong>${Math.round(wc.sheetNetWithOneBonus)} Rs.</strong>`;
+      })
+      .filter(Boolean);
+
+    return `
+      <div class="mrp-slide-trio">
+        ${showMrp ? buildMrpWingHtml(mrpVal) : '<div></div>'}
+
+        <div class="ws-offer-special-card" style="width:100%;">
+          <div class="ws-offer-card-head" style="text-align:center;">🎁 वर्कशॉप डे स्पेशल ऑफर (केवल उपस्थित सदस्यों हेतु)</div>
+          ${calc.offerEnabled ? `
+            <div class="ws-offer-price-row">
+              <span><strong>ऑफर - 02</strong> ${esc(calc.offerTitle)}${calc.offerExtraType === 'percent' ? ' (' + calc.offerExtraValue + '%)' : ''}:</span>
+              <strong style="color:#b91c1c;">-${Math.round(calc.extraAmt)} Rs.</strong>
+            </div>
+            ${bonusLines.length ? `
+              <div class="ws-offer-price-row" style="margin-top:4px;align-items:flex-start;">
+                <div>
+                  ${bonusLines.join('')}
+                  <div class="ps-rule-box" style="margin-top:3px;">नियम: ऑफर 3 और ऑफर 4 में से केवल एक ही बोनस लागू होगा।</div>
+                </div>
+                <strong style="color:#b91c1c;white-space:nowrap;">-${esc(bonusRightText)}</strong>
+              </div>
+            ` : ''}
+            ${calc.offer4Enabled && calc.offer4Title ? `<div class="ps-offer4-note" style="margin-top:4px;"><strong>ऑफर 5 (विशेष नोट):</strong> ${esc(calc.offer4Title)}</div>` : ''}
+            ${calc.offer5Enabled && calc.offer5Amt > 0 ? `
+              <div class="ws-offer-price-row" style="margin-top:3px;">
+                <span><strong>ऑफर - 06</strong> ${esc(calc.offer5Title || 'स्पेशल छूट')}:</span>
+                <strong style="color:#b91c1c;">-${Math.round(calc.offer5Amt)} Rs.</strong>
+              </div>
+            ` : ''}
+            <div class="ws-offer-final-pill">
+              <div class="ws-final-price-big">🏆 वर्कशॉप फाइनल प्राइस: ₹${finalWsVal} Rs.</div>
+              ${showMrp ? `<div class="ws-total-saving-sub">✨ कुल बचत: ₹${totalSaving} Rs.</div>` : ''}
+            </div>
+          ` : '<p class="muted-note" style="text-align:center;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — स्टैंडर्ड प्राइस लागू।</p>'}
+        </div>
+
+        ${buildOfferWingHtml(showMrp ? `★ कुल बचत ₹${totalSaving} ★` : '★ वर्कशॉप डे स्पेशल ★', 'वर्कशॉप डे स्पेशल प्राइस', finalWsVal)}
+      </div>
+      ${customBadges.length ? `<div class="ws-custom-strip">${customBadges.join(' &nbsp;|&nbsp; ')}</div>` : ''}
+    `;
+  }
+
+  function renderDashboardView() {
+    syncDashCarouselVisibility();
+    renderAdminDashInbox();
+    const calc = getPricingCalc();
+    if ($('dashSlidePricingBody')) $('dashSlidePricingBody').innerHTML = buildMrpLaunchingSlideHtml(calc);
+    if ($('dashSlideSpecialOfferBody')) $('dashSlideSpecialOfferBody').innerHTML = buildWorkshopSpecialOfferSlideHtml(calc);
+    syncWsOfferBookBtnState();
+
+    const container = $('dashCategorySections');
+    if (!container) return;
+    const enabledCats = (db.categories || [])
+      .filter(c => c.enabled !== false)
+      .slice()
+      .sort((a, b) => (a.mode === 'Offline' ? 0 : 1) - (b.mode === 'Offline' ? 0 : 1));
+
+    container.innerHTML = enabledCats
+      .map(cat => {
+        const isOff = isCategoryOffline(cat);
+        const rows = sortedWorkshops(
+          db.workshops.filter(w => {
+            const wCat = getWorkshopCategory(w);
+            return wCat && wCat.id === cat.id && isWsFutureOrToday(w) && isWorkshopAllowedByCategory(w);
+          })
+        );
+        return `
+          <div class="schedule-section mt-16">
+            <div class="schedule-section-head">
+              <h2 class="schedule-heading ${isOff ? 'blue-heading' : ''}">
+                <span>${esc(cat.name)}</span>
+                ${cat.typeLabel ? `<span class="badge ${isOff ? 'badge-pink' : 'badge-blue'}">${esc(cat.typeLabel)}</span>` : ''}
+              </h2>
+              <div class="upcoming-prog-center">📅 आगामी प्रोग्राम</div>
+            </div>
+            <div class="schedule-rows-list">
+              ${rows.length ? rows.map(renderScheduleRowHtml).join('') : '<p class="empty-cat-center">अभी इस कैटेगरी में कोई सक्रिय बैच उपलब्ध नहीं है।</p>'}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  function renderSoftwareView() {
+    const sel = $('swPricingWsSelect');
+    let chosenWsId = sel ? sel.value || 'global' : 'global';
+    if (sel) {
+      const activeWs = sortedWorkshops(db.workshops).filter(w => isWorkshopAllowedByCategory(w) && isWsUpcoming(w));
+      const optsHtml =
+        '<option value="global">🌐 सामान्य / ग्लोबल सॉफ्टवेयर प्राइस</option>' +
+        activeWs
+          .map(w => {
+            const hasCustom = !!(db.workshopPricing && db.workshopPricing[w.id]);
+            return `<option value="${esc(w.id)}">${esc(w.city)} (${esc(fmtDateIN(w.date))}) — ${esc(w.title)}${hasCustom ? ' [स्पेशल ऑफर]' : ''}</option>`;
+          })
+          .join('');
+      sel.innerHTML = optsHtml;
+      if (chosenWsId !== 'global' && activeWs.some(w => w.id === chosenWsId)) {
+        sel.value = chosenWsId;
+      } else {
+        chosenWsId = 'global';
+        sel.value = 'global';
+      }
+    }
+    const calc = getPricingCalc(getPricingSourceForWs(chosenWsId));
+    if ($('swOfferBadge')) {
+      const isCustom = chosenWsId !== 'global' && !!(db.workshopPricing && db.workshopPricing[chosenWsId]);
+      $('swOfferBadge').textContent = isCustom
+        ? '🎯 कस्टम वर्कशॉप ऑफर सक्रिय'
+        : calc.offerEnabled
+          ? calc.offerTitle + ' सक्रिय'
+          : 'स्टैंडर्ड प्राइस';
+    }
+    if ($('swPricingCard')) {
+      const anyPriceAllowed = hasPermission('dash_slide_mrp') || hasPermission('dash_slide_launching') || hasPermission('dash_slide_ws_offer');
+      $('swPricingCard').classList.toggle('hidden', !anyPriceAllowed);
+    }
+    if ($('swMainModulesCard')) {
+      $('swMainModulesCard').classList.toggle('hidden', !(hasPermission('dash_slide_features') || hasPermission('dash_slide_benefits')));
+    }
+    if ($('swPricingBody')) $('swPricingBody').innerHTML = buildPricingHtml(calc);
+  }
+
+  /* ==========================================================================
+     WORKSHOPS STRIP LIST (#view-workshops - Date-Sorted Full-Width Rows)
+     ========================================================================== */
+  function renderWorkshopsView() {
+    const enabledCats = (db.categories || [])
+      .filter(c => c.enabled !== false)
+      .slice()
+      .sort((a, b) => (a.mode === 'Offline' ? 0 : 1) - (b.mode === 'Offline' ? 0 : 1));
+    const pillsWrap = $('wsCategoryFilterPills');
+    if (pillsWrap) {
+      if (wsListFilter !== 'all' && !enabledCats.some(c => c.id === wsListFilter)) {
+        wsListFilter = 'all';
+      }
+      pillsWrap.innerHTML =
+        `<button class="pill-btn ${wsListFilter === 'all' ? 'active' : ''}" data-ws-filter="all" type="button">सभी</button>` +
+        enabledCats
+          .map(
+            c =>
+              `<button class="pill-btn ${wsListFilter === c.id ? 'active' : ''}" data-ws-filter="${esc(c.id)}" type="button">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</button>`
+          )
+          .join('');
+    }
+
+    const catAllowedAll = sortedWorkshops(db.workshops).filter(w => isWorkshopAllowedByCategory(w));
+    const upcomingWs = catAllowedAll.filter(w => isWsFutureOrToday(w));
+    const pastWs = catAllowedAll.filter(w => !isWsFutureOrToday(w)).slice().reverse();
+
+    if ($('wsCountUpcoming')) $('wsCountUpcoming').textContent = upcomingWs.length;
+    if ($('wsCountPast')) $('wsCountPast').textContent = pastWs.length;
+    if ($('wsCountAll')) $('wsCountAll').textContent = catAllowedAll.length;
+    document.querySelectorAll('#wsTimelineFilterPills [data-ws-timeline]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-ws-timeline') === wsTimelineFilter);
+    });
+
+    const allowedWorkshops =
+      wsTimelineFilter === 'past'
+        ? pastWs
+        : wsTimelineFilter === 'all'
+          ? upcomingWs.concat(pastWs)
+          : upcomingWs;
+
+    const citySel = $('wsCityFilter');
+    const cities = Array.from(new Set(allowedWorkshops.map(w => w.city).filter(Boolean)));
+    if (citySel) {
+      const prev = citySel.value || 'all';
+      citySel.innerHTML =
+        '<option value="all">सभी शहर</option>' +
+        cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (cities.includes(prev) || prev === 'all') citySel.value = prev;
+    }
+
+    const orgSel = $('wsOrganizerFilter');
+    if (orgSel) {
+      const prevOrg = orgSel.value || 'all';
+      const dealerOpts = (db.dealers || []).map(d => `<option value="dealer:${esc(d.id)}">डीलर: ${esc(d.name)}</option>`).join('');
+      orgSel.innerHTML =
+        '<option value="all">सभी आयोजक (डेवलपर व डीलर)</option>' +
+        '<option value="Developer">डेवलपर द्वारा (सिंगल)</option>' +
+        '<option value="Dealer">सभी डीलर द्वारा</option>' +
+        dealerOpts;
+      if (Array.from(orgSel.options).some(o => o.value === prevOrg)) orgSel.value = prevOrg;
+    }
+    const chosenOrg = orgSel ? orgSel.value : 'all';
+    const chosenCity = citySel ? citySel.value : 'all';
+    let list = allowedWorkshops;
+    if (wsListFilter !== 'all') {
+      list = list.filter(w => {
+        const wCat = getWorkshopCategory(w);
+        return wCat && wCat.id === wsListFilter;
+      });
+    }
+    if (chosenOrg === 'Developer' || chosenOrg === 'Dealer') {
+      list = list.filter(w => w.organizerType === chosenOrg);
+    } else if (chosenOrg.startsWith('dealer:')) {
+      const dId = chosenOrg.slice(7);
+      list = list.filter(w => w.organizerType === 'Dealer' && w.organizerDealerId === dId);
+    }
+    if (chosenCity !== 'all') list = list.filter(w => w.city === chosenCity);
+
+    const wrap = $('workshopsGrid');
+    if (!wrap) return;
+    if (!list.length) {
+      wrap.innerHTML =
+        wsTimelineFilter === 'past'
+          ? '<div class="theme-card"><p class="muted-note">चयनित फिल्टर में कोई पूर्ण या पुराना वर्कशॉप / मास्टर क्लास उपलब्ध नहीं है।</p></div>'
+          : '<div class="theme-card"><p class="muted-note">चयनित फिल्टर में कोई आगामी वर्कशॉप या मास्टर क्लास उपलब्ध नहीं है।</p></div>';
+      return;
+    }
+
+    wrap.innerHTML = list
+      .map(ws => {
+        const isOffline = isCategoryOffline(ws);
+        const booked = getBookedCount(ws.id);
+        const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
+        const stMeta = getWorkshopStatusMeta(ws);
+        const isPast = !isWsUpcoming(ws);
+        const closed = isPast || !isWsOpen(ws) || rem <= 0;
+        const badgeCls = isOffline ? 'badge-pink' : 'badge-blue';
+        const customPriceObj = db.workshopPricing && db.workshopPricing[ws.id];
+        const wsCalc = customPriceObj ? getPricingCalc(customPriceObj) : null;
+        const attendedCnt = (db.registrations || []).filter(r => r.workshopId === ws.id && r.status === 'Attended').length;
+        return `
+          <div class="ws-strip-row ${isOffline ? 'is-offline' : ''}">
+            <div class="ws-strip-date">
+              <div>${esc(getHindiDayName(ws.date))} · ${esc(fmtDateIN(ws.date))}</div>
+              <div class="muted-note">${esc(ws.time)} (${esc(ws.duration || '-')})</div>
+            </div>
+            <div class="ws-strip-city">
+              <div><span class="badge ${badgeCls}">${esc(modeHindi(ws))}</span></div>
+              <div style="margin-top:4px;">${esc(ws.city)}</div>
+            </div>
+            <div class="ws-strip-details">
+              <div><strong>${esc(ws.title)}</strong></div>
+              <div class="muted-note">स्थान: ${esc(ws.venue)}</div>
+              <div class="muted-note">आयोजक (${esc(orgHindi(ws.organizerType))}): <strong>${esc(ws.organizerName)}</strong> · संपर्क: ${esc(ws.contactNo)}</div>
+              ${wsCalc ? `<div style="margin-top:4px;"><span class="badge badge-green">💰 स्पेशल वर्कशॉप प्राइस: ${fmtMoney(wsCalc.sheetNetWithOneBonus)} (MRP ${fmtMoney(wsCalc.mrp)})</span></div>` : ''}
+            </div>
+            <div class="ws-strip-seats">
+              ${isPast
+                ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
+                   <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
+                : `<div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
+                   <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
+              }
+            </div>
+            <div>
+              <button type="button" class="btn ${closed ? 'btn-outline-blue' : 'btn-primary'} btn-block" data-select-ws="${esc(ws.id)}" ${closed ? 'disabled' : ''}>
+                ${isPast ? '✔ कार्यक्रम पूर्ण / समाप्त' : closed ? 'सीट उपलब्ध नहीं' : 'निःशुल्क रजिस्ट्रेशन →'}
+              </button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  /* ==========================================================================
+     ONLINE REGISTRATION VIEW & DEDUP / AUTO-PIN / EMAIL
+     ========================================================================== */
+  function findRegByMobile(mobile) {
+    const clean = String(mobile || '').trim();
+    if (!clean) return null;
+    return db.registrations.find(r => String(r.mobile || '').trim() === clean) || null;
+  }
+
+  function findPartyByLookup(query) {
+    const raw = String(query || '').trim();
+    const q = raw.toLowerCase();
+    const digits = raw.replace(/\D/g, '');
+    if (!q && !digits) return null;
+
+    const dlr = (db.dealers || []).find(
+      d =>
+        (digits && String(d.mobile || '').trim() === digits) ||
+        String(d.userId || '').toLowerCase() === q ||
+        String(d.email || '').toLowerCase() === q
+    );
+    if (dlr) {
+      return {
+        kind: 'Dealer',
+        id: dlr.id,
+        name: dlr.name || '',
+        mobile: dlr.mobile || '',
+        city: dlr.city || '',
+        studio: 'डीलर / फर्म (' + (dlr.city || '') + ')',
+        email: dlr.email || '',
+        userId: dlr.userId || '',
+        pin: dlr.password || '',
+        raw: dlr
+      };
+    }
+
+    const reg = (db.registrations || []).find(
+      r =>
+        (digits && String(r.mobile || '').trim() === digits) ||
+        String(r.userId || '').toLowerCase() === q ||
+        String(r.email || '').toLowerCase() === q
+    );
+    if (reg) {
+      return {
+        kind: 'Registration',
+        id: reg.id,
+        name: reg.name || '',
+        mobile: reg.mobile || '',
+        city: reg.clientCity || reg.city || '',
+        address: reg.address || '',
+        studio: reg.studio || '',
+        email: reg.email || '',
+        userId: reg.userId || reg.mobile || '',
+        pin: reg.pin || '',
+        raw: reg
+      };
+    }
+    return null;
+  }
+
+  function logSupportOrForgotMessage(payload) {
+    if (!Array.isArray(db.helpRequests)) db.helpRequests = [];
+    const rec = {
+      id: nextId('HLP', db.helpRequests),
+      name: String(payload.name || 'अज्ञात यूज़र').trim(),
+      mobile: String(payload.mobile || '-').trim(),
+      type: String(payload.type || 'पासवर्ड सहायता (Forgot PIN)').trim(),
+      city: String(payload.city || '-').trim(),
+      email: String(payload.email || '').trim(),
+      userId: String(payload.userId || '').trim(),
+      message: String(payload.message || '').trim(),
+      channel: String(payload.channel || 'Portal').trim(),
+      status: 'Pending',
+      createdAt: new Date().toISOString()
+    };
+    db.helpRequests.push(rec);
+    saveDB();
+    if (currentView === 'dashboard') renderAdminDashInbox();
+    if (currentView === 'help') renderHelpView();
+    return rec;
+  }
+
+  function maskEmail(em) {
+    const s = String(em || '').trim();
+    const parts = s.split('@');
+    if (parts.length !== 2) return s;
+    const local = parts[0];
+    const shown = local.length > 2 ? local.slice(0, 2) + '***' : local.slice(0, 1) + '***';
+    return shown + '@' + parts[1];
+  }
+
+  function openDupMobileModal(mobile) {
+    if ($('dupMobileNumText')) $('dupMobileNumText').textContent = mobile;
+    const resBox = $('dupForgotResultBox');
+    if (resBox) {
+      resBox.className = 'hidden mt-12';
+      resBox.innerHTML = '';
+    }
+    $('dupMobilePopupModal')?.classList.remove('hidden');
+  }
+
+  function validateMobileLive(evt) {
+    const inp = $('regMobile');
+    const warn = $('regMobileDupWarn');
+    const uidInp = $('regUserIdDisplay');
+    if (!inp) return false;
+    const val = inp.value.replace(/\D/g, '').slice(0, 10);
+    if (inp.value !== val) inp.value = val;
+    if (uidInp) uidInp.value = val || 'मोबाइल नंबर ही User ID होगा';
+
+    if (val.length < 10) _lastDupPopupMobile = '';
+    const isDup = val.length === 10 && !!findRegByMobile(val);
+    inp.classList.toggle('input-error', isDup);
+    if (warn) {
+      if (isDup) {
+        warn.textContent = '⚠️ चेतावनी: आपका मोबाइल नंबर ऑलरेडी रजिस्टर्ड है! कृपया दूसरे नंबर का उपयोग करें।';
+        warn.classList.remove('hidden');
+      } else {
+        warn.textContent = '';
+        warn.classList.add('hidden');
+      }
+    }
+    if (isDup && evt && (evt.type === 'input' || evt.type === 'blur' || evt.type === 'change')) {
+      if (_lastDupPopupMobile !== val || evt.type === 'blur') {
+        _lastDupPopupMobile = val;
+        inp.blur();
+        openDupMobileModal(val);
+      }
+    }
+    return isDup;
+  }
+
+  function syncRegSystemDate() {
+    const sysDateInp = $('regSysDateDisplay');
+    if (sysDateInp) {
+      const todayIso = getTodayIsoLocal();
+      sysDateInp.value = fmtDateIN(todayIso) + ' (' + getHindiDayName(todayIso) + ')';
+    }
+  }
+
+  function syncRegistrationView(preselectWs) {
+    $('regBookNoticeBanner')?.classList.add('hidden');
+    syncRegSystemDate();
+    const pinInp = $('regAutoPinPreview');
+    if (pinInp && (!pinInp.value || !/^\d{4}$/.test(pinInp.value.trim()))) {
+      pinInp.value = gen4DigitPin();
+    }
+    syncRegistrationDropdowns(preselectWs || null);
+    validateMobileLive();
+    renderLastSuccessCreds();
+  }
+
+  function syncRegistrationDropdowns(preselectWs) {
+    const cityEl = $('regWorkshopCity');
+    const modeEl = $('regMode');
+    const dateEl = $('regDate');
+    const timeEl = $('regTime');
+    if (!modeEl || !cityEl || !dateEl || !timeEl) return;
+
+    const enabledCats = (db.categories || []).filter(c => c.enabled !== false);
+    const allowedUpcoming = sortedWorkshops(
+      db.workshops.filter(w => isWsUpcoming(w) && isWorkshopAllowedByCategory(w))
+    );
+
+    // 1. शहर / बैच चयन (City First)
+    const cities = Array.from(new Set(allowedUpcoming.map(w => w.city)));
+    const prevCity = preselectWs ? preselectWs.city : cityEl.value;
+    cityEl.innerHTML = cities.length
+      ? cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')
+      : '<option value="">कोई शहर उपलब्ध नहीं</option>';
+    if (cities.includes(prevCity)) cityEl.value = prevCity;
+
+    const selCity = cityEl.value || '';
+    const byCity = allowedUpcoming.filter(w => w.city === selCity);
+
+    // 2. कैटेगरी चुनें (Category Second for Selected City)
+    const catIdsInCity = new Set(byCity.map(w => getWorkshopCategory(w)?.id).filter(Boolean));
+    const catsForCity = enabledCats.filter(c => catIdsInCity.has(c.id));
+    const prevCatId = modeEl.value;
+    modeEl.innerHTML = catsForCity.length
+      ? catsForCity.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</option>`).join('')
+      : '<option value="">इस शहर में कोई कैटेगरी चालू नहीं</option>';
+
+    if (preselectWs && isWorkshopAllowedByCategory(preselectWs)) {
+      const preCat = getWorkshopCategory(preselectWs);
+      if (preCat && catsForCity.some(c => c.id === preCat.id)) modeEl.value = preCat.id;
+    } else if (prevCatId && catsForCity.some(c => c.id === prevCatId)) {
+      modeEl.value = prevCatId;
+    }
+    const selCatId = modeEl.value || '';
+    const byCityAndCat = byCity.filter(w => getWorkshopCategory(w)?.id === selCatId);
+
+    // 3. दिनांक चयन (Date Third)
+    const dates = Array.from(new Set(byCityAndCat.map(w => w.date)));
+    const prevDate = preselectWs ? preselectWs.date : dateEl.value;
+    dateEl.innerHTML = dates.length
+      ? dates.map(d => `<option value="${esc(d)}">${esc(fmtDateIN(d))} (${esc(getHindiDayName(d))})</option>`).join('')
+      : '<option value="">कोई दिनांक नहीं</option>';
+    if (dates.includes(prevDate)) dateEl.value = prevDate;
+
+    // 4. समय चयन (Time Fourth)
+    const selDate = dateEl.value;
+    const byDate = byCityAndCat.filter(w => w.date === selDate);
+    timeEl.innerHTML = byDate.length
+      ? byDate.map(w => `<option value="${esc(w.id)}">${esc(w.time)} — ${esc(w.title)}</option>`).join('')
+      : '<option value="">कोई समय उपलब्ध नहीं</option>';
+    if (preselectWs && byDate.some(w => w.id === preselectWs.id)) {
+      timeEl.value = preselectWs.id;
+    }
+
+    updateSelectedWorkshopSummary();
+  }
+
+    function updateSelectedWorkshopSummary() {
+      const sumEl = $('selectedWorkshopSummary');
+      const wsId = $('regTime')?.value;
+      if (!sumEl) return;
+      const ws = getWorkshopById(wsId);
+      if (!ws) {
+        sumEl.textContent = 'कृपया ऊपर से वर्कशॉप / मास्टर क्लास चुनें।';
+        return;
+      }
+      const booked = getBookedCount(ws.id);
+      const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
+      sumEl.innerHTML = `
+      <strong>${esc(modeHindi(ws))} — ${esc(ws.title)}</strong><br>
+      दिनांक: ${esc(fmtDateIN(ws.date))} (${esc(getHindiDayName(ws.date))}) · समय: ${esc(ws.time)} (${esc(ws.duration || '-')})<br>
+      स्थान: ${esc(ws.venue)}, ${esc(ws.city)}<br>
+      आयोजक (${esc(orgHindi(ws.organizerType))}): ${esc(ws.organizerName)} (${esc(ws.contactNo)}) · शेष सीटें: <strong>${rem}/${ws.capacity}</strong>
+    `;
+    }
+
+    function sendAppsScriptEmail(payload) {
+      const url = (db.settings && db.settings.emailScriptUrl || '').trim();
+      if (!url || !payload.email) return Promise.resolve({ sent: false, reason: 'no_url_or_email' });
+      return fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      })
+        .then(() => ({ sent: true }))
+        .catch(() => ({ sent: false, reason: 'network_error' }));
+    }
+
+    function handleRegistrationSubmit(e) {
+      e.preventDefault();
+      const name = ($('regName')?.value || '').trim();
+      const mobile = ($('regMobile')?.value || '').replace(/\D/g, '');
+      const clientCity = ($('regClientCity')?.value || '').trim();
+      const address = ($('regAddress')?.value || '').trim();
+      const email = ($('regEmail')?.value || '').trim();
+      const studio = ($('regStudio')?.value || '').trim();
+      const bizChecked = Array.from(document.querySelectorAll('.reg-biz-chk:checked')).map(c => c.value);
+      const bizOtherTxt = ($('regBizOtherText')?.value || '').trim();
+      if ($('regBizOtherChk')?.checked && !bizOtherTxt) {
+        showToast('कृपया "Other" व्यवसाय टाइप के आगे अपना व्यवसाय लिखें।');
+        $('regBizOtherText')?.focus();
+        return;
+      }
+      const businessTypes = bizChecked.map(v => ((v === 'Other' || v === 'अन्य') && bizOtherTxt ? `Other (${bizOtherTxt})` : v));
+      const businessType = businessTypes.join(', ');
+      const pinRaw = ($('regAutoPinPreview')?.value || '').replace(/\D/g, '');
+      const wsId = $('regTime')?.value;
+
+      if (!name || mobile.length !== 10 || !clientCity || !address) {
+        showToast('कृपया नाम, 10 अंकों का मोबाइल नंबर, शहर और पूरा पता सही से भरें।');
+        return;
+      }
+
+      if (findRegByMobile(mobile)) {
+        validateMobileLive();
+        openDupMobileModal(mobile);
+        showToast('⚠️ आपका मोबाइल नंबर ऑलरेडी रजिस्टर्ड है!', 4500);
+        return;
+      }
+
+      if (!/^\d{4}$/.test(pinRaw)) {
+        showToast('पासवर्ड PIN ठीक 4 अंकों का होना चाहिए (उदा. 4829)।');
+        $('regAutoPinPreview')?.focus();
+        return;
+      }
+
+      const ws = getWorkshopById(wsId);
+      if (!ws) {
+        showToast('कृपया वैध क्लास या वर्कशॉप चुनें।');
+        return;
+      }
+      const rem = Math.max(0, (Number(ws.capacity) || 0) - getBookedCount(ws.id));
+      if (rem <= 0) {
+        showToast('क्षमा करें, इस वर्कशॉप / मास्टर क्लास में सीटें फुल हो चुकी हैं।');
+        return;
+      }
+
+      const newReg = {
+        id: nextId('REG', db.registrations),
+        name,
+        mobile,
+        clientCity,
+        address,
+        email,
+        studio,
+        businessType,
+        businessTypes,
+        businessOther: bizOtherTxt,
+        workshopId: ws.id,
+        categoryId: ws.categoryId || (getWorkshopCategory(ws)?.id || ''),
+        mode: ws.mode,
+        city: ws.city,
+        date: ws.date,
+        time: ws.time,
+        userId: mobile,
+        pin: pinRaw,
+        status: 'Registered',
+        attendanceMethod: '',
+        checkinAt: '',
+        purchased: false,
+        finalAmount: 0,
+        payMode: '',
+        dealerId: session && session.role === 'Dealer' ? session.id : '',
+        commissionAmount: 0,
+        licenseKey: '',
+        rescheduledFrom: '',
+        note: '',
+        regDate: getTodayIsoLocal(),
+        createdAt: new Date().toISOString()
+      };
+
+      db.registrations.push(newReg);
+      saveDB();
+      activePassRegId = newReg.id;
+
+      if (email && db.settings.sendWelcomeEmail && db.settings.emailScriptUrl) {
+        sendAppsScriptEmail({
+          type: 'welcome',
+          email,
+          name: newReg.name,
+          userId: newReg.userId,
+          pin: newReg.pin,
+          workshopTitle: ws.title,
+          workshopDate: fmtDateIN(ws.date) + ' ' + ws.time,
+          workshopVenue: ws.venue + ', ' + ws.city,
+          companyName: db.settings.companySupportName
+        });
+      }
+
+      $('clientRegistrationForm')?.reset();
+      $('regBizOtherWrap')?.classList.add('hidden');
+      $('regBookNoticeBanner')?.classList.add('hidden');
+      if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
+      syncRegSystemDate();
+      syncRegistrationView(ws);
+      openPassModal(newReg.id);
+      showToast('✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।');
+    }
+
+    function renderLastSuccessCreds() {
+      const box = $('regLastSuccessCreds');
+      if (!box) return;
+      const reg = activePassRegId ? db.registrations.find(r => r.id === activePassRegId) : null;
+      if (!reg) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      const ws = getWorkshopById(reg.workshopId);
+      box.classList.remove('hidden');
+      box.innerHTML = `
+      <div class="creds-success-head">✔ आपका रजिस्ट्रेशन सफलतापूर्वक कन्फर्म हो गया है!</div>
+      <div class="creds-grid-mini">
+        <div><strong>नाम:</strong> ${esc(reg.name)}</div>
+        <div><strong>रजिस्ट्रेशन ID:</strong> ${esc(reg.id)}</div>
+        <div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>
+        <div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>
+        <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
+        <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
+        <div><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</div>
+        ${reg.address ? `<div><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</div>` : ''}
+        ${reg.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</div>` : ''}
+      </div>
+      <p class="muted-note mt-8">कृपया अपना यूज़र ID व PIN सुरक्षित रखें — लॉगिन करने व हॉल में उपस्थिति लगाने के लिए यही काम आएगा।</p>
+      <div class="card-actions-row mt-8">
+        <button type="button" class="btn btn-primary btn-sm" data-open-pass="${esc(reg.id)}">🎫 ई-पास कार्ड खोलें / प्रिंट करें</button>
+      </div>
+    `;
+    }
+
+    function openPassModal(regId) {
+      const reg = db.registrations.find(r => r.id === regId);
+      if (!reg) return;
+      activePassRegId = reg.id;
+      const ws = getWorkshopById(reg.workshopId);
+      const body = $('passModalBody');
+      if (body) {
+        body.innerHTML = `
+        <div class="epass-card">
+          <div class="epass-title">AI POWER ALBUM — आधिकारिक एंट्री पास</div>
+          <div class="epass-sub">${esc(db.settings.companySupportName)}</div>
+          <hr>
+          <p><strong>पास ID:</strong> ${esc(reg.id)} | <strong>स्थिति:</strong> ${statusBadge(reg)}</p>
+          <p><strong>क्लाइंट नाम:</strong> ${esc(reg.name)} ${reg.studio ? '(' + esc(reg.studio) + ')' : ''}</p>
+          ${reg.businessType ? `<p><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</p>` : ''}
+          ${reg.address ? `<p><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</p>` : ''}
+          <p><strong>यूज़र ID:</strong> <code>${esc(reg.userId)}</code> &nbsp; | &nbsp; <strong>PIN:</strong> <code>${esc(reg.pin)}</code></p>
+          <p><strong>श्रेणी:</strong> ${esc(modeHindi(ws || reg))} — ${esc(ws ? ws.title : '')}</p>
+          <p><strong>शहर / स्थान:</strong> ${esc(reg.city)} — ${esc(ws ? ws.venue : '')}</p>
+          <p><strong>कार्यक्रम दि. व समय:</strong> ${esc(fmtDateIN(reg.date))} (${esc(getHindiDayName(reg.date))}) · ${esc(reg.time)}</p>
+          <p><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</p>
+          <p><strong>इंचार्ज संपर्क:</strong> ${esc(ws ? ws.organizerName + ' (' + ws.contactNo + ')' : db.settings.whatsappNumber)}</p>
+        </div>
+      `;
+      }
+      $('passModal')?.classList.remove('hidden');
+    }
+
+    /* ==========================================================================
+       HELP / REQUESTS & GEO-LOCATION ATTENDANCE
+       ========================================================================== */
+    function renderHelpView() {
+      if ($('helpCompanyInfo')) {
+        $('helpCompanyInfo').innerHTML = `
+        <p><strong>कंपनी:</strong> ${esc(db.settings.companySupportName)}</p>
+        <p><strong>सहायता मोबाइल / WhatsApp:</strong> +${esc(db.settings.whatsappNumber)}</p>
+      `;
+      }
+      const listWrap = $('helpRequestsListWrap');
+      const isAdminOrDealer = !!(session && (session.role === 'Admin' || session.role === 'Dealer'));
+      if (listWrap) {
+        if (!isAdminOrDealer) {
+          listWrap.innerHTML = '<p class="muted-note">आपका अनुरोध कंपनी सपोर्ट डेस्क को सेव हो जाता है। सूची केवल एडमिन/डीलर को दिखती है।</p>';
+        } else {
+          const pend = (db.helpRequests || []).filter(x => x.status !== 'Resolved').length;
+          const resv = (db.helpRequests || []).filter(x => x.status === 'Resolved').length;
+          listWrap.innerHTML = `<p class="muted-note">ऊपर शीर्ष पर पूरा <strong>संदेश व सहायता इनबॉक्स</strong> दिया गया है। लंबित: <strong>${pend}</strong> · सॉल्व हुए: <strong>${resv}</strong></p>`;
+        }
+      }
+
+      const adminInbox = $('helpAdminInboxSection');
+      if (!adminInbox) return;
+      adminInbox.classList.toggle('hidden', !isAdminOrDealer);
+      if (!isAdminOrDealer) {
+        adminInbox.innerHTML = '';
+        return;
+      }
+
+      const allMsgs = (db.helpRequests || []).slice().reverse();
+      const pendingCount = allMsgs.filter(h => h.status !== 'Resolved').length;
+      const resolvedCount = allMsgs.filter(h => h.status === 'Resolved').length;
+
+      let filtered = allMsgs;
+      if (adminInboxFilter === 'pending') {
+        filtered = allMsgs.filter(h => h.status !== 'Resolved');
+      } else if (adminInboxFilter === 'resolved') {
+        filtered = allMsgs.filter(h => h.status === 'Resolved');
+      } else if (adminInboxFilter === 'forgot') {
+        filtered = allMsgs.filter(h => classifyHelpCategory(h.type) === 'forgot' && h.status !== 'Resolved');
+      } else if (adminInboxFilter === 'help') {
+        filtered = allMsgs.filter(h => classifyHelpCategory(h.type) === 'help' && h.status !== 'Resolved');
+      } else if (adminInboxFilter === 'request') {
+        filtered = allMsgs.filter(h => classifyHelpCategory(h.type) === 'request' && h.status !== 'Resolved');
+      } else if (adminInboxFilter === 'suggestion') {
+        filtered = allMsgs.filter(h => classifyHelpCategory(h.type) === 'suggestion' && h.status !== 'Resolved');
+      }
+
+      adminInbox.innerHTML = `
+        <div class="card-header-bar">
+          <h3>🔔 एडमिन संदेश व सहायता इनबॉक्स (Help / अनुरोध / सुझाव / पासवर्ड भूलने के संदेश)</h3>
+          <span class="badge ${pendingCount > 0 ? 'badge-red' : 'badge-green'}">लंबित: ${pendingCount} · सॉल्व: ${resolvedCount} · कुल: ${allMsgs.length}</span>
+        </div>
+        <div class="filter-pills mt-8">
+          <button type="button" class="pill-btn ${adminInboxFilter === 'all' ? 'active' : ''}" data-inbox-filter="all">सभी (${allMsgs.length})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'pending' ? 'active' : ''}" data-inbox-filter="pending">⏳ लंबित (${pendingCount})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'help' ? 'active' : ''}" data-inbox-filter="help">सहायता (${allMsgs.filter(h => classifyHelpCategory(h.type) === 'help' && h.status !== 'Resolved').length})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'request' ? 'active' : ''}" data-inbox-filter="request">अनुरोध (${allMsgs.filter(h => classifyHelpCategory(h.type) === 'request' && h.status !== 'Resolved').length})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'suggestion' ? 'active' : ''}" data-inbox-filter="suggestion">सुझाव (${allMsgs.filter(h => classifyHelpCategory(h.type) === 'suggestion' && h.status !== 'Resolved').length})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'forgot' ? 'active' : ''}" data-inbox-filter="forgot">🔑 फॉरगेट पासवर्ड (${allMsgs.filter(h => classifyHelpCategory(h.type) === 'forgot' && h.status !== 'Resolved').length})</button>
+          <button type="button" class="pill-btn ${adminInboxFilter === 'resolved' ? 'active' : ''}" data-inbox-filter="resolved">✅ सॉल्व हुए (${resolvedCount})</button>
+        </div>
+        <div class="table-responsive mt-8">
+          ${filtered.length
+            ? `<table class="data-table">
+                <thead><tr><th>दिनांक / माध्यम</th><th>प्रकार</th><th>पार्टी नाम व मोबाइल</th><th>शहर / पता</th><th>संदेश (डिटेल के लिए क्लिक करें)</th><th>स्थिति व एक्शन</th></tr></thead>
+                <tbody>
+                  ${filtered
+                    .map(h => {
+                      const isF = classifyHelpCategory(h.type) === 'forgot';
+                      const matched = findPartyByLookup(h.mobile || h.userId || h.email);
+                      return `<tr class="inbox-row-clickable" data-open-party-msg="${esc(h.id)}" title="क्लिक करके पार्टी का पूरा डेटाबेस विवरण देखें">
+                        <td><strong>${esc(fmtDateIN(String(h.createdAt).slice(0, 10)))}</strong><br><span class="muted-note">${esc(h.channel || 'Portal')}</span></td>
+                        <td><span class="badge ${isF ? 'badge-pink' : 'badge-blue'}">${esc(h.type)}</span></td>
+                        <td><strong>${esc(h.name || (matched ? matched.name : '-'))}</strong><br><span class="muted-note">📞 ${esc(h.mobile || (matched ? matched.mobile : '-'))}</span></td>
+                        <td>${esc(h.city || (matched ? matched.city : '-'))}</td>
+                        <td>${esc(h.message)}</td>
+                        <td class="table-actions">
+                          <button type="button" class="btn btn-sm btn-primary" data-open-party-msg="${esc(h.id)}">👤 डिटेल / भेजें</button>
+                          <button type="button" class="btn btn-sm ${h.status === 'Resolved' ? 'btn-green' : 'btn-red'}" data-toggle-help="${esc(h.id)}">${esc(h.status)}</button>
+                        </td>
+                      </tr>`;
+                    })
+                    .join('')}
+                </tbody>
+              </table>`
+            : '<p class="muted-note">चयनित श्रेणी में अभी कोई संदेश नहीं है।</p>'
+          }
+        </div>
+      `;
+    }
+
+    function renderAttendanceView() {
+      const canDesk = session && (session.role === 'Admin' || session.role === 'Dealer');
+      if ($('attendanceAdminDeskCard')) {
+        $('attendanceAdminDeskCard').classList.toggle('hidden', !canDesk);
+      }
+      if ($('geoSimulateBtn')) {
+        $('geoSimulateBtn').classList.toggle('hidden', !(session && session.role === 'Admin'));
+      }
+
+      if (!canDesk) return;
+      const sel = $('attWorkshopSelect');
+      if (sel) {
+        const prev = sel.value || 'all';
+        sel.innerHTML =
+          '<option value="all">सभी वर्कशॉप व मास्टर क्लास (' + (db.registrations || []).length + ')</option>' +
+          sortedWorkshops(db.workshops)
+            .map(w => {
+              const cnt = (db.registrations || []).filter(r => r.workshopId === w.id).length;
+              return `<option value="${esc(w.id)}">[${esc(w.id)}] ${esc(fmtDateIN(w.date))} - ${esc(w.city)}${w.venue ? ' (' + esc(w.venue.split(',')[0]) + ')' : ''} — ${cnt}</option>`;
+            })
+            .join('');
+        if (Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+      }
+      renderAttendanceTable();
+    }
+
+    function renderAttendanceTable() {
+      const wrap = $('adminAttendanceTableWrap');
+      if (!wrap) return;
+      const wsFilter = $('attWorkshopSelect')?.value || 'all';
+      const q = ($('attSearchInput')?.value || '').trim().toLowerCase();
+
+      const rows = db.registrations.filter(r => {
+        if (wsFilter !== 'all' && r.workshopId !== wsFilter) return false;
+        if (
+          q &&
+          !(
+            (r.name || '').toLowerCase().includes(q) ||
+            (r.mobile || '').includes(q) ||
+            (r.id || '').toLowerCase().includes(q) ||
+            (r.workshopId || '').toLowerCase().includes(q) ||
+            (r.city || '').toLowerCase().includes(q) ||
+            (r.clientCity || '').toLowerCase().includes(q) ||
+            (r.address || '').toLowerCase().includes(q)
+          )
+        ) {
+          return false;
+        }
+        return true;
+      });
+
+      if (!rows.length) {
+        wrap.innerHTML = '<p class="muted-note">कोई रजिस्ट्रेशन नहीं मिला।</p>';
+        return;
+      }
+
+      const presCnt = rows.filter(r => r.status === 'Attended').length;
+      const absCnt = rows.filter(r => r.status === 'Absent').length;
+      const pendCnt = rows.filter(r => r.status !== 'Attended' && r.status !== 'Absent' && r.status !== 'Rescheduled').length;
+      const saleCnt = rows.filter(r => r.purchased).length;
+
+      wrap.innerHTML = `
+      <div class="rule-alert-note mb-8" style="background:#eff6ff;border-color:#93c5fd;color:#1e3a8a;">
+        📊 <strong>सूची सारांश:</strong> कुल: <strong>${rows.length}</strong> |
+        ✔ उपस्थित: <strong>${presCnt}</strong> |
+        ✖ अनुपस्थित: <strong>${absCnt}</strong> |
+        ⏳ अपडेट बाकी: <strong>${pendCnt}</strong> |
+        💳 सॉफ्टवेयर सेल: <strong>${saleCnt}</strong>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>क्लाइंट</th><th>वर्कशॉप / मास्टर क्लास</th><th>स्थिति</th><th>तरीका</th><th>एक्शन</th></tr></thead>
+        <tbody>
+          ${rows
+          .map(r => {
+            const ws = getWorkshopById(r.workshopId);
+            const dtPart = String(r.regDate || (r.createdAt || '').slice(0, 10));
+            const tmPart = String(r.createdAt || '').includes('T') ? String(r.createdAt).slice(11, 16) : '';
+            return `<tr>
+                <td><strong>${esc(r.name)}</strong><br><span class="muted-note">${esc(r.mobile || 'मोबाइल दर्ज नहीं')} · ${esc(r.clientCity)}</span>${r.address && r.address !== r.clientCity ? `<br><span class="muted-note">📍 ${esc(r.address)}</span>` : ''}${r.businessType ? `<br><span class="muted-note">💼 ${esc(r.businessType)}</span>` : ''}<br><span class="muted-note">🗓️ रजि.: ${esc(fmtDateIN(dtPart))}${tmPart ? ' · 🕒 ' + esc(tmPart) : ''}</span></td>
+                <td>${esc(ws ? ws.city : r.city)}<br><span class="muted-note">${esc(fmtDateIN(r.date))}</span></td>
+                <td>${statusBadge(r)}${r.purchased ? `<br><span class="badge badge-offer" style="margin-top:3px;">💳 ${fmtMoney(r.finalAmount)}</span>` : ''}</td>
+                <td>${esc(r.attendanceMethod || '-')}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-green" data-mark-att="${esc(r.id)}:Attended">✔ उपस्थित</button>
+                  <button type="button" class="btn btn-sm btn-red" data-mark-att="${esc(r.id)}:Absent">✖ अनुपस्थित</button>
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-open-resched="${esc(r.id)}">↻ री-शेड्यूल</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-open-purch="${esc(r.id)}">${r.purchased ? '✎ सेल एडिट' : '💳 सेल दर्ज'}</button>
+                </td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function performGeoCheckin(simulated) {
+      const mobile = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '');
+      const resEl = $('geoCheckinResult');
+      if (!resEl) return;
+      resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning');
+
+      if (mobile.length !== 10) {
+        resEl.className = 'status-box alert-danger';
+        resEl.textContent = 'कृपया अपना 10 अंकों का रजिस्टर्ड मोबाइल नंबर दर्ज करें।';
+        return;
+      }
+      const reg = findRegByMobile(mobile);
+      if (!reg) {
+        resEl.className = 'status-box alert-danger';
+        resEl.textContent = 'यह मोबाइल नंबर किसी भी वर्कशॉप / मास्टर क्लास में रजिस्टर्ड नहीं है। कृपया पहले रजिस्ट्रेशन करें।';
+        return;
+      }
+      const ws = getWorkshopById(reg.workshopId);
+      if (!ws) {
+        resEl.className = 'status-box alert-danger';
+        resEl.textContent = 'वर्कशॉप विवरण नहीं मिला।';
+        return;
+      }
+
+      const finalize = (lat, lng, methodLabel) => {
+        const targetLat = Number(ws.lat);
+        const targetLng = Number(ws.lng);
+        const radius = Number(ws.radiusMeters) || 250;
+        const dist = haversineMeters(lat, lng, targetLat, targetLng);
+
+        if (isCategoryOffline(ws) && dist > radius && !simulated) {
+          resEl.className = 'status-box alert-danger';
+          resEl.innerHTML = `आपकी वर्तमान लोकेशन हॉल सेंटर से लगभग <strong>${Math.round(dist)} मीटर</strong> दूर है (सीमा: ${radius} मीटर)। कृपया वर्कशॉप हॉल के अंदर पहुँचकर पुनः प्रयास करें।`;
+          return;
+        }
+
+        reg.status = 'Attended';
+        reg.attendanceMethod = methodLabel + (ws.mode === 'Offline' ? ' (' + Math.round(dist) + 'm)' : ' (ऑनलाइन)');
+        reg.checkinAt = new Date().toISOString();
+        saveDB();
+
+        resEl.className = 'status-box alert-success';
+        resEl.innerHTML = `✔ धन्यवाद <strong>${esc(reg.name)}</strong>! आपकी उपस्थिति दर्ज हो गई है (${esc(ws.city)} · ${esc(fmtDateIN(ws.date))})।`;
+        renderAttendanceTable();
+        showToast('✔ आपकी उपस्थिति (Attendance) सफलतापूर्वक दर्ज हो गई!');
+      };
+
+      if (simulated) {
+        finalize(Number(ws.lat), Number(ws.lng), 'Admin Test GPS');
+        return;
+      }
+
+      if (!isCategoryOffline(ws)) {
+        finalize(Number(ws.lat), Number(ws.lng), 'Online Self Check-in');
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        resEl.className = 'status-box alert-warning';
+        resEl.textContent = 'आपका ब्राउज़र GPS लोकेशन सपोर्ट नहीं करता। कृपया एडमिन डेस्क पर उपस्थिति दर्ज कराएं।';
+        return;
+      }
+
+      resEl.className = 'status-box';
+      resEl.textContent = '📡 आपकी GPS लोकेशन जाँची जा रही है...';
+      navigator.geolocation.getCurrentPosition(
+        pos => finalize(pos.coords.latitude, pos.coords.longitude, 'GPS Verified'),
+        () => {
+          resEl.className = 'status-box alert-danger';
+          resEl.textContent = 'GPS लोकेशन की अनुमति नहीं मिली। कृपया ब्राउज़र में Location Permission Allow करें या एडमिन से संपर्क करें।';
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    /* ==========================================================================
+       MODALS: RESCHEDULE & SOFTWARE PURCHASE
+       ========================================================================== */
+    function openRescheduleModal(regId) {
+      const reg = db.registrations.find(r => r.id === regId);
+      if (!reg) return;
+      $('reschedRegId').value = reg.id;
+      $('reschedClientInfo').textContent = reg.name + ' (' + reg.mobile + ') — वर्तमान: ' + reg.city + ' ' + fmtDateIN(reg.date);
+      const sel = $('reschedTargetWs');
+      sel.innerHTML = sortedWorkshops(db.workshops.filter(w => isWsUpcoming(w) && w.id !== reg.workshopId))
+        .map(w => `<option value="${esc(w.id)}">${esc(fmtDateIN(w.date))} · ${esc(w.city)} (${esc(modeHindi(w.mode))})</option>`)
+        .join('');
+      $('reschedNote').value = '';
+      $('rescheduleModal')?.classList.remove('hidden');
+    }
+
+    function computeDealerCommission(dealerId, amount) {
+      const d = db.dealers.find(x => x.id === dealerId);
+      if (!d) return 0;
+      const val = Number(d.commValue) || 0;
+      return d.commType === 'flat' ? val : Math.round((Number(amount) * val) / 100);
+    }
+
+    function getSelectedRadio(name) {
+      const chk = document.querySelector(`input[name="${name}"]:checked`);
+      return chk ? chk.value : 'none';
+    }
+
+    function setSelectedRadio(name, val) {
+      const r = document.querySelector(`input[name="${name}"][value="${val}"]`) || document.querySelector(`input[name="${name}"][value="none"]`);
+      if (r) r.checked = true;
+    }
+
+    function openPurchaseModal(regId) {
+      const reg = db.registrations.find(r => r.id === regId);
+      if (!reg) return;
+      const elig = getParticipantOfferEligibility(reg);
+      const baseCalc = getPricingCalc(getPricingSourceForWs(reg.workshopId));
+
+      $('purchRegId').value = reg.id;
+      $('purchClientInfo').textContent = reg.name + ' (' + reg.mobile + ') — ' + reg.clientCity;
+      $('purchApplyWorkshopOffer').checked = baseCalc.offerEnabled;
+
+      if ($('purchEarlyLabel')) {
+        $('purchEarlyLabel').textContent =
+          `ऑफर 3: ${baseCalc.offerEarlyTitle} (प्रथम ${baseCalc.offerEarlyCount} को ${formatOfferRate(baseCalc.offerEarlyType, baseCalc.offerEarlyValue)})` +
+          (elig.earlyEligible ? ` ✔ पात्र (रैंक #${elig.entryRank})` : elig.entryRank ? ` (रैंक #${elig.entryRank})` : ' (उपस्थिति बाकी)');
+      }
+      if ($('purchFirstBookLabel')) {
+        $('purchFirstBookLabel').textContent =
+          `ऑफर 4: ${baseCalc.offerFirstBookTitle} (प्रथम ${baseCalc.offerFirstBookCount} को ${formatOfferRate(baseCalc.offerFirstBookType, baseCalc.offerFirstBookValue)})` +
+          (elig.firstBookEligible ? ` ✔ पात्र (बुकिंग #${elig.bookingRank})` : ` (बुकिंग #${elig.bookingRank})`);
+      }
+      const noteEl = $('purchAutoEligNote');
+      if (noteEl) {
+        noteEl.textContent = elig.note || 'नियम: ऑफर 3 व 4 में से केवल एक ही बोनस लागू होगा।';
+        noteEl.classList.toggle('hidden', !elig.note);
+      }
+
+      setSelectedRadio('purchBonusChoice', elig.recommendedBonus);
+
+      const dlrSel = $('purchDealerId');
+      dlrSel.innerHTML =
+        '<option value="">डायरेक्ट कंपनी सेल (कोई डीलर नहीं)</option>' +
+        db.dealers.map(d => `<option value="${esc(d.id)}">${esc(d.name)} (${esc(d.city)})</option>`).join('');
+      dlrSel.value = reg.dealerId || '';
+
+      const calc = getPricingCalc(getPricingSourceForWs(reg.workshopId), {
+        applyOffer1: $('purchApplyWorkshopOffer').checked,
+        bonusChoice: getSelectedRadio('purchBonusChoice')
+      });
+      const defPricing = getPricingSourceForWs(reg.workshopId);
+      const canManageInst = hasPermission('manage_installments');
+      if ($('purchAllowInst')) {
+        $('purchAllowInst').checked = reg.allowInstallment !== undefined ? !!reg.allowInstallment : defPricing.allowInstallment !== false;
+        $('purchAllowInst').disabled = !canManageInst;
+      }
+      if ($('purchInstCount')) {
+        $('purchInstCount').value = reg.installmentCount || defPricing.installmentCount || 2;
+        $('purchInstCount').disabled = !canManageInst;
+      }
+      if ($('purchInstDuration')) {
+        $('purchInstDuration').value = reg.installmentDurationDays || defPricing.installmentDurationDays || 30;
+        $('purchInstDuration').disabled = !canManageInst;
+      }
+
+      const initTotal = reg.purchased && reg.finalAmount ? reg.finalAmount : calc.finalPrice;
+      $('purchFinalAmount').value = initTotal;
+      if ($('purchFirstPayAmount')) {
+        $('purchFirstPayAmount').value = reg.purchased && reg.paidAmount !== undefined ? reg.paidAmount : initTotal;
+      }
+      $('purchPayMode').value = reg.payMode || 'UPI';
+      $('purchLicenseKey').value = reg.licenseKey || 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
+      syncPurchaseModalPreview(false);
+      $('purchaseModal')?.classList.remove('hidden');
+    }
+
+    let _bnContext = { attended: false, registered: false, offerWindowOk: false, reg: null, wsId: 'global', calc: null };
+    let _bnRedirectTimer = null;
+
+    function openBookNowModal(wsIdOverride) {
+      clearTimeout(_bnRedirectTimer);
+      const selWs = wsIdOverride || ($('swPricingWsSelect')?.value) || 'global';
+      _bnContext.wsId = selWs;
+
+      $('bnReceiptPanel')?.classList.add('hidden');
+      if ($('bnReceiptPanel')) $('bnReceiptPanel').innerHTML = '';
+      $('bnRegRequiredBox')?.classList.add('hidden');
+      $('bookNowForm')?.reset();
+      if ($('bnTokenAmount')) $('bnTokenAmount').value = 1000;
+      if ($('bnPayMode')) $('bnPayMode').value = 'UPI';
+
+      const canManageInst = hasPermission('manage_installments');
+      const defPricing = getPricingSourceForWs(selWs);
+      if ($('bnAllowInst')) {
+        $('bnAllowInst').checked = defPricing.allowInstallment !== false;
+        $('bnAllowInst').disabled = !canManageInst;
+      }
+      if ($('bnInstCount')) {
+        $('bnInstCount').value = defPricing.installmentCount || 2;
+        $('bnInstCount').disabled = !canManageInst;
+      }
+      if ($('bnInstDuration')) {
+        $('bnInstDuration').value = defPricing.installmentDurationDays || 30;
+        $('bnInstDuration').disabled = !canManageInst;
+      }
+      if ($('bnInstPermNote')) {
+        $('bnInstPermNote').textContent = canManageInst
+          ? '✔ एडमिन/डीलर मोड: आप इंस्टॉलमेंट नियम बदल सकते हैं।'
+          : '🔒 इंस्टॉलमेंट नियम एडमिन/डीलर द्वारा निर्धारित हैं।';
+      }
+
+      const adminPicker = $('bnAdminRegPickerWrap');
+      const adminSel = $('bnAdminRegSelect');
+      const isPrivileged = !!(session && (session.role === 'Admin' || session.role === 'Dealer'));
+      if (adminPicker && adminSel) {
+        adminPicker.classList.toggle('hidden', !isPrivileged);
+        if (isPrivileged) {
+          adminSel.innerHTML =
+            '<option value="">-- रजिस्टर्ड क्लाइंट चुनें या नीचे मोबाइल डालें --</option>' +
+            (db.registrations || [])
+              .map(r => `<option value="${esc(r.mobile)}">${esc(r.name)} (${esc(r.mobile)}) · ${esc(r.city)} ${esc(fmtDateIN(r.date))} [${esc(r.status)}]</option>`)
+              .join('');
+        }
+      }
+
+      let initialMobile = '';
+      if (session && session.role === 'End User') {
+        const euReg = (db.registrations || []).find(r => r.id === session.regId || r.mobile === session.mobile);
+        if (euReg) initialMobile = euReg.mobile || '';
+      }
+      if ($('bnGateMobile')) $('bnGateMobile').value = initialMobile;
+      if ($('bnLookupMobile')) $('bnLookupMobile').value = initialMobile;
+      if ($('bnClientMobile')) $('bnClientMobile').value = initialMobile;
+
+      const hasVerifiedInit = !!(initialMobile && findRegByMobile(initialMobile));
+      $('bnRegGatePanel')?.classList.toggle('hidden', hasVerifiedInit);
+      $('bookNowForm')?.classList.toggle('hidden', !hasVerifiedInit);
+
+      evaluateBookNowAttendance();
+      $('bookNowModal')?.classList.remove('hidden');
+      if (!hasVerifiedInit) {
+        setTimeout(() => $('bnGateMobile')?.focus(), 80);
+      }
+    }
+
+    function redirectToOnlineRegistrationWithMsg(mob) {
+      clearTimeout(_bnRedirectTimer);
+      $('bookNowModal')?.classList.add('hidden');
+      navigateTo('registration');
+      $('regBookNoticeBanner')?.classList.remove('hidden');
+      if ($('regMobile') && /^\d{10}$/.test(mob || '')) {
+        $('regMobile').value = mob;
+        validateMobileLive();
+      }
+      setTimeout(() => $('regName')?.focus(), 80);
+    }
+
+    function checkRegistrationGateAndProceed() {
+      const mob = String($('bnGateMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
+      if ($('bnGateMobile')) $('bnGateMobile').value = mob;
+      if (!/^\d{10}$/.test(mob)) {
+        showToast('कृपया 10 अंकों का मोबाइल नंबर डालकर रजिस्ट्रेशन जांचें।');
+        $('bnGateMobile')?.focus();
+        return;
+      }
+      const reg = findRegByMobile(mob);
+      if (!reg) {
+        $('bnRegRequiredBox')?.classList.remove('hidden');
+        showToast('⚠️ आपका रजिस्ट्रेशन नहीं हुआ है, कृपया रजिस्ट्रेशन करें!', 4500);
+        clearTimeout(_bnRedirectTimer);
+        _bnRedirectTimer = setTimeout(() => {
+          redirectToOnlineRegistrationWithMsg(mob);
+        }, 1400);
+        return;
+      }
+
+      clearTimeout(_bnRedirectTimer);
+      $('bnRegRequiredBox')?.classList.add('hidden');
+      $('bnRegGatePanel')?.classList.add('hidden');
+      $('bookNowForm')?.classList.remove('hidden');
+      if ($('bnLookupMobile')) $('bnLookupMobile').value = mob;
+      evaluateBookNowAttendance();
+      showToast('✔ आपका रजिस्ट्रेशन सत्यापित हो गया है!');
+    }
+
+    function evaluateBookNowAttendance() {
+      const cleanMob = String($('bnLookupMobile')?.value || '').replace(/\D/g, '');
+      let matchedReg = null;
+      if (/^\d{10}$/.test(cleanMob)) {
+        const matches = (db.registrations || []).filter(r => String(r.mobile || '').trim() === cleanMob);
+        matchedReg = matches.find(r => r.status === 'Attended') || matches[0] || null;
+      }
+
+      const isRegistered = !!matchedReg;
+      const winCheck = isRegistered ? isWorkshopDayOfferValid(matchedReg) : { valid: false, reason: 'not_registered' };
+      const isAttended = !!(matchedReg && matchedReg.status === 'Attended');
+      const offerWindowOk = winCheck.valid;
+
+      _bnContext.registered = isRegistered;
+      _bnContext.attended = isAttended;
+      _bnContext.offerWindowOk = offerWindowOk;
+      _bnContext.reg = matchedReg;
+
+      if (matchedReg) {
+        if ($('bnClientName')) $('bnClientName').value = matchedReg.name || '';
+        if ($('bnClientMobile')) $('bnClientMobile').value = matchedReg.mobile || '';
+        if ($('bnClientCity')) $('bnClientCity').value = matchedReg.clientCity || matchedReg.city || '';
+      } else {
+        if ($('bnClientName')) $('bnClientName').value = '';
+        if ($('bnClientMobile')) $('bnClientMobile').value = cleanMob || '';
+        if ($('bnClientCity')) $('bnClientCity').value = '';
+      }
+
+      $('bnRegRequiredBox')?.classList.toggle('hidden', isRegistered);
+      if ($('bnConfirmSubmitBtn')) {
+        $('bnConfirmSubmitBtn').disabled = !isRegistered;
+      }
+
+      const wsPricing = matchedReg ? getPricingSourceForWs(matchedReg.workshopId) : getPricingSourceForWs(_bnContext.wsId);
+      const baseCalc = getPricingCalc(wsPricing);
+
+      const absentBox = $('bnAbsentAlertBox');
+      const attendedBox = $('bnAttendedAlertBox');
+      const bonusGrp = $('bnBonusSelectGroup');
+      const headline = $('bnOfferStatusHeadline');
+      const goAttBtn = $('bnGoAttendanceBtn');
+
+      if (offerWindowOk && matchedReg) {
+        absentBox?.classList.add('hidden');
+        attendedBox?.classList.remove('hidden');
+        const ws = getWorkshopById(matchedReg.workshopId);
+        if ($('bnAttendedInfoText')) {
+          $('bnAttendedInfoText').innerHTML =
+            `✅ <strong>उपस्थिति सत्यापित:</strong> ${esc(matchedReg.name)} (${esc(matchedReg.mobile)}) — ${esc(ws ? ws.city + ' ' + fmtDateIN(ws.date) : matchedReg.city)}।<br>` +
+            `🎉 आज रात 12:00 बजे तक <strong>वर्कशॉप डे स्पेशल ऑफर</strong> लागू है!`;
+        }
+        const elig = getParticipantOfferEligibility(matchedReg);
+        if (bonusGrp) {
+          bonusGrp.classList.toggle('hidden', !(baseCalc.offerEnabled && (baseCalc.offerEarlyEnabled || baseCalc.offerFirstBookEnabled)));
+        }
+        if ($('bnEarlyLabel')) {
+          $('bnEarlyLabel').textContent =
+            `ऑफर 3: ${baseCalc.offerEarlyTitle} (${formatOfferRate(baseCalc.offerEarlyType, baseCalc.offerEarlyValue)})` +
+            (elig.earlyEligible ? ` ✔ पात्र (रैंक #${elig.entryRank})` : elig.entryRank ? ` (रैंक #${elig.entryRank})` : '');
+        }
+        if ($('bnFirstBookLabel')) {
+          $('bnFirstBookLabel').textContent =
+            `ऑफर 4: ${baseCalc.offerFirstBookTitle} (${formatOfferRate(baseCalc.offerFirstBookType, baseCalc.offerFirstBookValue)})` +
+            (elig.firstBookEligible ? ` ✔ पात्र (बुकिंग #${elig.bookingRank})` : ` (बुकिंग #${elig.bookingRank})`);
+        }
+        setSelectedRadio('bnBonusChoice', elig.recommendedBonus || 'none');
+      } else {
+        attendedBox?.classList.add('hidden');
+        absentBox?.classList.remove('hidden');
+        bonusGrp?.classList.add('hidden');
+        setSelectedRadio('bnBonusChoice', 'none');
+        if (headline) {
+          if (!isRegistered) {
+            headline.textContent = 'बुकिंग से पहले कृपया ऑनलाइन रजिस्ट्रेशन करें। (रजिस्ट्रेशन के बाद ही बुकिंग व उपस्थिति संभव है)';
+          } else if (isAttended && winCheck.reason === 'expired_or_wrong_day') {
+            headline.textContent = `वर्कशॉप डे स्पेशल ऑफर केवल वर्कशॉप दिनांक (${fmtDateIN(winCheck.wsDate)}) को रात 12:00 बजे तक मान्य था — अभी केवल 30% लॉन्चिंग ऑफर (${fmtMoney(baseCalc.afterDisc)}) लागू है।`;
+          } else {
+            headline.textContent = 'वर्कशॉप डे स्पेशल ऑफर प्राप्त करने के लिए कृपया अपनी उपस्थिति दर्ज करें।';
+          }
+        }
+        if (goAttBtn) {
+          goAttBtn.classList.toggle('hidden', !isRegistered || isAttended);
+        }
+      }
+
+      syncBookNowPriceAndUpi();
+    }
+
+    function syncBookNowPriceAndUpi() {
+      const wsPricing = _bnContext.reg
+        ? getPricingSourceForWs(_bnContext.reg.workshopId)
+        : getPricingSourceForWs(_bnContext.wsId);
+      const calc = getPricingCalc(wsPricing, {
+        applyOffer1: _bnContext.offerWindowOk,
+        bonusChoice: _bnContext.offerWindowOk ? getSelectedRadio('bnBonusChoice') : 'none'
+      });
+      _bnContext.calc = calc;
+
+      const payableTotal = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
+      const allowInst = !!$('bnAllowInst')?.checked;
+      const instCount = Math.max(1, Math.min(12, Number($('bnInstCount')?.value) || 2));
+      const instDur = Math.max(1, Math.min(365, Number($('bnInstDuration')?.value) || 30));
+
+      const tokInp = $('bnTokenAmount');
+      if (!allowInst && tokInp) {
+        tokInp.value = payableTotal;
+      }
+      if ($('bnInstCount')) $('bnInstCount').disabled = !hasPermission('manage_installments') || !allowInst;
+      if ($('bnInstDuration')) $('bnInstDuration').disabled = !hasPermission('manage_installments') || !allowInst;
+
+      const tokAmt = Math.min(payableTotal, Math.max(0, Number(tokInp?.value) || 0));
+      const schedInfo = computeInstallmentSchedule(payableTotal, tokAmt, allowInst, instCount, instDur, getTodayIsoLocal());
+
+      if ($('bnBalanceDisplay')) {
+        $('bnBalanceDisplay').textContent = `Rs. ${schedInfo.balance}/-`;
+      }
+      if ($('bnInstallmentDueLines')) {
+        $('bnInstallmentDueLines').innerHTML = schedInfo.schedule.length
+          ? schedInfo.schedule
+              .map(it => {
+                const p = String(it.dueDate || '').split('-');
+                const shortDt = p.length === 3 ? `${p[2]}-${p[1]}-${p[0].slice(2)}` : it.dueDate;
+                return `<div class="bn-due-item"><span>${esc(it.label)} (${it.daysOffset}d) ${esc(shortDt)}</span><span>₹${it.amount}/-</span></div>`;
+              })
+              .join('')
+          : '<div class="muted-note" style="font-size:11px;">कोई शेष किस्त बाकी नहीं।</div>';
+      }
+
+      if ($('bnPriceSummaryCard')) {
+        const offerRowsHtml = _bnContext.offerWindowOk && calc.offerEnabled
+          ? `
+            <div class="ps-dash-line" style="width:100%;margin:6px 0;"></div>
+            <div class="ps-row"><div class="ps-label-norm"><strong>ऑफर - 02</strong> ${esc(calc.offerTitle)}</div><div class="ps-right-col">- ${Math.round(calc.extraAmt)}/-</div></div>
+            ${calc.chosenBonusAmt > 0 ? `<div class="ps-row"><div class="ps-label-norm">${esc(calc.chosenBonusLabel)}</div><div class="ps-right-col">- ${Math.round(calc.chosenBonusAmt)}/-</div></div>` : ''}
+          `
+          : '';
+        $('bnPriceSummaryCard').innerHTML = `
+          <div class="ps-row">
+            <div class="ps-label-strong">SOFTWARE MRP</div>
+            <div class="ps-right-col">Rs. ${Math.round(calc.mrp)}/-</div>
+          </div>
+          <div class="ps-row">
+            <div class="ps-label-norm"><strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%) ${calc.discountBadge ? `<span class="ps-tag-red">${esc(calc.discountBadge)}</span>` : ''}</div>
+            <div class="ps-right-col"><span class="ps-save-red">बचत</span> Rs. ${Math.round(calc.discAmt)}/-</div>
+          </div>
+          <div class="ps-dash-line"></div>
+          <div class="ps-row">
+            <div class="ps-label-strong">TOTAL PRICE</div>
+            <div class="ps-right-col">Rs. ${Math.round(calc.afterDisc)}/-</div>
+          </div>
+          ${offerRowsHtml}
+          <div class="ps-dash-line" style="width:190px;margin-top:8px;"></div>
+          <div class="ps-row">
+            <div class="ps-label-strong">${_bnContext.offerWindowOk ? 'वर्कशॉप फाइनल प्राइस (ऑफर सहित)' : 'वर्कशॉप फाइनल प्राइस (बिना वर्कशॉप ऑफर)'}</div>
+            <div class="ps-right-col" style="font-size:16px;color:#b91c1c;">Rs. ${payableTotal}/-</div>
+          </div>
+        `;
+      }
+
+      const mode = $('bnPayMode')?.value || 'UPI';
+      const upiBox = $('bnUpiPaymentBox');
+      if (upiBox) {
+        upiBox.classList.toggle('hidden', mode === 'CASH');
+      }
+      if ($('bnUpiMetaBlock')) {
+        $('bnUpiMetaBlock').classList.toggle('hidden', mode !== 'UPI');
+      }
+      const upiId = (db.settings && db.settings.upiId) || '9111999801@ybl';
+      if ($('bnUpiIdCode')) $('bnUpiIdCode').textContent = upiId;
+      if ($('bnUpiPayLink')) {
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent('ANSH COLOR LAB SD ALBUM')}&am=${encodeURIComponent(tokAmt)}&cu=INR&tn=${encodeURIComponent('AI Power Album Token Money')}`;
+        $('bnUpiPayLink').href = upiUrl;
+      }
+    }
+
+    function renderInstSchedulePreview(targetId, total, upfront, allowInst, count, dur) {
+      const box = $(targetId);
+      if (!box) return;
+      const info = computeInstallmentSchedule(total, upfront, allowInst, count, dur, getTodayIsoLocal());
+      if (!allowInst || info.balance <= 0) {
+        box.innerHTML = info.balance === 0 ? '<span class="badge badge-green">पूरा भुगतान (कोई बकाया किस्त नहीं)</span>' : '<span class="badge badge-red">इंस्टॉलमेंट बंद — पूरा भुगतान आवश्यक</span>';
+        return;
+      }
+      box.innerHTML =
+        `<strong>शेष बकाया: ${fmtMoney(info.balance)}</strong> · ${info.schedule.map(it => `${it.label} (${fmtDateIN(it.dueDate)}): <strong>${fmtMoney(it.amount)}</strong>`).join(' | ')}`;
+    }
+
+    function syncPurchaseModalPreview(recalcAmount) {
+      const reg = db.registrations.find(r => r.id === $('purchRegId')?.value) || null;
+      const calc = getPricingCalc(reg ? getPricingSourceForWs(reg.workshopId) : null, {
+        applyOffer1: !!$('purchApplyWorkshopOffer')?.checked,
+        bonusChoice: getSelectedRadio('purchBonusChoice')
+      });
+      if (recalcAmount && $('purchFinalAmount')) {
+        $('purchFinalAmount').value = calc.finalPrice;
+      }
+      if ($('purchPriceSummary')) {
+        $('purchPriceSummary').innerHTML =
+          `MRP: ${fmtMoney(calc.mrp)} · ${esc(calc.discountName)} (${calc.discPct}%): ${fmtMoney(calc.afterDisc)}` +
+          (calc.extraAmt > 0 ? ` · ऑफर 2 (-${fmtMoney(calc.extraAmt)}): ${fmtMoney(calc.workshopFinal)}` : '') +
+          (calc.chosenBonusAmt > 0 ? ` · ${esc(calc.chosenBonusLabel)} (-${fmtMoney(calc.chosenBonusAmt)})` : '') +
+          ` · सुझाव मूल्य: <strong>${fmtMoney(calc.finalPrice)}</strong>`;
+      }
+      const amt = Number($('purchFinalAmount')?.value) || 0;
+      const allowInst = !!$('purchAllowInst')?.checked;
+      if (!allowInst && $('purchFirstPayAmount')) $('purchFirstPayAmount').value = amt;
+      const firstPay = Number($('purchFirstPayAmount')?.value) || 0;
+      renderInstSchedulePreview(
+        'purchSchedulePreview',
+        amt,
+        firstPay,
+        allowInst,
+        $('purchInstCount')?.value,
+        $('purchInstDuration')?.value
+      );
+
+      const dlrId = $('purchDealerId')?.value || '';
+      const comm = computeDealerCommission(dlrId, amt);
+      if ($('purchDealerCommPreview')) {
+        $('purchDealerCommPreview').value = comm;
+      }
+    }
+
+    function syncDirectSalePricing(recalcAmount) {
+      const reg = db.registrations.find(r => r.id === $('dsRegId')?.value) || null;
+      const elig = getParticipantOfferEligibility(reg);
+      const wsPricing = reg ? getPricingSourceForWs(reg.workshopId) : null;
+      const baseCalc = getPricingCalc(wsPricing);
+
+      if ($('dsEarlyLabel')) {
+        $('dsEarlyLabel').textContent =
+          `ऑफर 3: ${baseCalc.offerEarlyTitle} (${formatOfferRate(baseCalc.offerEarlyType, baseCalc.offerEarlyValue)})` +
+          (elig.earlyEligible ? ` ✔ पात्र (रैंक #${elig.entryRank})` : '');
+      }
+      if ($('dsFirstBookLabel')) {
+        $('dsFirstBookLabel').textContent =
+          `ऑफर 4: ${baseCalc.offerFirstBookTitle} (${formatOfferRate(baseCalc.offerFirstBookType, baseCalc.offerFirstBookValue)})` +
+          (elig.firstBookEligible ? ` ✔ पात्र (बुकिंग #${elig.bookingRank})` : '');
+      }
+      const noteEl = $('dsAutoEligNote');
+      if (noteEl) {
+        noteEl.textContent = elig.note || '';
+        noteEl.classList.toggle('hidden', !elig.note);
+      }
+
+      if (recalcAmount === 'auto') {
+        setSelectedRadio('dsBonusChoice', elig.recommendedBonus);
+        const canManageInst = hasPermission('manage_installments');
+        if ($('dsAllowInst')) {
+          $('dsAllowInst').checked = baseCalc.allowInstallment !== false;
+          $('dsAllowInst').disabled = !canManageInst;
+        }
+        if ($('dsInstCount')) {
+          $('dsInstCount').value = baseCalc.installmentCount || 2;
+          $('dsInstCount').disabled = !canManageInst;
+        }
+        if ($('dsInstDuration')) {
+          $('dsInstDuration').value = baseCalc.installmentDurationDays || 30;
+          $('dsInstDuration').disabled = !canManageInst;
+        }
+      }
+
+      const calc = getPricingCalc(wsPricing, {
+        applyOffer1: !!$('dsApplyOffer')?.checked,
+        bonusChoice: getSelectedRadio('dsBonusChoice')
+      });
+      if (recalcAmount && $('dsAmount')) {
+        $('dsAmount').value = calc.finalPrice;
+        if (recalcAmount === 'auto' && $('dsFirstPayAmount')) $('dsFirstPayAmount').value = calc.finalPrice;
+      }
+      const tot = Number($('dsAmount')?.value) || 0;
+      const allowInst = !!$('dsAllowInst')?.checked;
+      if (!allowInst && $('dsFirstPayAmount')) $('dsFirstPayAmount').value = tot;
+      const firstPay = Number($('dsFirstPayAmount')?.value) || 0;
+      renderInstSchedulePreview('dsSchedulePreview', tot, firstPay, allowInst, $('dsInstCount')?.value, $('dsInstDuration')?.value);
+      if ($('dsPriceBreakdown')) {
+        $('dsPriceBreakdown').innerHTML =
+          `MRP: ${fmtMoney(calc.mrp)} · ${esc(calc.discountName)} (${calc.discPct}%): ${fmtMoney(calc.afterDisc)}` +
+          (calc.extraAmt > 0 ? ` · ऑफर 2: -${fmtMoney(calc.extraAmt)}` : '') +
+          (calc.chosenBonusAmt > 0 ? ` · बोनस: -${fmtMoney(calc.chosenBonusAmt)}` : '') +
+          ` · देय मूल्य: <strong>${fmtMoney(calc.finalPrice)}</strong>`;
+      }
+    }
+
+    /* ==========================================================================
+       TRANSACTIONS (SALE, RECEIVED/PAID, EXPENSES, STAFF PAYMENT)
+       ========================================================================== */
+    function setSelectValueSafe(selEl, val, fallbackLabel) {
+      if (!selEl) return;
+      const v = val || '';
+      if (v && !Array.from(selEl.options).some(o => o.value === v)) {
+        const opt = document.createElement('option');
+        opt.value = v;
+        opt.textContent = fallbackLabel || v;
+        selEl.appendChild(opt);
+      }
+      if (v) selEl.value = v;
+    }
+
+    function resetDirectSaleForm() {
+      if ($('editSaleRegId')) $('editSaleRegId').value = '';
+      if ($('saleFormHeading')) $('saleFormHeading').textContent = '💳 नई सॉफ्टवेयर सेल दर्ज करें';
+      if ($('directSaleSubmitBtn')) $('directSaleSubmitBtn').textContent = '💾 सेल सेव करें';
+      $('resetDirectSaleBtn')?.classList.add('hidden');
+      if ($('dsLicenseKey')) $('dsLicenseKey').value = 'SD-AI-2026-' + gen4DigitPin();
+      renderTxSaleView();
+    }
+
+    function loadSaleIntoForm(regId) {
+      const r = (db.registrations || []).find(x => x.id === regId);
+      if (!r) return;
+      renderTxSaleView();
+      if ($('editSaleRegId')) $('editSaleRegId').value = r.id;
+      if ($('saleFormHeading')) $('saleFormHeading').textContent = 'सॉफ्टवेयर सेल एडिट करें (' + r.id + ')';
+      if ($('directSaleSubmitBtn')) $('directSaleSubmitBtn').textContent = '💾 सेल बदलाव अपडेट करें';
+      $('resetDirectSaleBtn')?.classList.remove('hidden');
+
+      setSelectValueSafe($('dsRegId'), r.id, `${r.name} (${r.mobile}) — ${r.city}`);
+      if ($('dsDealerId')) $('dsDealerId').value = r.dealerId || '';
+      if ($('dsAmount')) $('dsAmount').value = Number(r.finalAmount) || 0;
+      setSelectValueSafe($('dsPayMode'), r.payMode || 'UPI', r.payMode || 'UPI');
+      if ($('dsLicenseKey')) $('dsLicenseKey').value = r.licenseKey || '';
+      const allowInst = !!r.allowInstallment || (Array.isArray(r.installmentSchedule) && r.installmentSchedule.length > 0);
+      if ($('dsAllowInst')) $('dsAllowInst').checked = allowInst;
+      if ($('dsInstCount')) $('dsInstCount').value = r.installmentCount || (r.installmentSchedule ? r.installmentSchedule.length : 2) || 2;
+      if ($('dsInstDuration')) $('dsInstDuration').value = r.installmentDurationDays || 30;
+      if ($('dsFirstPayAmount')) {
+        $('dsFirstPayAmount').value = r.paidAmount !== undefined ? Number(r.paidAmount) : Number(r.finalAmount) || 0;
+      }
+      renderInstSchedulePreview(
+        'dsSchedulePreview',
+        Number($('dsAmount')?.value) || 0,
+        Number($('dsFirstPayAmount')?.value) || 0,
+        allowInst,
+        $('dsInstCount')?.value,
+        $('dsInstDuration')?.value
+      );
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderTxSaleView() {
+      const regSel = $('dsRegId');
+      const dlrSel = $('dsDealerId');
+      const calc = getPricingCalc();
+
+      if (regSel) {
+        const pending = db.registrations.filter(r => !r.purchased);
+        regSel.innerHTML = pending.length
+          ? pending.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (${esc(r.mobile)}) — ${esc(r.city)}</option>`).join('')
+          : '<option value="">सभी रजिस्टर्ड क्लाइंट खरीद चुके हैं</option>';
+      }
+      if (dlrSel) {
+        dlrSel.innerHTML =
+          '<option value="">डायरेक्ट कंपनी सेल</option>' +
+          db.dealers.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
+        if (session && session.role === 'Dealer') dlrSel.value = session.id;
+      }
+      if ($('dsApplyOffer')) $('dsApplyOffer').checked = calc.offerEnabled;
+      if ($('dsLicenseKey') && !$('dsLicenseKey').value) {
+        $('dsLicenseKey').value = 'SD-AI-2026-' + gen4DigitPin();
+      }
+      syncDirectSalePricing('auto');
+
+      const wrap = $('directSaleTableWrap');
+      if (!wrap) return;
+      let sold = db.registrations.filter(r => r.purchased);
+      if (session && session.role === 'Dealer') {
+        sold = sold.filter(r => r.dealerId === session.id);
+      }
+      wrap.innerHTML = sold.length
+        ? `<table class="data-table"><thead><tr><th>ग्राहक</th><th>राशि</th><th>मोड</th><th>लाइसेंस Key</th><th>डीलर / कमीशन</th><th>एक्शन</th></tr></thead><tbody>
+          ${sold
+          .map(r => {
+            const d = db.dealers.find(x => x.id === r.dealerId);
+            return `<tr>
+                <td><strong>${esc(r.name)}</strong><br><span class="muted-note">${esc(r.mobile)}</span></td>
+                <td><strong>${fmtMoney(r.finalAmount)}</strong></td>
+                <td>${esc(r.payMode || '-')}</td>
+                <td><code>${esc(r.licenseKey || '-')}</code></td>
+                <td>${d ? esc(d.name) + ' (' + fmtMoney(r.commissionAmount) + ')' : 'डायरेक्ट कंपनी'}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-sale="${esc(r.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-sale="${esc(r.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody></table>`
+        : '<p class="muted-note">अभी कोई सॉफ्टवेयर लाइसेंस सेल दर्ज नहीं है।</p>';
+    }
+
+    function populateLedgerParties() {
+      const cat = $('mtxCategory')?.value || 'Dealer';
+      const sel = $('mtxPartyId');
+      if (!sel) return;
+      let list = [];
+      if (cat === 'Dealer') list = db.dealers.map(d => ({ id: d.id, label: d.name }));
+      else if (cat === 'Partner') list = db.partners.map(p => ({ id: p.id, label: p.name }));
+      else list = db.registrations.map(r => ({ id: r.id, label: r.name + ' (' + r.mobile + ')' }));
+
+      sel.innerHTML = list.length
+        ? list.map(x => `<option value="${esc(x.id)}">${esc(x.label)}</option>`).join('')
+        : '<option value="GENERAL">सामान्य / अन्य</option>';
+    }
+
+    function resetMoneyTxForm() {
+      if ($('editMoneyTxId')) $('editMoneyTxId').value = '';
+      if ($('moneyTxFormHeading')) $('moneyTxFormHeading').textContent = '💰 डीलर / प्रमोटर लेनदेन एंट्री';
+      if ($('moneyTxSubmitBtn')) $('moneyTxSubmitBtn').textContent = '💾 लेनदेन सेव करें';
+      $('resetMoneyTxFormBtn')?.classList.add('hidden');
+      $('moneyTxForm')?.reset();
+      populateLedgerParties();
+      if ($('mtxDate')) $('mtxDate').value = getTodayIsoLocal();
+    }
+
+    function loadLedgerIntoForm(ledgerId) {
+      const l = (db.ledger || []).find(x => x.id === ledgerId);
+      if (!l) return;
+      if ($('editMoneyTxId')) $('editMoneyTxId').value = l.id;
+      if ($('moneyTxFormHeading')) $('moneyTxFormHeading').textContent = 'लेनदेन एडिट करें (' + l.id + ')';
+      if ($('moneyTxSubmitBtn')) $('moneyTxSubmitBtn').textContent = '💾 बदलाव अपडेट करें';
+      $('resetMoneyTxFormBtn')?.classList.remove('hidden');
+
+      if ($('mtxCategory')) $('mtxCategory').value = l.category || 'Dealer';
+      populateLedgerParties();
+      const partySel = $('mtxPartyId');
+      if (partySel) {
+        if (!Array.from(partySel.options).some(o => o.value === l.partyId)) {
+          const opt = document.createElement('option');
+          opt.value = l.partyId || 'GENERAL';
+          opt.textContent = l.partyName || l.partyId || 'सामान्य';
+          partySel.appendChild(opt);
+        }
+        partySel.value = l.partyId || 'GENERAL';
+      }
+      const typeSel = $('mtxType');
+      if (typeSel) {
+        if (!Array.from(typeSel.options).some(o => o.value === l.type)) {
+          const opt = document.createElement('option');
+          opt.value = l.type;
+          opt.textContent = l.type;
+          typeSel.appendChild(opt);
+        }
+        typeSel.value = l.type;
+      }
+      if ($('mtxAmount')) $('mtxAmount').value = Number(l.amount) || 0;
+      if ($('mtxDate')) $('mtxDate').value = l.date || getTodayIsoLocal();
+      if ($('mtxMode')) {
+        if (!Array.from($('mtxMode').options).some(o => o.value === l.mode)) {
+          const opt = document.createElement('option');
+          opt.value = l.mode || 'UPI';
+          opt.textContent = l.mode || 'UPI';
+          $('mtxMode').appendChild(opt);
+        }
+        $('mtxMode').value = l.mode || 'UPI';
+      }
+      if ($('mtxNote')) $('mtxNote').value = l.note || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function isLedgerInflowType(t) {
+      return t === 'Received' || t === 'Money Received' || t === 'Capital';
+    }
+
+    function renderTxReceivedView() {
+      populateLedgerParties();
+      if ($('mtxDate') && !$('mtxDate').value) {
+        $('mtxDate').value = new Date().toISOString().slice(0, 10);
+      }
+      const wrap = $('moneyTxTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = db.ledger.length
+        ? `<table class="data-table"><thead><tr><th>दिनांक</th><th>श्रेणी / पार्टी</th><th>प्रकार</th><th>राशि</th><th>मोड</th><th>विवरण</th><th>एक्शन</th></tr></thead><tbody>
+          ${db.ledger
+          .slice()
+          .reverse()
+          .map(l => `<tr>
+              <td>${esc(fmtDateIN(l.date))}</td>
+              <td><span class="badge badge-blue">${esc(l.category)}</span> ${esc(l.partyName)}</td>
+              <td>${isLedgerInflowType(l.type) ? `<span class="badge badge-green">प्राप्त (${esc(l.type)})</span>` : `<span class="badge badge-red">भुगतान (${esc(l.type)})</span>`}</td>
+              <td><strong>${fmtMoney(l.amount)}</strong></td>
+              <td>${esc(l.mode)}</td>
+              <td>${esc(l.note || '-')}</td>
+              <td class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-ledger="${esc(l.id)}">✎ एडिट</button>
+                <button type="button" class="btn btn-sm btn-red" data-del-ledger="${esc(l.id)}">🗑️ डिलीट</button>
+              </td>
+            </tr>`).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">अभी कोई लेनदेन दर्ज नहीं है।</p>';
+
+      const dueWrap = $('dueInstallmentsWrap');
+      if (dueWrap) {
+        const today = getTodayIsoLocal();
+        const dueRows = [];
+        (db.registrations || []).forEach(r => {
+          (r.installmentSchedule || []).forEach((inst, idx) => {
+            if (!inst.paid) {
+              dueRows.push({ r, inst, idx, overdue: String(inst.dueDate || '') < today });
+            }
+          });
+        });
+        dueWrap.innerHTML = dueRows.length
+          ? `<table class="data-table"><thead><tr><th>क्लाइंट / मोबाइल</th><th>किस्त क्र.</th><th>देय दिनांक</th><th>राशि</th><th>स्थिति</th><th>एक्शन</th></tr></thead><tbody>
+            ${dueRows
+              .map(
+                x => `<tr>
+                  <td><strong>${esc(x.r.name)}</strong><br><span class="muted-note">${esc(x.r.mobile)} · ${esc(x.r.city)}</span></td>
+                  <td><strong>${esc(x.inst.label)} INSTALMENT</strong></td>
+                  <td>${esc(fmtDateIN(x.inst.dueDate))}</td>
+                  <td><strong>${fmtMoney(x.inst.amount)}</strong></td>
+                  <td>${x.overdue ? '<span class="badge badge-red">⚠️ देय तिथि समाप्त (लॉक रिस्क)</span>' : '<span class="badge badge-amber">आगामी किस्त</span>'}</td>
+                  <td><button type="button" class="btn btn-sm btn-primary" data-collect-inst="${esc(x.r.id)}:${x.idx}">💰 किस्त जमा करें</button></td>
+                </tr>`
+              )
+              .join('')}
+          </tbody></table>`
+          : '<p class="muted-note">अभी किसी क्लाइंट की सॉफ्टवेयर इंस्टॉलमेंट बकाया नहीं है।</p>';
+      }
+    }
+
+    function resetExpenseForm() {
+      if ($('editExpenseId')) $('editExpenseId').value = '';
+      if ($('expFormHeading')) $('expFormHeading').textContent = '🧾 नया खर्चा दर्ज करें';
+      if ($('expSubmitBtn')) $('expSubmitBtn').textContent = '💾 खर्चा दर्ज करें';
+      $('resetExpFormBtn')?.classList.add('hidden');
+      $('adminExpenseEntryForm')?.reset();
+      if ($('expDate')) $('expDate').value = getTodayIsoLocal();
+      if ($('expPaidBy')) $('expPaidBy').value = 'कंपनी कैश/बैंक';
+    }
+
+    function loadExpenseIntoForm(expId) {
+      const ex = (db.expenses || []).find(x => x.id === expId);
+      if (!ex) return;
+      renderTxExpenseView();
+      if ($('editExpenseId')) $('editExpenseId').value = ex.id;
+      if ($('expFormHeading')) $('expFormHeading').textContent = 'खर्चा एंट्री एडिट करें (' + ex.id + ')';
+      if ($('expSubmitBtn')) $('expSubmitBtn').textContent = '💾 खर्चा बदलाव अपडेट करें';
+      $('resetExpFormBtn')?.classList.remove('hidden');
+      setSelectValueSafe($('expWorkshopId'), ex.workshopId, ex.workshopId);
+      setSelectValueSafe($('expHeadId'), ex.headId, ex.headId);
+      if ($('expAmount')) $('expAmount').value = Number(ex.amount) || 0;
+      if ($('expDate')) $('expDate').value = ex.date || getTodayIsoLocal();
+      if ($('expPaidBy')) $('expPaidBy').value = ex.paidBy || '';
+      if ($('expNote')) $('expNote').value = ex.note || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderTxExpenseView() {
+      if ($('expWorkshopId')) {
+        $('expWorkshopId').innerHTML = sortedWorkshops(db.workshops)
+          .filter(w => isWorkshopAllowedByCategory(w))
+          .map(w => `<option value="${esc(w.id)}">${esc(fmtDateIN(w.date))} · ${esc(w.city)} (${esc(modeHindi(w))})</option>`)
+          .join('');
+      }
+      if ($('expHeadId')) {
+        $('expHeadId').innerHTML = db.expenseHeads
+          .map(h => `<option value="${esc(h.id)}">${esc(h.name)}</option>`)
+          .join('');
+      }
+      if ($('expDate') && !$('expDate').value) {
+        $('expDate').value = new Date().toISOString().slice(0, 10);
+      }
+      const total = db.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      if ($('adminTotalExpBadge')) $('adminTotalExpBadge').textContent = 'कुल खर्च: ' + fmtMoney(total);
+
+      const wrap = $('adminExpensesTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = db.expenses.length
+        ? `<table class="data-table"><thead><tr><th>दिनांक</th><th>वर्कशॉप</th><th>खर्च शीर्षक</th><th>राशि</th><th>विवरण</th><th>एक्शन</th></tr></thead><tbody>
+          ${db.expenses
+          .slice()
+          .reverse()
+          .map(ex => {
+            const ws = getWorkshopById(ex.workshopId);
+            const hd = db.expenseHeads.find(h => h.id === ex.headId);
+            return `<tr>
+                <td>${esc(fmtDateIN(ex.date))}</td>
+                <td>${esc(ws ? ws.city : ex.workshopId)}</td>
+                <td>${esc(hd ? hd.name : ex.headId)}</td>
+                <td><strong>${fmtMoney(ex.amount)}</strong> (${esc(ex.paidBy)})</td>
+                <td>${esc(ex.note || '-')}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-expense="${esc(ex.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-expense="${esc(ex.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">कोई खर्च दर्ज नहीं है।</p>';
+    }
+
+    function resetStaffPayForm() {
+      if ($('editStaffPayId')) $('editStaffPayId').value = '';
+      if ($('spFormHeading')) $('spFormHeading').textContent = '💵 स्टाफ भुगतान एंट्री';
+      if ($('spSubmitBtn')) $('spSubmitBtn').textContent = '💾 स्टाफ पेमेंट सेव करें';
+      $('resetStaffPayFormBtn')?.classList.add('hidden');
+      $('staffPaymentForm')?.reset();
+      if ($('spDate')) $('spDate').value = getTodayIsoLocal();
+    }
+
+    function loadStaffPayIntoForm(spId) {
+      const sp = (db.staffPayments || []).find(x => x.id === spId);
+      if (!sp) return;
+      renderTxStaffView();
+      if ($('editStaffPayId')) $('editStaffPayId').value = sp.id;
+      if ($('spFormHeading')) $('spFormHeading').textContent = 'स्टाफ पेमेंट एडिट करें (' + sp.id + ')';
+      if ($('spSubmitBtn')) $('spSubmitBtn').textContent = '💾 पेमेंट बदलाव अपडेट करें';
+      $('resetStaffPayFormBtn')?.classList.remove('hidden');
+      setSelectValueSafe($('spStaffId'), sp.staffId, sp.staffId);
+      setSelectValueSafe($('spType'), sp.type, sp.type);
+      if ($('spAmount')) $('spAmount').value = Number(sp.amount) || 0;
+      if ($('spDate')) $('spDate').value = sp.date || getTodayIsoLocal();
+      setSelectValueSafe($('spMode'), sp.mode, sp.mode);
+      if ($('spNote')) $('spNote').value = sp.note || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderTxStaffView() {
+      if ($('spStaffId')) {
+        $('spStaffId').innerHTML = db.staff
+          .map(s => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.role)})</option>`)
+          .join('');
+      }
+      if ($('spDate') && !$('spDate').value) {
+        $('spDate').value = new Date().toISOString().slice(0, 10);
+      }
+      const wrap = $('staffPaymentsTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = db.staffPayments.length
+        ? `<table class="data-table"><thead><tr><th>दिनांक</th><th>स्टाफ</th><th>प्रकार</th><th>राशि</th><th>माध्यम</th><th>नोट</th><th>एक्शन</th></tr></thead><tbody>
+          ${db.staffPayments
+          .slice()
+          .reverse()
+          .map(sp => {
+            const st = db.staff.find(x => x.id === sp.staffId);
+            return `<tr>
+                <td>${esc(fmtDateIN(sp.date))}</td>
+                <td><strong>${esc(st ? st.name : sp.staffId)}</strong></td>
+                <td>${esc(sp.type)}</td>
+                <td><strong>${fmtMoney(sp.amount)}</strong></td>
+                <td>${esc(sp.mode)}</td>
+                <td>${esc(sp.note || '-')}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-staffpay="${esc(sp.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-staffpay="${esc(sp.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">कोई स्टाफ भुगतान दर्ज नहीं है।</p>';
+    }
+
+    /* ==========================================================================
+       MASTERS (WORKSHOP, EXP HEAD, PRICING, DEALER, PARTNER, STAFF, ADMIN, PERMS)
+       ========================================================================== */
+    function renderAdminCategoryView() {
+      const cats = db.categories || [];
+      const sumWrap = $('catStatusSummary');
+      if (sumWrap) {
+        sumWrap.innerHTML = cats.length
+          ? cats
+            .map(c => `
+                <div class="cat-summary-box">
+                  <strong>${esc(c.name)}</strong>${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}:
+                  ${c.enabled !== false ? '<span class="badge badge-green">ON</span>' : '<span class="badge badge-red">OFF</span>'}<br>
+                  <span class="muted-note">डेवलपर द्वारा: <strong>${c.allowDeveloper !== false ? 'ON' : 'OFF'}</strong> · डीलर द्वारा: <strong>${c.allowDealer !== false ? 'ON' : 'OFF'}</strong></span>
+                </div>
+              `)
+            .join('')
+          : '<p class="muted-note">कोई कैटेगरी नहीं मिली। ऊपर फॉर्म से नई कैटेगरी जोड़ें।</p>';
+      }
+
+      const wrap = $('adminCategoriesTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = cats.length
+        ? `<table class="data-table">
+          <thead><tr><th>कैटेगरी नाम</th><th>वर्कशॉप का माध्यम</th><th>कैटेगरी ऑन/ऑफ</th><th>डेवलपर द्वारा</th><th>डीलर द्वारा</th><th>एक्शन</th></tr></thead>
+          <tbody>
+            ${cats
+          .map(c => {
+            const isOff = isCategoryOffline(c);
+            return `<tr>
+                  <td><strong>${esc(c.name)}</strong><br><span class="muted-note">${esc(c.id)}</span></td>
+                  <td>${c.typeLabel ? `<span class="badge ${isOff ? 'badge-pink' : 'badge-blue'}">${esc(c.typeLabel)}</span>` : '<span class="muted-note">-</span>'}</td>
+                  <td><button type="button" class="toggle-pill-btn ${c.enabled !== false ? 'is-on' : 'is-off'}" data-toggle-cat-enabled="${esc(c.id)}">${c.enabled !== false ? '✔ ON (चालू)' : '✖ OFF (बंद)'}</button></td>
+                  <td><button type="button" class="toggle-pill-btn ${c.allowDeveloper !== false ? 'is-on' : 'is-off'}" data-toggle-cat-dev="${esc(c.id)}">${c.allowDeveloper !== false ? '✔ डेवलपर ON' : '✖ डेवलपर OFF'}</button></td>
+                  <td><button type="button" class="toggle-pill-btn ${c.allowDealer !== false ? 'is-on' : 'is-off'}" data-toggle-cat-dealer="${esc(c.id)}">${c.allowDealer !== false ? '✔ डीलर ON' : '✖ डीलर OFF'}</button></td>
+                  <td class="table-actions">
+                    <button type="button" class="btn btn-sm btn-outline-blue" data-edit-cat="${esc(c.id)}">✎ एडिट</button>
+                    <button type="button" class="btn btn-sm btn-red" data-del-cat="${esc(c.id)}">🗑️ डिलीट</button>
+                  </td>
+                </tr>`;
+          })
+          .join('')}
+          </tbody>
+        </table>`
+        : '<p class="muted-note">कोई कैटेगरी नहीं मिली।</p>';
+    }
+
+    function loadCategoryIntoForm(catId) {
+      const cat = (db.categories || []).find(c => c.id === catId);
+      if (!cat) return;
+      if ($('editCatId')) $('editCatId').value = cat.id;
+      if ($('catFormHeading')) $('catFormHeading').textContent = 'कैटेगरी एडिट करें (' + cat.id + ')';
+      $('resetCatFormBtn')?.classList.remove('hidden');
+      if ($('catName')) $('catName').value = cat.name || '';
+      if ($('catTypeLabel')) $('catTypeLabel').value = cat.typeLabel || '';
+      if ($('catEnabled')) $('catEnabled').checked = cat.enabled !== false;
+      if ($('catAllowDev')) $('catAllowDev').checked = cat.allowDeveloper !== false;
+      if ($('catAllowDealer')) $('catAllowDealer').checked = cat.allowDealer !== false;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function syncWorkshopOrganizerDealerUI(autoFillFields) {
+      const orgType = $('wsOrganizerType')?.value || 'Developer';
+      const devGroup = $('wsDeveloperInfoGroup');
+      const devSel = $('wsOrganizerDeveloperId');
+      const group = $('wsDealerSelectGroup');
+      const dlrSel = $('wsOrganizerDealerId');
+      const dealers = db.dealers || [];
+      const developers = db.developers || [];
+
+      if (dlrSel) {
+        const prev = dlrSel.value;
+        dlrSel.innerHTML = dealers.length
+          ? dealers.map(d => `<option value="${esc(d.id)}">${esc(d.name)} — ${esc(d.city)} (${esc(d.mobile)})</option>`).join('')
+          : '<option value="">कोई डीलर मास्टर में नहीं जुड़ा</option>';
+        if (prev && dealers.some(d => d.id === prev)) dlrSel.value = prev;
+      }
+
+      if (devSel) {
+        const prevDev = devSel.value;
+        const activeDevs = developers.filter(d => d.status !== 'Inactive');
+        const listDevs = activeDevs.length ? activeDevs : developers;
+        devSel.innerHTML = listDevs.length
+          ? listDevs.map(d => `<option value="${esc(d.id)}">${esc(d.name)}${d.city ? ' — ' + esc(d.city) : ''} (${esc(d.mobile || '')})</option>`).join('')
+          : '<option value="">कोई डेवलपर मास्टर में नहीं जुड़ा</option>';
+        if (prevDev && listDevs.some(d => d.id === prevDev)) devSel.value = prevDev;
+      }
+
+      if (orgType === 'Dealer') {
+        devGroup?.classList.add('hidden');
+        group?.classList.remove('hidden');
+        const chosen = dealers.find(d => d.id === (dlrSel ? dlrSel.value : ''));
+        if (autoFillFields && chosen) {
+          if ($('wsOrganizerName')) $('wsOrganizerName').value = chosen.name || '';
+          if ($('wsContactNo')) $('wsContactNo').value = chosen.mobile || '';
+        }
+      } else {
+        devGroup?.classList.remove('hidden');
+        group?.classList.add('hidden');
+        const chosenDev = developers.find(d => d.id === (devSel ? devSel.value : ''));
+        if (autoFillFields) {
+          if (chosenDev) {
+            if ($('wsOrganizerName')) $('wsOrganizerName').value = chosenDev.name || '';
+            if ($('wsContactNo')) $('wsContactNo').value = chosenDev.mobile || '';
+          } else {
+            if ($('wsOrganizerName')) $('wsOrganizerName').value = db.settings?.companySupportName || 'ANSH COLOR LAB (SD ALBUM)';
+            if ($('wsContactNo')) $('wsContactNo').value = db.settings?.whatsappNumber || '9111999801';
+          }
+        }
+      }
+    }
+
+    function syncWorkshopCategoryCompat() {
+      const catSel = $('wsCategoryId');
+      const typeDisp = $('wsTypeLabelDisplay');
+      const orgSel = $('wsOrganizerType');
+      const hint = $('wsCategoryCompatHint');
+      if (!catSel) return;
+      const cat = (db.categories || []).find(c => c.id === catSel.value) || null;
+      if (typeDisp) typeDisp.value = cat ? cat.typeLabel || '' : '';
+      if (orgSel) {
+        const devOpt = orgSel.querySelector('option[value="Developer"]');
+        const dlrOpt = orgSel.querySelector('option[value="Dealer"]');
+        if (devOpt) devOpt.disabled = false;
+        if (dlrOpt) dlrOpt.disabled = false;
+      }
+      const orgType = orgSel ? orgSel.value : 'Developer';
+      if (hint && cat) {
+        hint.innerHTML =
+          `चयनित कैटेगरी: <strong>${esc(cat.name)}</strong> (${esc(cat.typeLabel || '')} · ${cat.enabled !== false ? 'ON' : 'OFF'}) — ` +
+          `डेवलपर: <strong>${cat.allowDeveloper !== false ? 'अनुमत' : 'बंद'}</strong> · ` +
+          `डीलर: <strong>${cat.allowDealer !== false ? 'अनुमत' : 'बंद'}</strong>`;
+      }
+      const warnBox = $('wsCategoryOffWarnBox');
+      if (warnBox) {
+        const orgAllowed = orgType === 'Dealer' ? cat && cat.allowDealer !== false : cat && cat.allowDeveloper !== false;
+        if (cat && (cat.enabled === false || !orgAllowed)) {
+          const reasons = [];
+          if (cat.enabled === false) reasons.push(`कैटेगरी "${cat.name}" OFF है`);
+          if (!orgAllowed) reasons.push(`"${orgType === 'Dealer' ? 'डीलर द्वारा' : 'डेवलपर द्वारा'}" विकल्प OFF है`);
+          warnBox.innerHTML =
+            `⚠️ <strong>सावधानी:</strong> ${esc(reasons.join(' और '))} — यदि आप अभी सेव करेंगे तो यह वर्कशॉप <strong>डैशबोर्ड, वर्कशॉप सूची और रजिस्ट्रेशन में नहीं दिखेगा</strong>। ` +
+            `<button id="quickEnableWsCatBtn" type="button" class="btn btn-sm btn-primary" style="margin-left:6px;">⚡ अभी ON करें</button>`;
+          warnBox.classList.remove('hidden');
+        } else {
+          warnBox.classList.add('hidden');
+          warnBox.innerHTML = '';
+        }
+      }
+      syncWorkshopOrganizerDealerUI(false);
+    }
+
+    function renderAdminWorkshopsView() {
+      const catSel = $('wsCategoryId');
+      if (catSel) {
+        const prev = catSel.value;
+        const cats = db.categories || [];
+        catSel.innerHTML = cats
+          .map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''} ${c.enabled === false ? '[OFF]' : ''}</option>`)
+          .join('');
+        if (prev && cats.some(c => c.id === prev)) catSel.value = prev;
+        syncWorkshopCategoryCompat();
+      }
+      if (!$('editWsId')?.value && !$('wsOrganizerName')?.value) {
+        syncWorkshopOrganizerDealerUI(true);
+      } else {
+        syncWorkshopOrganizerDealerUI(false);
+      }
+
+      const wrap = $('adminWorkshopsTableWrap');
+      if (!wrap) return;
+      const list = sortedWorkshops(db.workshops);
+      wrap.innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>दिनांक / समय</th><th>कैटेगरी व माध्यम</th><th>आयोजक / संपर्क</th><th>GPS लोकेशन</th><th>सीटें / स्थिति</th><th>एक्शन</th></tr></thead>
+        <tbody>
+          ${list
+          .map(w => {
+            const booked = getBookedCount(w.id);
+            const cat = getWorkshopCategory(w);
+            const isOff = isCategoryOffline(w);
+            const allowed = isWorkshopAllowedByCategory(w);
+            const assignedDlr = w.organizerType === 'Dealer' && w.organizerDealerId ? (db.dealers || []).find(d => d.id === w.organizerDealerId) : null;
+            const hasCustomPrice = !!(db.workshopPricing && db.workshopPricing[w.id]);
+            const stMeta = getWorkshopStatusMeta(w);
+            const hlCls = lastSavedWsId && lastSavedWsId === w.id ? ' class="ws-row-highlight"' : '';
+            return `<tr${hlCls}>
+                <td><strong>${esc(fmtDateIN(w.date))}</strong><br><span class="muted-note">${esc(w.time)}</span></td>
+                <td><span class="badge ${isOff ? 'badge-pink' : 'badge-blue'}">${esc(cat ? cat.name + (cat.typeLabel ? ' (' + cat.typeLabel + ')' : '') : modeHindi(w))}</span> <strong>${esc(w.city)}</strong><br><span class="muted-note">${esc(w.title)}</span></td>
+                <td><strong>${esc(orgHindi(w.organizerType))}</strong>: ${esc(assignedDlr ? assignedDlr.name : w.organizerName)}<br><span class="muted-note">${esc(w.contactNo)}</span></td>
+                <td><code>${Number(w.lat).toFixed(4)}, ${Number(w.lng).toFixed(4)}</code><br><span class="muted-note">${w.radiusMeters}m दायरा</span></td>
+                <td>${booked} / ${w.capacity}<br><span class="badge ${allowed ? stMeta.badgeCls : 'badge-red'}">${allowed ? esc(stMeta.label) : 'कैटेगरी/आयोजक OFF'}</span>${!allowed ? `<br><button type="button" class="btn btn-sm btn-outline-blue" data-enable-ws-cat="${esc(w.id)}" style="margin-top:4px;">⚡ अभी ON करें</button>` : ''}${hasCustomPrice ? '<br><span class="badge badge-offer" style="margin-top:3px;">💰 कस्टम प्राइस</span>' : ''}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-ws="${esc(w.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-primary" data-ws-price="${esc(w.id)}">💰 प्राइसिंग व ऑफर</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-ws="${esc(w.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function loadWorkshopIntoForm(wsId) {
+      const ws = getWorkshopById(wsId);
+      if (!ws) return;
+      $('editWsId').value = ws.id;
+      $('wsFormHeading').textContent = 'वर्कशॉप एडिट करें (' + ws.id + ')';
+      $('resetWsFormBtn')?.classList.remove('hidden');
+      const cat = getWorkshopCategory(ws);
+      if ($('wsCategoryId') && cat) $('wsCategoryId').value = cat.id;
+      syncWorkshopCategoryCompat();
+      $('wsOrganizerType').value = ws.organizerType || 'Developer';
+      syncWorkshopOrganizerDealerUI(false);
+      if ($('wsOrganizerDealerId') && ws.organizerDealerId) {
+        $('wsOrganizerDealerId').value = ws.organizerDealerId;
+      }
+      if ($('wsOrganizerDeveloperId') && ws.organizerDeveloperId) {
+        $('wsOrganizerDeveloperId').value = ws.organizerDeveloperId;
+      }
+      $('wsOrganizerName').value = ws.organizerName || '';
+      $('wsContactNo').value = ws.contactNo || '';
+      $('wsTitle').value = ws.title || '';
+      $('wsCity').value = ws.city || '';
+      $('wsDuration').value = ws.duration || '';
+      $('wsVenue').value = ws.venue || '';
+      $('wsDate').value = ws.date || '';
+      $('wsTime').value = ws.time || '';
+      $('wsLat').value = ws.lat || '';
+      $('wsLng').value = ws.lng || '';
+      $('wsRadius').value = ws.radiusMeters || 250;
+      $('wsCapacity').value = ws.capacity || 100;
+      const normalizedStatus = !ws.status || ws.status === 'Active' ? 'Open' : ws.status;
+      if ($('wsStatus')) {
+        $('wsStatus').value = normalizedStatus;
+        if (!$('wsStatus').value) $('wsStatus').value = 'Open';
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function loadExpHeadIntoForm(headId) {
+      const h = (db.expenseHeads || []).find(x => x.id === headId);
+      if (!h) return;
+      if ($('editExpHeadId')) $('editExpHeadId').value = h.id;
+      if ($('newExpHeadName')) $('newExpHeadName').value = h.name || '';
+      if ($('expHeadFormHeading')) $('expHeadFormHeading').textContent = 'एक्सपेंस हेड एडिट करें (' + h.id + ')';
+      $('resetExpHeadBtn')?.classList.remove('hidden');
+      $('newExpHeadName')?.focus();
+    }
+
+    function renderAdminExpHeadView(blockedHeadId) {
+      if ($('adminExpenseHeadsList')) {
+        $('adminExpenseHeadsList').innerHTML = db.expenseHeads
+          .map(h => `
+            <div class="chip-row">
+              <span>${esc(h.name)}</span>
+              <span class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-exphead="${esc(h.id)}" title="एडिट करें">✎</button>
+                <button type="button" class="btn btn-sm btn-red" data-del-exphead="${esc(h.id)}" title="डिलीट करें">✖</button>
+              </span>
+            </div>
+          `)
+          .join('');
+      }
+
+      const blockedBox = $('expHeadDeleteBlockedBox');
+      if (blockedBox) {
+        if (blockedHeadId) {
+          const hd = db.expenseHeads.find(h => h.id === blockedHeadId);
+          const linked = db.expenses.filter(e => e.headId === blockedHeadId);
+          if (hd && linked.length > 0) {
+            blockedBox.classList.remove('hidden');
+            blockedBox.innerHTML = `
+              <h4>⛔ "${esc(hd.name)}" डिलीट नहीं किया जा सकता!</h4>
+              <p class="muted-note" style="color:#7f1d1d;">इस एक्सपेंस हेड में अभी <strong>${linked.length} खर्च ट्रांजेक्शन</strong> मौजूद हैं। नीचे से इन ट्रांजेक्शन को डिलीट करने के बाद ही यह एक्सपेंस हेड डिलीट होगा:</p>
+              <table class="data-table mt-8">
+                <thead><tr><th>दिनांक</th><th>वर्कशॉप</th><th>राशि</th><th>विवरण</th><th>एक्शन</th></tr></thead>
+                <tbody>
+                  ${linked
+                    .map(ex => {
+                      const ws = getWorkshopById(ex.workshopId);
+                      return `<tr>
+                        <td>${esc(fmtDateIN(ex.date))}</td>
+                        <td>${esc(ws ? ws.city : ex.workshopId)}</td>
+                        <td><strong>${fmtMoney(ex.amount)}</strong> (${esc(ex.paidBy)})</td>
+                        <td>${esc(ex.note || '-')}</td>
+                        <td><button type="button" class="btn btn-sm btn-red" data-del-linked-expense="${esc(ex.id)}:${esc(blockedHeadId)}">🗑️ एंट्री डिलीट करें</button></td>
+                      </tr>`;
+                    })
+                    .join('')}
+                </tbody>
+              </table>
+            `;
+          } else {
+            blockedBox.classList.add('hidden');
+            blockedBox.innerHTML = '';
+          }
+        } else {
+          blockedBox.classList.add('hidden');
+          blockedBox.innerHTML = '';
+        }
+      }
+
+      if ($('adminExpenseHeadSummaryWrap')) {
+        $('adminExpenseHeadSummaryWrap').innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>खर्च शीर्षक</th><th>एंट्री संख्या</th><th>कुल खर्च</th><th>एक्शन</th></tr></thead>
+          <tbody>
+            ${db.expenseHeads
+            .map(h => {
+              const matching = db.expenses.filter(e => e.headId === h.id);
+              const sum = matching.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+              return `<tr>
+                <td><strong>${esc(h.name)}</strong></td>
+                <td>${matching.length}</td>
+                <td><strong>${fmtMoney(sum)}</strong></td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-exphead="${esc(h.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-exphead="${esc(h.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+            })
+            .join('')}
+          </tbody>
+        </table>
+      `;
+      }
+    }
+
+    function populatePriceTargetSelect() {
+      const targetSel = $('priceTargetWsId');
+      if (!targetSel) return;
+      const allWs = sortedWorkshops(db.workshops || []);
+      const opts =
+        '<option value="global">🌐 सामान्य / ग्लोबल प्राइसिंग (सभी डिफ़ॉल्ट वर्कशॉप के लिए)</option>' +
+        allWs
+          .map(w => {
+            const hasC = !!(db.workshopPricing && db.workshopPricing[w.id]);
+            return `<option value="${esc(w.id)}">🎯 ${esc(w.id)} · ${esc(w.city)} (${esc(fmtDateIN(w.date))}) — ${esc(w.title)}${hasC ? ' [कस्टम प्राइस सक्रिय]' : ''}</option>`;
+          })
+          .join('');
+      targetSel.innerHTML = opts;
+      if (selectedPricingWsId && selectedPricingWsId !== 'global' && !allWs.some(w => w.id === selectedPricingWsId)) {
+        selectedPricingWsId = 'global';
+      }
+      targetSel.value = selectedPricingWsId || 'global';
+    }
+
+    function renderWsCustomPricingList() {
+      const wrap = $('wsCustomPricingListWrap');
+      if (!wrap) return;
+      const map = db.workshopPricing || {};
+      const keys = Object.keys(map).filter(id => map[id]);
+      if (!keys.length) {
+        wrap.innerHTML = '<p class="muted-note">अभी किसी पर्टिकुलर वर्कशॉप के लिए अलग प्राइस सेट नहीं है — सभी में ग्लोबल प्राइस लागू है। वर्कशॉप / मास्टर क्लास मास्टर से "💰 प्राइसिंग व ऑफर" दबाकर सेट करें।</p>';
+        return;
+      }
+      wrap.innerHTML = `
+        <table class="data-table">
+          <thead><tr><th>वर्कशॉप / दिनांक</th><th>MRP</th><th>सभी ऑफर व छूट विवरण (क्रमशः 1 से 6)</th><th>कुल बचत व फाइनल कीमत</th><th>एक्शन</th></tr></thead>
+          <tbody>
+            ${keys
+              .map(wsId => {
+                const ws = getWorkshopById(wsId);
+                const calc = getPricingCalc(map[wsId]);
+                const lines = [];
+                lines.push(`<div><strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%) → <strong>-${fmtMoney(calc.discAmt)}</strong> (शेष: ${fmtMoney(calc.afterDisc)})</div>`);
+                if (calc.offerEnabled) {
+                  lines.push(`<div><strong>ऑफर 2:</strong> ${esc(calc.offerTitle)}${calc.offerExtraType === 'percent' ? ' (' + calc.offerExtraValue + '%)' : ''} → <strong>-${fmtMoney(calc.extraAmt)}</strong> (शेष: ${fmtMoney(calc.workshopFinal)})</div>`);
+                } else {
+                  lines.push('<div class="muted-note">ऑफर 2 (वर्कशॉप स्पेशल): बंद</div>');
+                }
+                if (calc.offerEarlyEnabled) {
+                  lines.push(`<div><strong>ऑफर 3:</strong> ${esc(calc.offerEarlyTitle)} → -${fmtMoney(calc.earlyAmt)}</div>`);
+                }
+                if (calc.offerFirstBookEnabled) {
+                  lines.push(`<div><strong>ऑफर 4:</strong> ${esc(calc.offerFirstBookTitle)} → -${fmtMoney(calc.firstBookAmt)}</div>`);
+                }
+                if (calc.offerEarlyEnabled || calc.offerFirstBookEnabled) {
+                  lines.push(`<div class="muted-note" style="color:#991b1b;">(नियम: ऑफर 3 व 4 में केवल 1 बोनस -${fmtMoney(calc.displayBonusAmt)} लागू)</div>`);
+                }
+                if (calc.offer4Enabled && calc.offer4Title) {
+                  lines.push(`<div><strong>ऑफर 5:</strong> ${esc(calc.offer4Title)}</div>`);
+                }
+                if (calc.offer5Enabled && (calc.offer5Title || calc.offer5Amt > 0)) {
+                  lines.push(`<div><strong>ऑफर 6:</strong> ${esc(calc.offer5Title || 'कस्टम ऑफर')}${calc.offer5Amt > 0 ? ' → <strong>-' + fmtMoney(calc.offer5Amt) + '</strong>' : ''}</div>`);
+                }
+                const totalSaved = Math.max(0, Math.round(calc.mrp - calc.sheetNetWithOneBonus));
+                return `<tr>
+                  <td><strong>${esc(ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId)}</strong><br><span class="muted-note">${esc(ws ? ws.title : '')}</span></td>
+                  <td><strong>${fmtMoney(calc.mrp)}</strong></td>
+                  <td style="font-size:12px;line-height:1.45;">${lines.join('')}</td>
+                  <td>
+                    <span class="muted-note">कुल बचत: <strong>-${fmtMoney(totalSaved)}</strong></span><br>
+                    <strong style="font-size:15px;color:#15803d;">${fmtMoney(calc.sheetNetWithOneBonus)}</strong>
+                    ${calc.displayBonusAmt > 0 ? `<br><span class="muted-note">(बिना बोनस 3/4: ${fmtMoney(calc.workshopFinal - calc.offer5Amt)})</span>` : ''}
+                  </td>
+                  <td class="table-actions">
+                    <button type="button" class="btn btn-sm btn-outline-blue" data-edit-wsprice="${esc(wsId)}">✎ एडिट</button>
+                    <button type="button" class="btn btn-sm btn-red" data-del-wsprice="${esc(wsId)}">🗑️ डिलीट</button>
+                  </td>
+                </tr>`;
+              })
+              .join('')}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function renderAdminPricingView() {
+      populatePriceTargetSelect();
+      const targetId = selectedPricingWsId || 'global';
+      const hasCustom = targetId !== 'global' && !!(db.workshopPricing && db.workshopPricing[targetId]);
+      const targetWs = targetId !== 'global' ? getWorkshopById(targetId) : null;
+      const p = hasCustom ? db.workshopPricing[targetId] : db.pricing;
+
+      const banner = $('priceTargetBanner');
+      if (banner) {
+        if (targetWs) {
+          banner.textContent = hasCustom
+            ? `✔ पर्टिकुलर वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)}) - ${targetWs.title}" की कस्टम प्राइसिंग लोड है। सेव करने पर यही बदल जाएगी।`
+            : `🎯 पर्टिकुलर वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)}) - ${targetWs.title}" के लिए नई कस्टम प्राइस सेट करें (अभी डिफ़ॉल्ट ग्लोबल वैल्यू प्री-फिल है)।`;
+        } else {
+          banner.textContent = '🌐 अभी आप पूरे सॉफ्टवेयर की सामान्य / ग्लोबल प्राइसिंग व ऑफर एडिट कर रहे हैं।';
+        }
+      }
+      $('priceTargetResetWrap')?.classList.toggle('hidden', !hasCustom);
+
+      if ($('priceMrp')) $('priceMrp').value = p.mrp;
+      if ($('priceDiscountName')) $('priceDiscountName').value = p.discountName || 'सॉफ्टवेयर लॉन्चिंग ऑफर';
+      if ($('priceDiscountBadge')) $('priceDiscountBadge').value = p.discountBadge !== undefined ? p.discountBadge : '(Limited Time)';
+      if ($('priceDiscountPct')) $('priceDiscountPct').value = p.discountPct;
+      if ($('offerEnabled')) $('offerEnabled').checked = !!p.offerEnabled;
+      if ($('offerTitle')) $('offerTitle').value = p.offerTitle || 'अतिरिक्त छूट';
+      if ($('offerExtraType')) $('offerExtraType').value = p.offerExtraType || 'flat';
+      if ($('offerExtraValue')) $('offerExtraValue').value = p.offerExtraValue || 0;
+
+      if ($('offerEarlyEnabled')) $('offerEarlyEnabled').checked = !!p.offerEarlyEnabled;
+      if ($('offerEarlyTitle')) $('offerEarlyTitle').value = p.offerEarlyTitle || 'फर्स्ट हॉल एंट्री / अर्ली अटेंडेंस ऑफर';
+      if ($('offerEarlyCount')) $('offerEarlyCount').value = p.offerEarlyCount || 5;
+      if ($('offerEarlyType')) $('offerEarlyType').value = p.offerEarlyType || 'flat';
+      if ($('offerEarlyValue')) $('offerEarlyValue').value = p.offerEarlyValue || 0;
+
+      if ($('offerFirstBookEnabled')) $('offerFirstBookEnabled').checked = !!p.offerFirstBookEnabled;
+      if ($('offerFirstBookTitle')) $('offerFirstBookTitle').value = p.offerFirstBookTitle || 'फर्स्ट बुकिंग स्पेशल ऑफर';
+      if ($('offerFirstBookCount')) $('offerFirstBookCount').value = p.offerFirstBookCount || 5;
+      if ($('offerFirstBookType')) $('offerFirstBookType').value = p.offerFirstBookType || 'flat';
+      if ($('offerFirstBookValue')) $('offerFirstBookValue').value = p.offerFirstBookValue || 0;
+
+      if ($('offer4Enabled')) $('offer4Enabled').checked = p.offer4Enabled !== undefined ? !!p.offer4Enabled : true;
+      if ($('offer4Title')) {
+        $('offer4Title').value =
+          p.offer4Title !== undefined
+            ? p.offer4Title
+            : 'केवल वर्कशॉप और मास्टर क्लास के दिन बुक करने पर अतिरिक्त छूट + 1 साल की फ्री एआई अपडेट';
+      }
+
+      if ($('offer5Enabled')) $('offer5Enabled').checked = !!p.offer5Enabled;
+      if ($('offer5Title')) $('offer5Title').value = p.offer5Title || '';
+      if ($('offer5Type')) $('offer5Type').value = p.offer5Type || 'none';
+      if ($('offer5Value')) $('offer5Value').value = p.offer5Value || 0;
+
+      if ($('offerNote')) $('offerNote').value = p.offerNote || '';
+      if ($('priceAllowInstallment')) $('priceAllowInstallment').checked = p.allowInstallment !== false;
+      if ($('priceInstallmentCount')) $('priceInstallmentCount').value = p.installmentCount || 2;
+      if ($('priceInstallmentDuration')) $('priceInstallmentDuration').value = p.installmentDurationDays || 30;
+      updatePricingPreview();
+      renderWsCustomPricingList();
+    }
+
+    function updatePricingPreview() {
+      const draft = {
+        mrp: Number($('priceMrp')?.value) || 0,
+        discountName: ($('priceDiscountName')?.value || 'सामान्य डिस्काउंट').trim(),
+        discountBadge: ($('priceDiscountBadge')?.value || '').trim(),
+        discountPct: Number($('priceDiscountPct')?.value) || 0,
+        offerEnabled: !!$('offerEnabled')?.checked,
+        offerTitle: $('offerTitle')?.value || 'अतिरिक्त छूट',
+        offerExtraType: $('offerExtraType')?.value || 'flat',
+        offerExtraValue: Number($('offerExtraValue')?.value) || 0,
+        offerEarlyEnabled: !!$('offerEarlyEnabled')?.checked,
+        offerEarlyTitle: $('offerEarlyTitle')?.value || 'फर्स्ट हॉल एंट्री ऑफर',
+        offerEarlyCount: Number($('offerEarlyCount')?.value) || 1,
+        offerEarlyType: $('offerEarlyType')?.value || 'flat',
+        offerEarlyValue: Number($('offerEarlyValue')?.value) || 0,
+        offerFirstBookEnabled: !!$('offerFirstBookEnabled')?.checked,
+        offerFirstBookTitle: $('offerFirstBookTitle')?.value || 'फर्स्ट बुकिंग स्पेशल ऑफर',
+        offerFirstBookCount: Number($('offerFirstBookCount')?.value) || 5,
+        offerFirstBookType: $('offerFirstBookType')?.value || 'flat',
+        offerFirstBookValue: Number($('offerFirstBookValue')?.value) || 0,
+        offer4Enabled: !!$('offer4Enabled')?.checked,
+        offer4Title: $('offer4Title')?.value || '',
+        offer5Enabled: !!$('offer5Enabled')?.checked,
+        offer5Title: $('offer5Title')?.value || '',
+        offer5Type: $('offer5Type')?.value || 'none',
+        offer5Value: Number($('offer5Value')?.value) || 0,
+        offerNote: $('offerNote')?.value || ''
+      };
+      const calc = getPricingCalc(draft);
+      if ($('adminPricingPreview')) {
+        $('adminPricingPreview').innerHTML = buildPricingHtml(calc, true, true);
+      }
+    }
+
+    function loadDealerIntoForm(dealerId) {
+      const d = (db.dealers || []).find(x => x.id === dealerId);
+      if (!d) return;
+      if ($('editDealerId')) $('editDealerId').value = d.id;
+      if ($('dealerFormHeading')) $('dealerFormHeading').textContent = 'डीलर एडिट करें (' + d.id + ')';
+      $('resetDealerFormBtn')?.classList.remove('hidden');
+      if ($('dealerName')) $('dealerName').value = d.name || '';
+      if ($('dealerCity')) $('dealerCity').value = d.city || '';
+      if ($('dealerMobile')) $('dealerMobile').value = d.mobile || '';
+      if ($('dealerEmail')) $('dealerEmail').value = d.email || '';
+      if ($('dealerUserId')) $('dealerUserId').value = d.userId || '';
+      if ($('dealerPassword')) $('dealerPassword').value = d.password || '';
+      if ($('dealerCommType')) $('dealerCommType').value = d.commType || 'percent';
+      if ($('dealerCommValue')) $('dealerCommValue').value = d.commValue !== undefined ? d.commValue : 15;
+      if ($('dealerTarget')) $('dealerTarget').value = d.target !== undefined ? d.target : 10;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminDealersView() {
+      const wrap = $('adminDealersTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = db.dealers.length
+        ? `<table class="data-table"><thead><tr><th>डीलर / शहर</th><th>User ID / पासवर्ड</th><th>कमीशन दर</th><th>कुल सेल / कमीशन</th><th>भुगतान व बकाया</th><th>एक्शन</th></tr></thead><tbody>
+          ${db.dealers
+          .map(d => {
+            const sales = db.registrations.filter(r => r.purchased && r.dealerId === d.id);
+            const earned = sales.reduce((s, r) => s + (Number(r.commissionAmount) || 0), 0);
+            const paid = db.ledger
+              .filter(l => l.category === 'Dealer' && l.partyId === d.id && l.type === 'Paid')
+              .reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            const bal = earned - paid;
+            return `<tr>
+                <td><strong>${esc(d.name)}</strong><br><span class="muted-note">${esc(d.city)} · ${esc(d.mobile)}</span></td>
+                <td><code>${esc(d.userId)}</code> / <code>${esc(d.password)}</code></td>
+                <td>${d.commType === 'flat' ? fmtMoney(d.commValue) + ' फिक्स' : d.commValue + '%'}</td>
+                <td>${sales.length} लाइसेंस<br><strong>${fmtMoney(earned)}</strong></td>
+                <td>दिया: ${fmtMoney(paid)}<br><strong>बकाया: ${fmtMoney(bal)}</strong></td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-dealer="${esc(d.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-dealer="${esc(d.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">कोई डीलर नहीं जुड़ा है।</p>';
+    }
+
+    function resetDeveloperForm() {
+      $('adminDeveloperForm')?.reset();
+      if ($('editDevId')) $('editDevId').value = '';
+      if ($('devFormHeading')) $('devFormHeading').textContent = 'नया डेवलपर जोड़ें';
+      if ($('devSubmitBtn')) $('devSubmitBtn').textContent = '💾 डेवलपर सेव करें';
+      $('resetDevFormBtn')?.classList.add('hidden');
+    }
+
+    function loadDeveloperIntoForm(devId) {
+      const d = (db.developers || []).find(x => x.id === devId);
+      if (!d) return;
+      if ($('editDevId')) $('editDevId').value = d.id;
+      if ($('devFormHeading')) $('devFormHeading').textContent = 'डेवलपर एडिट करें (' + d.id + ')';
+      if ($('devSubmitBtn')) $('devSubmitBtn').textContent = '💾 बदलाव अपडेट करें';
+      $('resetDevFormBtn')?.classList.remove('hidden');
+      if ($('devName')) $('devName').value = d.name || '';
+      if ($('devCity')) $('devCity').value = d.city || '';
+      if ($('devMobile')) $('devMobile').value = d.mobile || '';
+      if ($('devEmail')) $('devEmail').value = d.email || '';
+      if ($('devRoleNote')) $('devRoleNote').value = d.roleNote || '';
+      if ($('devStatus')) $('devStatus').value = d.status || 'Active';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminDevelopersView() {
+      const wrap = $('adminDevelopersTableWrap');
+      if (!wrap) return;
+      const list = db.developers || [];
+      wrap.innerHTML = list.length
+        ? `<table class="data-table"><thead><tr><th>डेवलपर / टीम</th><th>संपर्क व शहर</th><th>भूमिका</th><th>स्थिति</th><th>वर्कशॉप / क्लास</th><th>एक्शन</th></tr></thead><tbody>
+          ${list
+            .map(d => {
+              const wsCount = (db.workshops || []).filter(
+                w => (w.organizerType || 'Developer') === 'Developer' &&
+                  (w.organizerDeveloperId === d.id || String(w.organizerName || '').toLowerCase().includes(String(d.name || '').toLowerCase().split('(')[0].trim()))
+              ).length;
+              const isActive = (d.status || 'Active') !== 'Inactive';
+              return `<tr>
+                <td><strong>${esc(d.name)}</strong><br><span class="muted-note">${esc(d.id)}</span></td>
+                <td>${esc(d.city || '-')}<br><span class="muted-note">${esc(d.mobile || '')}${d.email ? ' · ' + esc(d.email) : ''}</span></td>
+                <td>${esc(d.roleNote || '-')}</td>
+                <td><span class="badge ${isActive ? 'badge-green' : 'badge-red'}">${isActive ? 'Active' : 'Inactive'}</span></td>
+                <td>${wsCount}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-dev="${esc(d.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-dev="${esc(d.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+            })
+            .join('')}
+        </tbody></table>`
+        : '<div class="empty-box">कोई डेवलपर दर्ज नहीं है। बाईं ओर से नया डेवलपर जोड़ें।</div>';
+    }
+
+    function loadPartnerIntoForm(partnerId) {
+      const p = (db.partners || []).find(x => x.id === partnerId);
+      if (!p) return;
+      if ($('editPartnerId')) $('editPartnerId').value = p.id;
+      if ($('partnerFormHeading')) $('partnerFormHeading').textContent = 'प्रमोटर एडिट करें (' + p.id + ')';
+      $('resetPartnerFormBtn')?.classList.remove('hidden');
+      if ($('partnerName')) $('partnerName').value = p.name || '';
+      if ($('partnerMobile')) $('partnerMobile').value = p.mobile || '';
+      if ($('partnerSharePct')) $('partnerSharePct').value = p.sharePct !== undefined ? p.sharePct : 0;
+      if ($('partnerRoleNote')) $('partnerRoleNote').value = p.roleNote || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminPartnersView() {
+      const totalPct = db.partners.reduce((s, p) => s + (Number(p.sharePct) || 0), 0);
+      if ($('partnerShareTotalBadge')) {
+        $('partnerShareTotalBadge').textContent = 'कुल शेयर: ' + totalPct + '%';
+      }
+      const netProfit = computeNetProfit();
+      const wrap = $('adminPartnersSummaryWrap');
+      if (!wrap) return;
+      wrap.innerHTML = `
+      <p class="muted-note">वर्तमान शुद्ध लाभ (Net Profit): <strong>${fmtMoney(netProfit)}</strong></p>
+      <table class="data-table">
+        <thead><tr><th>प्रमोटर</th><th>शेयर (%)</th><th>प्रॉफिट हिस्सा</th><th>दिया गया भुगतान</th><th>एक्शन</th></tr></thead>
+        <tbody>
+          ${db.partners
+          .map(p => {
+            const shareAmt = Math.round((netProfit * (Number(p.sharePct) || 0)) / 100);
+            const paid = db.ledger
+              .filter(l => l.category === 'Partner' && l.partyId === p.id && l.type === 'Paid')
+              .reduce((s, l) => s + (Number(l.amount) || 0), 0);
+            return `<tr>
+                <td><strong>${esc(p.name)}</strong><br><span class="muted-note">${esc(p.mobile)} · ${esc(p.roleNote || '')}</span></td>
+                <td><strong>${p.sharePct}%</strong></td>
+                <td>${fmtMoney(shareAmt)}</td>
+                <td>${fmtMoney(paid)}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-partner="${esc(p.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-partner="${esc(p.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function loadStaffIntoForm(staffId) {
+      const s = (db.staff || []).find(x => x.id === staffId);
+      if (!s) return;
+      if ($('editStaffId')) $('editStaffId').value = s.id;
+      if ($('staffFormHeading')) $('staffFormHeading').textContent = 'स्टाफ एडिट करें (' + s.id + ')';
+      $('resetStaffFormBtn')?.classList.remove('hidden');
+      if ($('staffName')) $('staffName').value = s.name || '';
+      if ($('staffMobile')) $('staffMobile').value = s.mobile || '';
+      if ($('staffRole')) $('staffRole').value = s.role || '';
+      if ($('staffSalary')) $('staffSalary').value = s.salary !== undefined ? s.salary : 0;
+      if ($('staffCity')) $('staffCity').value = s.city || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminStaffView() {
+      const wrap = $('adminStaffTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = db.staff.length
+        ? `<table class="data-table"><thead><tr><th>स्टाफ नाम</th><th>पद / कार्य</th><th>शहर</th><th>मासिक वेतन</th><th>कुल भुगतान</th><th>एक्शन</th></tr></thead><tbody>
+          ${db.staff
+          .map(s => {
+            const paid = db.staffPayments
+              .filter(sp => sp.staffId === s.id)
+              .reduce((acc, sp) => acc + (Number(sp.amount) || 0), 0);
+            return `<tr>
+                <td><strong>${esc(s.name)}</strong><br><span class="muted-note">${esc(s.mobile)}</span></td>
+                <td>${esc(s.role)}</td>
+                <td>${esc(s.city)}</td>
+                <td>${fmtMoney(s.salary)}</td>
+                <td><strong>${fmtMoney(paid)}</strong></td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-staff="${esc(s.id)}">✎ एडिट</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-staff="${esc(s.id)}">🗑️ डिलीट</button>
+                </td>
+              </tr>`;
+          }).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">कोई स्टाफ सदस्य दर्ज नहीं है।</p>';
+    }
+
+    function loadAdminIntoForm(adminId) {
+      const a = (db.admins || []).find(x => x.id === adminId);
+      if (!a) return;
+      if ($('editAdminId')) $('editAdminId').value = a.id;
+      if ($('adminFormHeading')) $('adminFormHeading').textContent = 'एडमिन एडिट करें (' + a.userId + ')';
+      $('resetAdminFormBtn')?.classList.remove('hidden');
+      if ($('newAdminName')) $('newAdminName').value = a.name || '';
+      if ($('newAdminId')) $('newAdminId').value = a.userId || '';
+      if ($('newAdminPass')) $('newAdminPass').value = a.password || '';
+      if ($('newAdminRole')) $('newAdminRole').value = a.role || 'Admin';
+      if ($('newAdminCity')) $('newAdminCity').value = a.city || '';
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function renderAdminUsersView() {
+      const wrap = $('adminUsersTableWrap');
+      if (!wrap) return;
+      wrap.innerHTML = `
+      <table class="data-table">
+        <thead><tr><th>नाम</th><th>User ID</th><th>पासवर्ड</th><th>रोल / शहर</th><th>एक्शन</th></tr></thead>
+        <tbody>
+          ${db.admins
+          .map(a => `<tr>
+              <td><strong>${esc(a.name)}</strong></td>
+              <td><code>${esc(a.userId)}</code></td>
+              <td><code>${esc(a.password)}</code></td>
+              <td><span class="badge badge-blue">${esc(a.role)}</span> ${esc(a.city || '')}</td>
+              <td class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-admin="${esc(a.id)}">✎ एडिट</button>
+                ${db.admins.length > 1 ? `<button type="button" class="btn btn-sm btn-red" data-del-admin="${esc(a.id)}">हटाएं</button>` : ''}
+              </td>
+            </tr>`)
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function renderPermissionsMatrix() {
+      const wrap = $('rolePermissionsMatrixWrap');
+      if (!wrap) return;
+      const roles = ['Public', 'End User', 'Promoter', 'Dealer', 'Admin'];
+      wrap.innerHTML = `
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>फीचर / मेनू / अनुमति</th>
+            <th>पब्लिक मोड (Public)</th>
+            <th>एंड यूज़र (End User)</th>
+            <th>प्रमोटर (Promoter)</th>
+            <th>डीलर (Dealer)</th>
+            <th>एडमिन (Admin)</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${PERMISSION_ROWS.map(row => `
+            <tr>
+              <td><strong>${esc(row.label)}</strong></td>
+              ${roles
+          .map(r => {
+            const checked = !!(db.rolePermissions[r] && db.rolePermissions[r][row.key]);
+            return `<td style="text-align:center;"><input type="checkbox" class="perm-check" data-perm-role="${esc(r)}" data-perm-key="${esc(row.key)}" ${checked ? 'checked' : ''} /></td>`;
+          })
+          .join('')}
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    /* ==========================================================================
+       REPORTS (WORKSHOP, STAFF, FINANCIAL, LEDGER, CREDENTIALS)
+       ========================================================================== */
+    function getFilteredWorkshopReportRows() {
+      const q = ($('repSearchInput')?.value || '').trim().toLowerCase();
+      const modeFilter = $('repModeFilter')?.value || 'all';
+      const wsFilter = $('repWorkshopFilter')?.value || 'all';
+
+      return db.registrations.filter(r => {
+        const ws = getWorkshopById(r.workshopId);
+        if (session && session.role === 'Dealer' && r.dealerId !== session.id) return false;
+        if (wrSubTab === 'present' && r.status !== 'Attended') return false;
+        if (wrSubTab === 'absent' && r.status !== 'Absent') return false;
+        if (wrSubTab === 'rescheduled' && r.status !== 'Rescheduled' && !r.rescheduledFrom) return false;
+        if (wrSubTab === 'purchased' && !r.purchased) return false;
+        if (wrSubTab === 'leads' && r.purchased) return false;
+        if (modeFilter !== 'all') {
+          const rCat = getWorkshopCategory(ws || r);
+          if (!rCat || rCat.id !== modeFilter) return false;
+        }
+        if (wsFilter !== 'all' && r.workshopId !== wsFilter) return false;
+        if (
+          q &&
+          !(
+            (r.name || '').toLowerCase().includes(q) ||
+            (r.mobile || '').includes(q) ||
+            (r.id || '').toLowerCase().includes(q) ||
+            (r.workshopId || '').toLowerCase().includes(q) ||
+            (r.city || '').toLowerCase().includes(q) ||
+            (r.clientCity || '').toLowerCase().includes(q) ||
+            (r.address || '').toLowerCase().includes(q) ||
+            (ws && ((ws.title || '').toLowerCase().includes(q) || (ws.venue || '').toLowerCase().includes(q)))
+          )
+        ) {
+          return false;
+        }
+        return true;
+      });
+    }
+
+    function renderWorkshopReportView() {
+      const modeSel = $('repModeFilter');
+      if (modeSel) {
+        const prevMode = modeSel.value || 'all';
+        const enabledCats = (db.categories || []).filter(c => c.enabled !== false);
+        const mOpts = ['<option value="all">सभी कैटेगरी</option>'].concat(
+          enabledCats.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</option>`)
+        );
+        modeSel.innerHTML = mOpts.join('');
+        if (Array.from(modeSel.options).some(o => o.value === prevMode)) modeSel.value = prevMode;
+      }
+
+      const wsSel = $('repWorkshopFilter');
+      if (wsSel) {
+        const prev = wsSel.value || 'all';
+        wsSel.innerHTML =
+          '<option value="all">सभी वर्कशॉप / मास्टर क्लास (' + (db.registrations || []).length + ')</option>' +
+          sortedWorkshops(db.workshops)
+            .map(w => {
+              const cnt = (db.registrations || []).filter(r => r.workshopId === w.id).length;
+              return `<option value="${esc(w.id)}">[${esc(w.id)}] ${esc(fmtDateIN(w.date))} · ${esc(w.city)}${w.venue ? ' — ' + esc(w.venue.split(',')[0]) : ''} (${cnt})</option>`;
+            })
+            .join('');
+        if (Array.from(wsSel.options).some(o => o.value === prev)) wsSel.value = prev;
+      }
+
+      const modeFilter = modeSel ? modeSel.value || 'all' : 'all';
+      const wsFilter = wsSel ? wsSel.value || 'all' : 'all';
+      const scopeRegs = db.registrations.filter(r => {
+        if (session && session.role === 'Dealer' && r.dealerId !== session.id) return false;
+        if (modeFilter !== 'all') {
+          const ws = getWorkshopById(r.workshopId);
+          const rCat = getWorkshopCategory(ws || r);
+          if (!rCat || rCat.id !== modeFilter) return false;
+        }
+        if (wsFilter !== 'all' && r.workshopId !== wsFilter) return false;
+        return true;
+      });
+
+      const total = scopeRegs.length;
+      const present = scopeRegs.filter(r => r.status === 'Attended').length;
+      const absent = scopeRegs.filter(r => r.status === 'Absent').length;
+      const sold = scopeRegs.filter(r => r.purchased).length;
+      const rev = scopeRegs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+      const totalBal = scopeRegs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.balanceAmount) || 0), 0);
+
+      if ($('reportKpiGrid')) {
+        $('reportKpiGrid').innerHTML = `
+        <div class="kpi-box"><div class="kpi-num">${total}</div><div class="kpi-lbl">कुल रजिस्ट्रेशन</div></div>
+        <div class="kpi-box green"><div class="kpi-num">${present}</div><div class="kpi-lbl">उपस्थित (Present)</div></div>
+        <div class="kpi-box red"><div class="kpi-num">${absent}</div><div class="kpi-lbl">अनुपस्थित (Absent)</div></div>
+        <div class="kpi-box blue"><div class="kpi-num">${sold} (${fmtMoney(rev)})</div><div class="kpi-lbl">सॉफ्टवेयर सेल${totalBal > 0 ? ' | EMI बकाया: ' + fmtMoney(totalBal) : ''}</div></div>
+      `;
+      }
+
+      const rows = getFilteredWorkshopReportRows();
+      const wrap = $('wsReportBody');
+      if (!wrap) return;
+      if (!rows.length) {
+        wrap.innerHTML = '<p class="muted-note">चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला।</p>';
+        return;
+      }
+
+      wrap.innerHTML = `
+      <div class="rule-alert-note mb-8" style="background:#f0fdf4;border-color:#86efac;color:#14532d;">
+        📋 <strong>रिपोर्ट सूची:</strong> कुल <strong>${rows.length}</strong> रिकॉर्ड प्रदर्शित हो रहे हैं। (किसी भी सदस्य के सामने <strong>✔ / ✖</strong> से उपस्थिति और <strong>💳 सेल</strong> से सॉफ्टवेयर बिक्री सीधे अपडेट करें)
+      </div>
+      <table class="data-table">
+        <thead><tr><th>क्लाइंट</th><th>रजिस्ट्रेशन दि.</th><th>वर्कशॉप / मास्टर क्लास</th><th>उपस्थिति</th><th>सेल / इंस्टॉलमेंट</th><th>एक्शन</th></tr></thead>
+        <tbody>
+          ${rows
+          .map(r => {
+            const ws = getWorkshopById(r.workshopId);
+            const paidAmt = r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) : 0);
+            const balAmt = r.balanceAmount !== undefined ? Number(r.balanceAmount) : 0;
+            const pendingCount = (r.installmentSchedule || []).filter(i => !i.paid).length;
+            const regDtIso = r.regDate || (r.createdAt || '').slice(0, 10);
+            const regTmStr = String(r.createdAt || '').includes('T') ? String(r.createdAt).slice(11, 16) : '';
+            return `<tr>
+              <td><strong>${esc(r.name)}</strong><br><span class="muted-note">${esc(r.mobile || 'मोबाइल दर्ज नहीं')} · ${esc(r.clientCity)}</span>${r.address && r.address !== r.clientCity ? `<br><span class="muted-note">📍 ${esc(r.address)}</span>` : ''}${r.businessType ? `<br><span class="muted-note">💼 ${esc(r.businessType)}</span>` : ''}</td>
+              <td><strong>${esc(fmtDateIN(regDtIso) || '-')}</strong>${regTmStr ? `<br><span class="muted-note">🕒 ${esc(regTmStr)}</span>` : ''}</td>
+              <td><span class="badge badge-blue">${esc(r.workshopId || 'WS')}</span> <strong>${esc(ws ? ws.title : modeHindi(r.mode))}</strong><br><span class="muted-note">${esc(r.city)} (${esc(fmtDateIN(r.date))})</span></td>
+              <td>${statusBadge(r)}</td>
+              <td>${r.purchased
+                ? `<strong>${fmtMoney(r.finalAmount)}</strong>` +
+                  (balAmt > 0 ? `<br><span class="badge badge-amber">प्राप्त: ${fmtMoney(paidAmt)} | बकाया: ${fmtMoney(balAmt)} (${pendingCount} किस्त)</span>` : '<br><span class="badge badge-green">पूर्ण भुगतान</span>') +
+                  `<br><code>${esc(r.licenseKey)}</code>`
+                : 'खरीद बाकी'}</td>
+              <td class="table-actions">
+                <button type="button" class="btn btn-sm btn-green" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित मार्क करें">✔</button>
+                <button type="button" class="btn btn-sm btn-red" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित मार्क करें">✖</button>
+                <button type="button" class="btn btn-sm btn-outline-blue" data-open-pass="${esc(r.id)}">🎫 पास</button>
+                <button type="button" class="btn btn-sm btn-outline-blue" data-open-resched="${esc(r.id)}">↻ री-शेड्यूल</button>
+                ${!r.purchased ? `<button type="button" class="btn btn-sm btn-primary" data-open-purch="${esc(r.id)}">💳 सेल</button>` : ''}
+              </td>
+            </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function renderStaffReportView() {
+      const wrap = $('staffReportBody');
+      if (!wrap) return;
+      const totalSal = db.staff.reduce((s, x) => s + (Number(x.salary) || 0), 0);
+      const totalPaid = db.staffPayments.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+
+      wrap.innerHTML = `
+      <div class="kpi-grid mb-12">
+        <div class="kpi-box"><div class="kpi-num">${db.staff.length}</div><div class="kpi-lbl">कुल स्टाफ</div></div>
+        <div class="kpi-box blue"><div class="kpi-num">${fmtMoney(totalSal)}</div><div class="kpi-lbl">मासिक वेतन दायित्व</div></div>
+        <div class="kpi-box green"><div class="kpi-num">${fmtMoney(totalPaid)}</div><div class="kpi-lbl">कुल भुगतान किया</div></div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>स्टाफ</th><th>पद</th><th>वेतन</th><th>कुल भुगतान</th><th>शेष</th></tr></thead>
+        <tbody>
+          ${db.staff
+          .map(s => {
+            const paid = db.staffPayments
+              .filter(p => p.staffId === s.id)
+              .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+            return `<tr>
+                <td><strong>${esc(s.name)}</strong> (${esc(s.city)})</td>
+                <td>${esc(s.role)}</td>
+                <td>${fmtMoney(s.salary)}</td>
+                <td>${fmtMoney(paid)}</td>
+                <td><strong>${fmtMoney(Math.max(0, (Number(s.salary) || 0) - paid))}</strong></td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function computeNetProfit() {
+      const grossSales = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+      const totalComm = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (Number(r.commissionAmount) || 0), 0);
+      const totalWsExp = db.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const totalStaffPay = db.staffPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      return grossSales - totalComm - totalWsExp - totalStaffPay;
+    }
+
+    function renderFinancialReportView() {
+      const wrap = $('financialReportBody');
+      if (!wrap) return;
+      const grossSales = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+      const totalComm = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (Number(r.commissionAmount) || 0), 0);
+      const totalWsExp = db.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const totalStaffPay = db.staffPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const netProfit = grossSales - totalComm - totalWsExp - totalStaffPay;
+      const totalCollected = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (r.paidAmount !== undefined ? Number(r.paidAmount) : Number(r.finalAmount) || 0), 0);
+      const totalInstallmentDue = db.registrations
+        .filter(r => r.purchased)
+        .reduce((s, r) => s + (Number(r.balanceAmount) || 0), 0);
+
+      const today = getTodayIsoLocal();
+      const instRows = [];
+      (db.registrations || []).forEach(r => {
+        (r.installmentSchedule || []).forEach((inst, idx) => {
+          instRows.push({ r, inst, idx, overdue: !inst.paid && String(inst.dueDate || '') < today });
+        });
+      });
+
+      wrap.innerHTML = `
+      <div class="kpi-grid mb-12">
+        <div class="kpi-box blue"><div class="kpi-num">${fmtMoney(grossSales)}</div><div class="kpi-lbl">कुल सॉफ्टवेयर बिक्री</div></div>
+        <div class="kpi-box green"><div class="kpi-num">${fmtMoney(totalCollected)}</div><div class="kpi-lbl">प्राप्त नकद / UPI राशि</div></div>
+        <div class="kpi-box red"><div class="kpi-num">${fmtMoney(totalInstallmentDue)}</div><div class="kpi-lbl">इंस्टॉलमेंट बकाया (EMI Due)</div></div>
+        <div class="kpi-box red"><div class="kpi-num">${fmtMoney(totalWsExp)}</div><div class="kpi-lbl">कुल वर्कशॉप खर्च</div></div>
+        <div class="kpi-box red"><div class="kpi-num">${fmtMoney(totalComm + totalStaffPay)}</div><div class="kpi-lbl">डीलर कमीशन + स्टाफ भुगतान</div></div>
+        <div class="kpi-box ${netProfit >= 0 ? 'green' : 'red'}"><div class="kpi-num">${fmtMoney(netProfit)}</div><div class="kpi-lbl">शुद्ध लाभ (Net Profit)</div></div>
+      </div>
+      <h4 class="mt-12">प्रमोटर्स के बीच शुद्ध लाभ बंटवारा</h4>
+      <table class="data-table">
+        <thead><tr><th>प्रमोटर</th><th>हिस्सा (%)</th><th>बनता लाभ</th></tr></thead>
+        <tbody>
+          ${db.partners
+          .map(p => `<tr>
+              <td><strong>${esc(p.name)}</strong></td>
+              <td>${p.sharePct}%</td>
+              <td><strong>${fmtMoney(Math.round((netProfit * (Number(p.sharePct) || 0)) / 100))}</strong></td>
+            </tr>`)
+          .join('')}
+        </tbody>
+      </table>
+      <h4 class="mt-12">वर्कशॉप-वार प्रदर्शन सारांश</h4>
+      <table class="data-table">
+        <thead><tr><th>दिनांक / शहर</th><th>पंजीकृत</th><th>उपस्थित</th><th>लाइसेंस सेल</th><th>खर्च</th></tr></thead>
+        <tbody>
+          ${sortedWorkshops(db.workshops)
+          .map(w => {
+            const regs = db.registrations.filter(r => r.workshopId === w.id);
+            const pres = regs.filter(r => r.status === 'Attended').length;
+            const soldAmt = regs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+            const expAmt = db.expenses.filter(e => e.workshopId === w.id).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+            return `<tr>
+                <td><strong>${esc(fmtDateIN(w.date))}</strong> · ${esc(w.city)} (${esc(w.mode)})</td>
+                <td>${regs.length}</td>
+                <td>${pres}</td>
+                <td>${fmtMoney(soldAmt)}</td>
+                <td>${fmtMoney(expAmt)}</td>
+              </tr>`;
+          })
+          .join('')}
+        </tbody>
+      </table>
+      <h4 class="mt-16">📅 सॉफ्टवेयर इंस्टॉलमेंट एवं ड्यू शेड्यूल रिपोर्ट</h4>
+      ${instRows.length
+        ? `<table class="data-table"><thead><tr><th>क्लाइंट</th><th>किस्त</th><th>ड्यू दिनांक</th><th>राशि</th><th>स्थिति / ऑटो-लॉक अलर्ट</th></tr></thead><tbody>
+          ${instRows
+            .map(
+              x => `<tr>
+                <td><strong>${esc(x.r.name)}</strong> (${esc(x.r.mobile)})</td>
+                <td>${esc(x.inst.label)} INSTALMENT</td>
+                <td>${esc(fmtDateIN(x.inst.dueDate))}</td>
+                <td><strong>${fmtMoney(x.inst.amount)}</strong></td>
+                <td>${x.inst.paid ? `<span class="badge badge-green">✔ जमा (${esc(fmtDateIN(x.inst.paidDate))})</span>` : x.overdue ? '<span class="badge badge-red">🔒 ड्यू समाप्त — सॉफ्टवेयर ऑटो बंद जोखिम</span>' : '<span class="badge badge-amber">⏳ देय बाकी</span>'}</td>
+              </tr>`
+            )
+            .join('')}
+        </tbody></table>`
+        : '<p class="muted-note">अभी कोई इंस्टॉलमेंट शेड्यूल सक्रिय नहीं है।</p>'
+      }
+    `;
+    }
+
+    function renderLedgerReportView() {
+      const wrap = $('ledgerReportBody');
+      if (!wrap) return;
+      const salesIn = db.registrations.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+      const ledIn = db.ledger.filter(l => l.type === 'Received').reduce((s, l) => s + (Number(l.amount) || 0), 0);
+      const ledOut = db.ledger.filter(l => l.type === 'Paid').reduce((s, l) => s + (Number(l.amount) || 0), 0);
+      const expOut = db.expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
+      const staffOut = db.staffPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+      const netCash = salesIn + ledIn - ledOut - expOut - staffOut;
+
+      wrap.innerHTML = `
+      <div class="kpi-grid mb-12">
+        <div class="kpi-box green"><div class="kpi-num">${fmtMoney(salesIn + ledIn)}</div><div class="kpi-lbl">कुल आवक (Inflow)</div></div>
+        <div class="kpi-box red"><div class="kpi-num">${fmtMoney(ledOut + expOut + staffOut)}</div><div class="kpi-lbl">कुल जावक (Outflow)</div></div>
+        <div class="kpi-box blue"><div class="kpi-num">${fmtMoney(netCash)}</div><div class="kpi-lbl">नेट कैश बैलेंस</div></div>
+      </div>
+      <table class="data-table">
+        <thead><tr><th>दिनांक</th><th>श्रेणी</th><th>पार्टी</th><th>प्रकार</th><th>राशि</th><th>विवरण</th></tr></thead>
+        <tbody>
+          ${db.ledger
+          .slice()
+          .reverse()
+          .map(l => `<tr>
+              <td>${esc(fmtDateIN(l.date))}</td>
+              <td>${esc(l.category)}</td>
+              <td>${esc(l.partyName)}</td>
+              <td>${l.type === 'Received' ? 'प्राप्त' : 'भुगतान'}</td>
+              <td><strong>${fmtMoney(l.amount)}</strong></td>
+              <td>${esc(l.note || '-')}</td>
+            </tr>`).join('')}
+        </tbody>
+      </table>
+    `;
+    }
+
+    function renderCredentialsReportView() {
+      const wrap = $('adminCredentialsTableWrap');
+      if (!wrap) return;
+      const q = ($('credSearchInput')?.value || '').trim().toLowerCase();
+      const list = db.registrations.filter(r => {
+        if (!q) return true;
+        return (
+          (r.name || '').toLowerCase().includes(q) ||
+          (r.mobile || '').includes(q) ||
+          (r.userId || '').toLowerCase().includes(q) ||
+          (r.workshopId || '').toLowerCase().includes(q) ||
+          (r.address || '').toLowerCase().includes(q)
+        );
+      });
+
+      wrap.innerHTML = list.length
+        ? `<table class="data-table"><thead><tr><th>क्लाइंट नाम</th><th>रजिस्ट्रेशन दि.</th><th>शहर / वर्कशॉप</th><th>User ID</th><th>4-अंक PIN</th><th>ईमेल</th><th>WhatsApp शेयर</th></tr></thead><tbody>
+          ${list
+          .map(r => {
+            const msg = encodeURIComponent(
+              `नमस्ते ${r.name} जी, AI POWER ALBUM पोर्टल लॉगिन विवरण:\nUser ID: ${r.userId}\n4-Digit PIN: ${r.pin}`
+            );
+            const regDtIso = r.regDate || (r.createdAt || '').slice(0, 10);
+            return `<tr>
+                <td><strong>${esc(r.name)}</strong><br><span class="muted-note">${esc(r.clientCity || '')}</span>${r.address && r.address !== r.clientCity ? `<br><span class="muted-note">${esc(r.address)}</span>` : ''}</td>
+                <td>${esc(fmtDateIN(regDtIso) || '-')}</td>
+                <td><span class="badge badge-blue">${esc(r.workshopId || 'WS')}</span> ${esc(r.city)}<br><span class="muted-note">${esc(fmtDateIN(r.date))}</span></td>
+                <td><code>${esc(r.userId)}</code></td>
+                <td><code>${esc(r.pin)}</code></td>
+                <td>${esc(r.email || 'दर्ज नहीं')}</td>
+                <td>${r.mobile ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/91${esc(r.mobile)}?text=${msg}">WhatsApp भेजें</a>` : '<span class="muted-note">मोबाइल नहीं</span>'}</td>
+              </tr>`;
+          }).join('')}
+        </tbody></table>`
+        : '<p class="muted-note">कोई क्लाइंट नहीं मिला।</p>';
+    }
+
+    /* ==========================================================================
+       USER PORTAL, BACKUP SETTINGS, LOGIN & FORGOT PASSWORD
+       ========================================================================== */
+    function renderUserPortalView() {
+      const notLogged = $('portalNotLoggedInBox');
+      const euView = $('endUserPortalView');
+      const dlrView = $('dealerPortalView');
+
+      if (!session || session.role === 'Admin') {
+        notLogged?.classList.remove('hidden');
+        euView?.classList.add('hidden');
+        dlrView?.classList.add('hidden');
+        return;
+      }
+
+      notLogged?.classList.add('hidden');
+      if (session.role === 'End User') {
+        euView?.classList.remove('hidden');
+        dlrView?.classList.add('hidden');
+        const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile);
+        if (!reg) return;
+        if ($('euWelcomeName')) $('euWelcomeName').textContent = 'नमस्ते, ' + reg.name;
+        if ($('euUserIdLabel')) $('euUserIdLabel').textContent = reg.userId;
+        if ($('euPinLabel')) $('euPinLabel').textContent = reg.pin;
+
+        if ($('euBookingsList')) {
+          const ws = getWorkshopById(reg.workshopId);
+          const insts = reg.installmentSchedule || [];
+          const paidTotal = reg.paidAmount !== undefined ? Number(reg.paidAmount) : (reg.purchased ? Number(reg.finalAmount) : 0);
+          const balTotal = reg.balanceAmount !== undefined ? Number(reg.balanceAmount) : 0;
+          const instHtml = insts.length
+            ? `<div class="bn-important-notice mt-10" style="text-align:left;">
+                <strong style="color:#dc2626;">💳 मेरी सॉफ्टवेयर इंस्टॉलमेंट (कुल: ${fmtMoney(reg.finalAmount)} | जमा: ${fmtMoney(paidTotal)} | बकाया: ${fmtMoney(balTotal)})</strong>
+                <div class="bn-due-lines mt-8">
+                  ${insts.map(i => `<div class="bn-due-item" style="color:${i.paid ? '#15803d' : '#dc2626'};"><span>${esc(i.label)} INSTALMENT (${esc(fmtDateIN(i.dueDate))})</span><span>${fmtMoney(i.amount)} ${i.paid ? '✔ जमा' : '⏳ देय'}</span></div>`).join('')}
+                </div>
+                <div class="muted-note" style="margin-top:6px;color:#991b1b;font-weight:700;">⚠️ तय समय में भुगतान न होने पर सॉफ्टवेयर स्वतः बंद हो जाएगा और भुगतान के बाद पुनः चालू हो जाएगा।</div>
+              </div>`
+            : '';
+          $('euBookingsList').innerHTML = `
+          <div class="epass-card">
+            <p><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)} (${esc(modeHindi(ws || reg))})</p>
+            <p><strong>दिनांक व समय:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</p>
+            <p><strong>स्थान:</strong> ${esc(ws ? ws.venue : reg.city)}</p>
+            <p><strong>स्थिति:</strong> ${statusBadge(reg)}</p>
+            <div class="mt-8">
+              <button type="button" class="btn btn-sm btn-primary" data-open-pass="${esc(reg.id)}">🎫 ई-पास खोलें / प्रिंट करें</button>
+            </div>
+            ${instHtml}
+          </div>
+        `;
+        }
+      } else if (session.role === 'Dealer') {
+        euView?.classList.add('hidden');
+        dlrView?.classList.remove('hidden');
+        const d = db.dealers.find(x => x.id === session.id);
+        if (!d) return;
+        if ($('dlrWelcomeName')) $('dlrWelcomeName').textContent = 'नमस्ते, ' + d.name;
+        if ($('dlrIdLabel')) $('dlrIdLabel').textContent = d.userId;
+        if ($('dlrCityLabel')) $('dlrCityLabel').textContent = d.city;
+        if ($('dlrCommLabel')) {
+          $('dlrCommLabel').textContent = d.commType === 'flat' ? fmtMoney(d.commValue) + ' फिक्स' : d.commValue + '%';
+        }
+
+        const mySales = db.registrations.filter(r => r.dealerId === d.id && r.purchased);
+        const earned = mySales.reduce((s, r) => s + (Number(r.commissionAmount) || 0), 0);
+        const paid = db.ledger
+          .filter(l => l.category === 'Dealer' && l.partyId === d.id && l.type === 'Paid')
+          .reduce((s, l) => s + (Number(l.amount) || 0), 0);
+
+        if ($('dlrKpiGrid')) {
+          $('dlrKpiGrid').innerHTML = `
+          <div class="kpi-box blue"><div class="kpi-num">${mySales.length}</div><div class="kpi-lbl">कुल सॉफ्टवेयर सेल</div></div>
+          <div class="kpi-box green"><div class="kpi-num">${fmtMoney(earned)}</div><div class="kpi-lbl">अर्जित कमीशन</div></div>
+          <div class="kpi-box red"><div class="kpi-num">${fmtMoney(paid)}</div><div class="kpi-lbl">कंपनी से प्राप्त</div></div>
+          <div class="kpi-box"><div class="kpi-num">${fmtMoney(earned - paid)}</div><div class="kpi-lbl">बकाया राशि</div></div>
+        `;
+        }
+        if ($('dlrSalesTableWrap')) {
+          $('dlrSalesTableWrap').innerHTML = mySales.length
+            ? `<table class="data-table"><thead><tr><th>ग्राहक</th><th>सेल मूल्य</th><th>कमीशन</th><th>लाइसेंस</th></tr></thead><tbody>
+              ${mySales
+              .map(r => `<tr><td>${esc(r.name)} (${esc(r.mobile)})</td><td>${fmtMoney(r.finalAmount)}</td><td><strong>${fmtMoney(r.commissionAmount)}</strong></td><td><code>${esc(r.licenseKey)}</code></td></tr>`)
+              .join('')}
+            </tbody></table>`
+            : '<p class="muted-note">आपकी कोई सेल अभी दर्ज नहीं है।</p>';
+        }
+      }
+    }
+
+    /* ==========================================================================
+       ZERO-DEPENDENCY EXCEL (.xlsx) + CSV/JSON HEAD-WISE BACKUP & RESTORE
+       ========================================================================== */
+    const MiniXLSX = (function () {
+      const te = new TextEncoder();
+      const td = new TextDecoder('utf-8');
+      const crcTable = new Uint32Array(256);
+      for (let n = 0; n < 256; n++) {
+        let c = n;
+        for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+        crcTable[n] = c >>> 0;
+      }
+
+      function crc32(bytes) {
+        let c = 0xffffffff;
+        for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+        return (c ^ 0xffffffff) >>> 0;
+      }
+
+      function xmlEsc(str) {
+        return String(str ?? '')
+          .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&apos;');
+      }
+
+      function colName(idx) {
+        let n = idx + 1;
+        let out = '';
+        while (n > 0) {
+          const rem = (n - 1) % 26;
+          out = String.fromCharCode(65 + rem) + out;
+          n = Math.floor((n - 1) / 26);
+        }
+        return out;
+      }
+
+      function colIdxFromRef(ref) {
+        const m = String(ref || '').match(/^([A-Z]+)/i);
+        if (!m) return -1;
+        const s = m[1].toUpperCase();
+        let idx = 0;
+        for (let i = 0; i < s.length; i++) idx = idx * 26 + (s.charCodeAt(i) - 64);
+        return idx - 1;
+      }
+
+      function sanitizeSheetNames(sheets) {
+        const used = new Set();
+        return sheets.map((s, i) => {
+          let base = String(s.name || ('Sheet' + (i + 1))).replace(/[:\\/?*\[\]]/g, '_').trim() || ('Sheet' + (i + 1));
+          if (base.length > 31) base = base.slice(0, 31);
+          let name = base;
+          let n = 2;
+          while (used.has(name.toLowerCase())) {
+            const suffix = '_' + n++;
+            name = base.slice(0, 31 - suffix.length) + suffix;
+          }
+          used.add(name.toLowerCase());
+          return Object.assign({}, s, { safeName: name });
+        });
+      }
+
+      function buildWorksheetXml(headers, rows) {
+        const safeHeaders = headers && headers.length ? headers : ['Value'];
+        const allRows = [safeHeaders, ...(rows || [])];
+        const colWidths = safeHeaders.map((h, ci) => {
+          let maxLen = String(h ?? '').length;
+          const cap = Math.min(allRows.length, 100);
+          for (let ri = 1; ri < cap; ri++) {
+            const v = allRows[ri] && allRows[ri][ci];
+            const len = String(v ?? '').length;
+            if (len > maxLen) maxLen = len;
+          }
+          return Math.max(11, Math.min(44, maxLen + 3));
+        });
+
+        const colsXml = '<cols>' + colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+        const rowsXml = allRows.map((row, ri) => {
+          const rNum = ri + 1;
+          const styleId = ri === 0 ? '1' : '0';
+          const cellsXml = safeHeaders.map((_, ci) => {
+            const val = row ? row[ci] : '';
+            const ref = colName(ci) + rNum;
+            if (ri > 0 && typeof val === 'number' && Number.isFinite(val)) {
+              return `<c r="${ref}" s="0"><v>${val}</v></c>`;
+            }
+            if (ri > 0 && typeof val === 'boolean') {
+              return `<c r="${ref}" t="b" s="0"><v>${val ? 1 : 0}</v></c>`;
+            }
+            const strVal = val === null || val === undefined ? '' : String(val);
+            return `<c r="${ref}" t="inlineStr" s="${styleId}"><is><t xml:space="preserve">${xmlEsc(strVal)}</t></is></c>`;
+          }).join('');
+          return `<row r="${rNum}">${cellsXml}</row>`;
+        }).join('');
+
+        return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          colsXml + '<sheetData>' + rowsXml + '</sheetData></worksheet>';
+      }
+
+      function buildZip(entries) {
+        const now = new Date();
+        const dosTime = ((now.getHours() & 0x1f) << 11) | ((now.getMinutes() & 0x3f) << 5) | ((now.getSeconds() >> 1) & 0x1f);
+        const dosDate = (((Math.max(1980, now.getFullYear()) - 1980) & 0x7f) << 9) | (((now.getMonth() + 1) & 0x0f) << 5) | (now.getDate() & 0x1f);
+        const parts = [];
+        const central = [];
+        let offset = 0;
+
+        entries.forEach(entry => {
+          const nameBytes = te.encode(entry.name);
+          const dataBytes = typeof entry.data === 'string' ? te.encode(entry.data) : entry.data;
+          const crc = crc32(dataBytes);
+          const len = dataBytes.length;
+
+          const lfh = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(lfh.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true);
+          lv.setUint16(8, 0, true);
+          lv.setUint16(10, dosTime, true);
+          lv.setUint16(12, dosDate, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, len, true);
+          lv.setUint32(22, len, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          lfh.set(nameBytes, 30);
+
+          parts.push(lfh, dataBytes);
+
+          const cdh = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(cdh.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, dosTime, true);
+          cv.setUint16(14, dosDate, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, len, true);
+          cv.setUint32(24, len, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          cdh.set(nameBytes, 46);
+          central.push(cdh);
+
+          offset += lfh.length + len;
+        });
+
+        const cdStart = offset;
+        let cdSize = 0;
+        central.forEach(c => { parts.push(c); cdSize += c.length; });
+
+        const eocd = new Uint8Array(22);
+        const ev = new DataView(eocd.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, entries.length, true);
+        ev.setUint16(10, entries.length, true);
+        ev.setUint32(12, cdSize, true);
+        ev.setUint32(16, cdStart, true);
+        ev.setUint16(20, 0, true);
+        parts.push(eocd);
+
+        const total = cdStart + cdSize + 22;
+        const out = new Uint8Array(total);
+        let pos = 0;
+        parts.forEach(p => { out.set(p, pos); pos += p.length; });
+        return out;
+      }
+
+      function buildXlsxBlob(rawSheets) {
+        const sheets = sanitizeSheetNames(rawSheets && rawSheets.length ? rawSheets : [{ name: 'Data', headers: ['Info'], rows: [] }]);
+        const overrides = sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
+        const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>' +
+          '<Default Extension="xml" ContentType="application/xml"/>' +
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+          '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>' +
+          overrides + '</Types>';
+
+        const rootRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>' +
+          '</Relationships>';
+
+        const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+          `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+          '</Relationships>';
+
+        const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
+          sheets.map((s, i) => `<sheet name="${xmlEsc(s.safeName)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
+          '</sheets></workbook>';
+
+        const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+          '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+          '<fonts count="2"><font><sz val="11"/><color rgb="FF0F172A"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>' +
+          '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF1D4ED8"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+          '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFCBD5E1"/></left><right style="thin"><color rgb="FFCBD5E1"/></right><top style="thin"><color rgb="FFCBD5E1"/></top><bottom style="thin"><color rgb="FFCBD5E1"/></bottom><diagonal/></border></borders>' +
+          '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+          '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/></cellXfs>' +
+          '</styleSheet>';
+
+        const entries = [
+          { name: '[Content_Types].xml', data: contentTypes },
+          { name: '_rels/.rels', data: rootRels },
+          { name: 'xl/workbook.xml', data: workbookXml },
+          { name: 'xl/_rels/workbook.xml.rels', data: wbRels },
+          { name: 'xl/styles.xml', data: stylesXml }
+        ];
+        sheets.forEach((s, i) => {
+          entries.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: buildWorksheetXml(s.headers, s.rows) });
+        });
+
+        const zipBytes = buildZip(entries);
+        return new Blob([zipBytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      }
+
+      async function unzipEntries(buffer) {
+        const bytes = new Uint8Array(buffer);
+        const dv = new DataView(buffer);
+        let eocdPos = -1;
+        const minPos = Math.max(0, bytes.length - 65558);
+        for (let i = bytes.length - 22; i >= minPos; i--) {
+          if (dv.getUint32(i, true) === 0x06054b50) { eocdPos = i; break; }
+        }
+        if (eocdPos < 0) throw new Error('अमान्य XLSX / ZIP फ़ाइल संरचना।');
+
+        const cdCount = dv.getUint16(eocdPos + 10, true);
+        let pos = dv.getUint32(eocdPos + 16, true);
+        const files = {};
+
+        for (let i = 0; i < cdCount; i++) {
+          if (pos + 46 > bytes.length || dv.getUint32(pos, true) !== 0x02014b50) break;
+          const method = dv.getUint16(pos + 10, true);
+          const compSize = dv.getUint32(pos + 20, true);
+          const fnameLen = dv.getUint16(pos + 28, true);
+          const extraLen = dv.getUint16(pos + 30, true);
+          const cmtLen = dv.getUint16(pos + 32, true);
+          const lfhOffset = dv.getUint32(pos + 42, true);
+          const fname = td.decode(bytes.subarray(pos + 46, pos + 46 + fnameLen));
+          pos += 46 + fnameLen + extraLen + cmtLen;
+
+          if (lfhOffset + 30 <= bytes.length && dv.getUint32(lfhOffset, true) === 0x04034b50) {
+            const lfNameLen = dv.getUint16(lfhOffset + 26, true);
+            const lfExtraLen = dv.getUint16(lfhOffset + 28, true);
+            const dataStart = lfhOffset + 30 + lfNameLen + lfExtraLen;
+            const rawSlice = bytes.subarray(dataStart, dataStart + compSize);
+            let outBytes;
+            if (method === 0) {
+              outBytes = rawSlice;
+            } else if (method === 8) {
+              if (typeof DecompressionStream === 'undefined') {
+                throw new Error('यह ब्राउज़र DEFLATE XLSX डिकम्प्रेशन सपोर्ट नहीं करता।');
+              }
+              const ds = new DecompressionStream('deflate-raw');
+              const decompBuf = await new Response(new Blob([rawSlice]).stream().pipeThrough(ds)).arrayBuffer();
+              outBytes = new Uint8Array(decompBuf);
+            } else {
+              continue;
+            }
+            files[fname.replace(/^\/+/, '')] = td.decode(outBytes);
+          }
+        }
+        return files;
+      }
+
+      function parseXml(xmlText) {
+        return new DOMParser().parseFromString(xmlText, 'text/xml');
+      }
+
+      async function parseXlsxBuffer(buffer) {
+        const files = await unzipEntries(buffer);
+        const sharedStrings = [];
+        if (files['xl/sharedStrings.xml']) {
+          const ssDoc = parseXml(files['xl/sharedStrings.xml']);
+          ssDoc.querySelectorAll('si').forEach(si => {
+            const parts = [];
+            si.querySelectorAll('t').forEach(t => parts.push(t.textContent || ''));
+            sharedStrings.push(parts.join(''));
+          });
+        }
+
+        const relMap = {};
+        if (files['xl/_rels/workbook.xml.rels']) {
+          const relDoc = parseXml(files['xl/_rels/workbook.xml.rels']);
+          relDoc.querySelectorAll('Relationship').forEach(rel => {
+            const id = rel.getAttribute('Id');
+            let target = (rel.getAttribute('Target') || '').replace(/^\/+/, '');
+            if (target && !target.startsWith('xl/')) target = 'xl/' + target;
+            if (id && target) relMap[id] = target;
+          });
+        }
+
+        const sheetsOut = {};
+        const wbXml = files['xl/workbook.xml'];
+        const sheetDescriptors = [];
+        if (wbXml) {
+          const wbDoc = parseXml(wbXml);
+          wbDoc.querySelectorAll('sheet').forEach((sh, idx) => {
+            const name = sh.getAttribute('name') || ('Sheet' + (idx + 1));
+            const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
+            const target = (rid && relMap[rid]) || `xl/worksheets/sheet${idx + 1}.xml`;
+            sheetDescriptors.push({ name, target });
+          });
+        }
+
+        sheetDescriptors.forEach(desc => {
+          const xml = files[desc.target];
+          if (!xml) return;
+          const doc = parseXml(xml);
+          const matrix = [];
+          doc.querySelectorAll('sheetData > row').forEach(rowEl => {
+            const rowArr = [];
+            let fallbackIdx = 0;
+            rowEl.querySelectorAll('c').forEach(cEl => {
+              const refIdx = colIdxFromRef(cEl.getAttribute('r'));
+              const ci = refIdx >= 0 ? refIdx : fallbackIdx;
+              fallbackIdx = ci + 1;
+              const t = cEl.getAttribute('t') || '';
+              let val = '';
+              if (t === 's') {
+                const v = cEl.querySelector('v');
+                val = v ? (sharedStrings[Number(v.textContent)] ?? '') : '';
+              } else if (t === 'inlineStr') {
+                const ts = [];
+                cEl.querySelectorAll('is t').forEach(tNode => ts.push(tNode.textContent || ''));
+                val = ts.join('');
+              } else if (t === 'b') {
+                const v = cEl.querySelector('v');
+                val = v ? (v.textContent === '1' || v.textContent === 'true') : false;
+              } else if (t === 'str' || t === 'e') {
+                const v = cEl.querySelector('v');
+                val = v ? (v.textContent || '') : '';
+              } else {
+                const v = cEl.querySelector('v');
+                if (v && v.textContent !== '') {
+                  const num = Number(v.textContent);
+                  val = Number.isFinite(num) ? num : v.textContent;
+                }
+              }
+              rowArr[ci] = val;
+            });
+            matrix.push(rowArr);
+          });
+
+          if (!matrix.length) {
+            sheetsOut[desc.name] = { headers: [], records: [] };
+            return;
+          }
+          const headers = (matrix[0] || []).map(h => String(h ?? '').trim());
+          const records = [];
+          for (let r = 1; r < matrix.length; r++) {
+            const row = matrix[r] || [];
+            const obj = {};
+            let hasAny = false;
+            headers.forEach((h, ci) => {
+              if (!h) return;
+              const v = row[ci] !== undefined ? row[ci] : '';
+              if (v !== '' && v !== null && v !== undefined) hasAny = true;
+              obj[h] = v;
+            });
+            if (hasAny) records.push(obj);
+          }
+          sheetsOut[desc.name] = { headers, records };
+        });
+
+        return sheetsOut;
+      }
+
+      function parseCsvText(text) {
+        const clean = String(text || '').replace(/^\uFEFF/, '');
+        const rows = [];
+        let row = [];
+        let field = '';
+        let inQuotes = false;
+        for (let i = 0; i < clean.length; i++) {
+          const ch = clean[i];
+          if (inQuotes) {
+            if (ch === '"' && clean[i + 1] === '"') {
+              field += '"';
+              i++;
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              field += ch;
+            }
+          } else if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r' || ch === '\n') {
+            if (ch === '\r' && clean[i + 1] === '\n') i++;
+            row.push(field);
+            if (row.some(c => c !== '')) rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+        row.push(field);
+        if (row.some(c => c !== '')) rows.push(row);
+        if (!rows.length) return { Sheet1: { headers: [], records: [] } };
+        const headers = rows[0].map(h => String(h || '').trim());
+        const records = rows.slice(1).map(r => {
+          const obj = {};
+          headers.forEach((h, ci) => { if (h) obj[h] = r[ci] ?? ''; });
+          return obj;
+        });
+        return { Sheet1: { headers, records } };
+      }
+
+      return { buildXlsxBlob, parseXlsxBuffer, parseCsvText };
+    })();
+
+    function normalizeExcelDate(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        if (val > 25000 && val < 75000) {
+          const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+          return dt.toISOString().slice(0, 10);
+        }
+        return String(val);
+      }
+      const s = String(val).trim();
+      if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+      const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
+      if (dmy) return `${dmy[3]}-${dmy[2]}-${dmy[1]}`;
+      return s.slice(0, 10);
+    }
+
+    function normalizeExcelDateTime(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (typeof val === 'number' && Number.isFinite(val) && val > 25000 && val < 75000) {
+        const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
+        return dt.toISOString().slice(0, 19);
+      }
+      const iso = normalizeExcelDate(val);
+      return iso ? iso + 'T10:00:00' : '';
+    }
+
+    function toBoolVal(val) {
+      if (typeof val === 'boolean') return val;
+      const s = String(val ?? '').trim().toUpperCase();
+      return s === 'TRUE' || s === 'YES' || s === '1' || s === 'हाँ';
+    }
+
+    function toNumVal(val, fallback = 0) {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function safeJsonParse(str, fallback) {
+      if (!str || typeof str !== 'string') return fallback;
+      try {
+        return JSON.parse(str);
+      } catch (e) {
+        return fallback;
+      }
+    }
+
+    function computeRangeBounds(mode, fromVal, toVal) {
+      const todayIso = getTodayIsoLocal();
+      const [y, m] = todayIso.split('-').map(Number);
+      if (mode === 'fy') {
+        const fyStartYear = m >= 4 ? y : (y - 1);
+        const from = `${fyStartYear}-04-01`;
+        const to = `${fyStartYear + 1}-03-31`;
+        const enRange = `FY ${fyStartYear}-${String(fyStartYear + 1).slice(-2)} (${fmtDateIN(from)} to ${fmtDateIN(to)})`;
+        return { mode, from, to, label: `FY ${fyStartYear}-${String(fyStartYear + 1).slice(-2)} (${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: enRange };
+      }
+      if (mode === 'this_month') {
+        const from = `${y}-${String(m).padStart(2, '0')}-01`;
+        const lastDay = new Date(y, m, 0).getDate();
+        const to = `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        return { mode, from, to, label: `इस माह (${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: `This Month (${fmtDateIN(from)} to ${fmtDateIN(to)})` };
+      }
+      if (mode === 'last_month') {
+        const dt = new Date(y, m - 2, 1);
+        const ly = dt.getFullYear();
+        const lm = dt.getMonth() + 1;
+        const from = `${ly}-${String(lm).padStart(2, '0')}-01`;
+        const lastDay = new Date(ly, lm, 0).getDate();
+        const to = `${ly}-${String(lm).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+        return { mode, from, to, label: `पिछला माह (${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: `Last Month (${fmtDateIN(from)} to ${fmtDateIN(to)})` };
+      }
+      if (mode === 'custom') {
+        const from = fromVal || '';
+        const to = toVal || '';
+        const lbl = (from || to)
+          ? `${from ? fmtDateIN(from) : 'शुरू'} से ${to ? fmtDateIN(to) : 'आज'}`
+          : 'कस्टम डेट रेंज';
+        const enLbl = (from || to)
+          ? `${from ? fmtDateIN(from) : 'Start'} to ${to ? fmtDateIN(to) : 'Today'}`
+          : 'Custom Date Range';
+        return { mode, from, to, label: lbl, enLabel: enLbl };
+      }
+      return { mode: 'all', from: '', to: '', label: 'सभी डेटा (All Time)', enLabel: 'All Time' };
+    }
+
+    function getBackupDateBounds(context) {
+      if (context === 'del') {
+        return computeRangeBounds(delRangeMode, $('delDateFrom')?.value, $('delDateTo')?.value);
+      }
+      if (context === 'res') {
+        return computeRangeBounds($('resDateRangeMode')?.value || 'all', $('resDateFrom')?.value, $('resDateTo')?.value);
+      }
+      return computeRangeBounds(bkRangeMode, $('bkDateFrom')?.value, $('bkDateTo')?.value);
+    }
+
+    function getRecordIsoDate(headKey, item) {
+      if (!item || typeof item !== 'object') return '';
+      if (headKey === 'sales') {
+        return normalizeExcelDate(item.saleDate || (item.checkinAt || '').slice(0, 10) || (item.createdAt || '').slice(0, 10) || item.date);
+      }
+      if (headKey === 'registrations') {
+        return normalizeExcelDate(item.regDate || (item.createdAt || '').slice(0, 10) || item.date);
+      }
+      if (headKey === 'tokenBookings' || headKey === 'helpRequests') {
+        return normalizeExcelDate(item.date || (item.createdAt || '').slice(0, 10));
+      }
+      return normalizeExcelDate(item.date || (item.createdAt || '').slice(0, 10));
+    }
+
+    function dateMatchesBounds(isoDate, bounds) {
+      if (!bounds || bounds.mode === 'all') return true;
+      if (!isoDate) return false;
+      if (bounds.from && isoDate < bounds.from) return false;
+      if (bounds.to && isoDate > bounds.to) return false;
+      return true;
+    }
+
+    function filterListByBounds(headKey, list, bounds) {
+      const arr = Array.isArray(list) ? list : [];
+      if (!bounds || bounds.mode === 'all') return arr;
+      return arr.filter(item => dateMatchesBounds(getRecordIsoDate(headKey, item), bounds));
+    }
+
+    function mergeOrReplaceArray(existingArr, importedArr, bounds, mode, datedHeadKey, matchFn) {
+      const base = Array.isArray(existingArr) ? existingArr.slice() : [];
+      const incoming = Array.isArray(importedArr) ? importedArr : [];
+      if (mode === 'replace') {
+        if (!datedHeadKey || !bounds || bounds.mode === 'all') {
+          return incoming;
+        }
+        const kept = base.filter(x => !dateMatchesBounds(getRecordIsoDate(datedHeadKey, x), bounds));
+        return kept.concat(incoming);
+      }
+      incoming.forEach(inc => {
+        const idx = base.findIndex(cur => matchFn(cur, inc));
+        if (idx >= 0) base[idx] = Object.assign({}, base[idx], inc);
+        else base.push(inc);
+      });
+      return base;
+    }
+
+    const PERM_EN_MAP = {
+      view_dashboard: 'Dashboard View',
+      view_software: 'Software Info & Pricing',
+      view_workshops: 'Workshop & Master Class List',
+      view_registration: 'Online Registration Form',
+      view_add_user: 'Add Member / Admin Booking',
+      view_help: 'Help / Request / Suggestion',
+      view_attendance: 'Attendance / Geo Check-in',
+      view_tx_sale: 'Transaction: Software Sale',
+      view_tx_received: 'Transaction: Money Received / Paid',
+      view_tx_expense: 'Transaction: Workshop Expense Entry',
+      view_tx_staff: 'Transaction: Staff Payment',
+      view_m_category: 'Master: Workshop Category (On/Off)',
+      view_m_workshop: 'Master: Workshop & Master Class',
+      view_m_exphead: 'Master: Expense Head',
+      view_m_price: 'Master: Pricing & Offers',
+      view_m_dealer: 'Master: Dealer',
+      view_m_developer: 'Master: Developer',
+      view_m_partner: 'Master: Promoter Share %',
+      view_m_staff: 'Master: Staff',
+      view_m_admin: 'Master: Admin Users',
+      view_m_permissions: 'Master: Role Permissions',
+      view_r_workshop: 'Report: Workshop & Master Class Report',
+      view_r_staff: 'Report: Staff Report',
+      view_r_financial: 'Report: Financial Position & Share',
+      view_r_ledger: 'Report: Dealer & Promoter Ledger',
+      view_r_credentials: 'Report: Client User ID & PIN List',
+      view_user: 'My User / My Portal',
+      view_backup: 'Backup & System Settings',
+      eu_view_pass: 'End User Portal: View Pass Card',
+      eu_view_software: 'End User Portal: Change PIN Card',
+      eu_change_pin: 'End User Portal: Change PIN',
+      dlr_view_sales: 'Dealer Portal: View Sales & Commission',
+      dlr_view_ledger: 'Dealer Portal: View Ledger',
+      dlr_change_pass: 'Dealer Portal: Change Password',
+      manage_installments: 'Installment Configuration Permission',
+      view_dash_carousel: 'Dashboard Slides Master Switch',
+      dash_slide_features: 'Dashboard: Special Features',
+      dash_slide_benefits: 'Dashboard: Software Benefits',
+      dash_slide_mrp: 'Dashboard/Pricing: Software MRP',
+      dash_slide_launching: 'Dashboard/Pricing: Software Launching Offer',
+      dash_slide_ws_offer: 'Dashboard/Pricing: Workshop Day Special Offer'
+    };
+
+    const BACKUP_HEAD_DEFS = [
+      // ---- 1. TRANSACTIONS ----
+      {
+        key: 'sales',
+        group: 'tx',
+        sheetName: 'Software_Sales',
+        aliases: ['software_sales', 'sales', 'sale', 'tx_sale'],
+        enLabel: 'Software Sales',
+        label: '💰 सॉफ्टवेयर सेल (Sales)',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('sales', db.registrations.filter(r => r.purchased), bounds);
+          const headers = ['ID', 'SaleDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'Email', 'Studio', 'WorkshopID', 'Mode', 'WorkshopCity', 'Purchased', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'UtrNo', 'DealerID', 'DealerName', 'CommissionAmount', 'LicenseKey', 'AppliedOfferTitle', 'Note', 'InstallmentScheduleJSON'];
+          const rows = list.map(r => {
+            const d = db.dealers.find(x => x.id === r.dealerId);
+            return [
+              r.id || '', getRecordIsoDate('sales', r), r.name || '', r.mobile || '', r.clientCity || '', r.address || '',
+              r.email || '', r.studio || '', r.workshopId || '', r.mode || '', r.city || '',
+              true, Number(r.finalAmount) || 0,
+              r.paidAmount !== undefined ? Number(r.paidAmount) : Number(r.finalAmount) || 0,
+              Number(r.balanceAmount) || 0, r.payMode || '', r.utrNo || '', r.dealerId || '',
+              d ? d.name : 'Direct Company', Number(r.commissionAmount) || 0, r.licenseKey || '',
+              r.appliedOfferTitle || '', r.note || '',
+              r.installmentSchedule ? JSON.stringify(r.installmentSchedule) : ''
+            ];
+          });
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => {
+            const mobile = String(rec.Mobile || '').replace(/\D/g, '').slice(-10);
+            const id = String(rec.ID || '').trim() || ('REG-' + Date.now() + '-' + i);
+            const saleDate = normalizeExcelDate(rec.SaleDate) || getTodayIsoLocal();
+            const finalAmount = toNumVal(rec.FinalAmount, 0);
+            const paidAmount = rec.PaidAmount !== '' && rec.PaidAmount !== undefined ? toNumVal(rec.PaidAmount, finalAmount) : finalAmount;
+            const balanceAmount = rec.BalanceAmount !== '' && rec.BalanceAmount !== undefined ? toNumVal(rec.BalanceAmount, Math.max(0, finalAmount - paidAmount)) : Math.max(0, finalAmount - paidAmount);
+            return {
+              id,
+              name: String(rec.Name || 'Customer').trim(),
+              mobile,
+              clientCity: String(rec.ClientCity || '').trim(),
+              address: String(rec.Address || '').trim(),
+              email: String(rec.Email || '').trim(),
+              studio: String(rec.Studio || '').trim(),
+              workshopId: String(rec.WorkshopID || '').trim(),
+              mode: String(rec.Mode || 'Offline').trim(),
+              city: String(rec.WorkshopCity || rec.ClientCity || '').trim(),
+              date: saleDate,
+              saleDate,
+              userId: mobile || id,
+              pin: gen4DigitPin(),
+              status: 'Attended',
+              purchased: rec.Purchased !== undefined && rec.Purchased !== '' ? toBoolVal(rec.Purchased) : true,
+              finalAmount,
+              paidAmount,
+              balanceAmount,
+              payMode: String(rec.PayMode || 'UPI').trim(),
+              utrNo: String(rec.UtrNo || '').trim(),
+              dealerId: String(rec.DealerID || '').trim(),
+              commissionAmount: toNumVal(rec.CommissionAmount, 0),
+              licenseKey: String(rec.LicenseKey || '').trim(),
+              appliedOfferTitle: String(rec.AppliedOfferTitle || '').trim(),
+              note: String(rec.Note || '').trim(),
+              installmentSchedule: safeJsonParse(rec.InstallmentScheduleJSON, []),
+              createdAt: saleDate + 'T10:00:00'
+            };
+          });
+          const filtered = filterListByBounds('sales', mapped, bounds);
+          if (mode === 'replace') {
+            db.registrations = db.registrations.filter(r => !r.purchased || (bounds.mode !== 'all' && !dateMatchesBounds(getRecordIsoDate('sales', r), bounds)));
+            filtered.forEach(item => db.registrations.push(item));
+          } else {
+            filtered.forEach(item => {
+              const idx = db.registrations.findIndex(x => (item.id && x.id === item.id) || (item.mobile && x.mobile === item.mobile));
+              if (idx >= 0) db.registrations[idx] = Object.assign({}, db.registrations[idx], item, { pin: db.registrations[idx].pin || item.pin });
+              else db.registrations.push(item);
+            });
+          }
+          return filtered.length;
+        }
+      },
+      {
+        key: 'registrations',
+        group: 'tx',
+        sheetName: 'Registrations',
+        aliases: ['registrations', 'registration', 'clients', 'regs'],
+        enLabel: 'Registrations & Attendance',
+        label: '📝 रजिस्ट्रेशन व उपस्थिति',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('registrations', db.registrations, bounds);
+          const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
+          const rows = list.map(r => {
+            const ws = getWorkshopById(r.workshopId);
+            return [
+              r.id || '', normalizeExcelDate(r.regDate || r.createdAt), r.name || '', r.mobile || '', r.clientCity || '', r.address || '', r.email || '', r.studio || '', r.businessType || '',
+              r.workshopId || '', ws ? ws.title : '', r.mode || '', r.city || '', r.date || '', r.time || '',
+              r.userId || r.mobile || '', r.pin || '', r.status || 'Registered', r.attendanceMethod || '',
+              r.checkinAt || '', !!r.purchased, Number(r.finalAmount) || 0,
+              r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) || 0 : 0),
+              Number(r.balanceAmount) || 0, r.payMode || '', r.dealerId || '', Number(r.commissionAmount) || 0,
+              r.licenseKey || '', r.rescheduledFrom || '', r.note || '', r.createdAt || '',
+              r.installmentSchedule ? JSON.stringify(r.installmentSchedule) : ''
+            ];
+          });
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => {
+            const rawMob = rec.Mobile ?? rec['Mobile Number'] ?? rec['WhatsApp Number'] ?? rec['WhatsApp'] ?? rec.Phone ?? '';
+            const mobile = String(rawMob).replace(/\D/g, '').slice(-10);
+            const id = String(rec.ID || '').trim() || ('REG-' + Date.now() + '-' + i);
+            const wsDate = normalizeExcelDate(rec.WorkshopDate || rec.Date) || '2026-11-19';
+            const rawRegDt = rec.RegisteredDate || rec['regstration date & time'] || rec['Ragistration date & time'] || rec['Registration date & time'] || rec.Timestamp || rec.CreatedAt || '';
+            const regDate = normalizeExcelDate(rawRegDt) || wsDate || getTodayIsoLocal();
+            const createdRaw = String(rec.CreatedAt || '').trim();
+            const createdAt = createdRaw || normalizeExcelDateTime(rawRegDt) || (regDate ? regDate + 'T10:00:00' : new Date().toISOString());
+            const purchased = toBoolVal(rec.Purchased);
+            const finalAmount = toNumVal(rec.FinalAmount, 0);
+            const cityVal = String(rec.ClientCity || rec['Your City / Village'] || rec.CITY || rec.City || '').trim();
+            const addrVal = String(rec.Address || rec.ADDRESS || cityVal || '').trim();
+            const bizVal = String(rec.BusinessType || rec['BUSSINESS TYPE'] || rec['bussinass type'] || rec['Business Type'] || '').trim();
+            return {
+              id,
+              regDate,
+              name: String(rec.Name || rec.NAME || rec['Full Name'] || '').trim(),
+              mobile,
+              clientCity: cityVal,
+              address: addrVal,
+              email: String(rec.Email || '').trim(),
+              studio: String(rec.Studio || '').trim(),
+              businessType: bizVal,
+              workshopId: String(rec.WorkshopID || 'WS-101').trim(),
+              mode: String(rec.Mode || 'Offline').trim(),
+              city: String(rec.WorkshopCity || 'BILASPUR (C.G.)').trim(),
+              date: wsDate,
+              time: String(rec.Time || '11:00 AM - 03:00 PM').trim(),
+              userId: String(rec.UserID || mobile || id).trim(),
+              pin: String(rec.PIN || gen4DigitPin()).trim(),
+              status: String(rec.Status || 'Registered').trim(),
+              attendanceMethod: String(rec.AttendanceMethod || '').trim(),
+              checkinAt: String(rec.CheckinAt || '').trim(),
+              purchased,
+              finalAmount,
+              paidAmount: rec.PaidAmount !== '' && rec.PaidAmount !== undefined ? toNumVal(rec.PaidAmount, finalAmount) : (purchased ? finalAmount : 0),
+              balanceAmount: toNumVal(rec.BalanceAmount, 0),
+              payMode: String(rec.PayMode || '').trim(),
+              dealerId: String(rec.DealerID || '').trim(),
+              commissionAmount: toNumVal(rec.CommissionAmount, 0),
+              licenseKey: String(rec.LicenseKey || '').trim(),
+              rescheduledFrom: String(rec.RescheduledFrom || '').trim(),
+              note: String(rec.Note || '').trim(),
+              createdAt,
+              installmentSchedule: safeJsonParse(rec.InstallmentScheduleJSON, [])
+            };
+          });
+          const filtered = filterListByBounds('registrations', mapped, bounds);
+          db.registrations = mergeOrReplaceArray(
+            db.registrations,
+            filtered,
+            bounds,
+            mode,
+            'registrations',
+            (cur, inc) => (inc.id && cur.id === inc.id) || (inc.mobile && cur.mobile === inc.mobile)
+          );
+          return filtered.length;
+        }
+      },
+      {
+        key: 'tokenBookings',
+        group: 'tx',
+        sheetName: 'Token_Bookings',
+        aliases: ['token_bookings', 'tokenbookings', 'bookings'],
+        enLabel: 'Token Bookings',
+        label: '🎫 टोकन मनी बुकिंग',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('tokenBookings', db.tokenBookings, bounds);
+          const headers = ['ID', 'Date', 'Name', 'Mobile', 'City', 'WorkshopID', 'OfferType', 'TotalPrice', 'TokenAmount', 'BalanceAmount', 'PayMode', 'UtrNo', 'Installments', 'InstallmentDurationDays', 'Status', 'CreatedAt', 'RawJSON'];
+          const rows = list.map(b => [
+            b.id || '', normalizeExcelDate(b.date || b.createdAt), b.name || '', b.mobile || '', b.city || '',
+            b.workshopId || '', b.offerType || '', Number(b.totalPrice) || 0, Number(b.tokenAmount) || 0,
+            Number(b.balanceAmount) || 0, b.payMode || '', b.utrNo || '', Number(b.installmentCount) || 1,
+            Number(b.installmentDurationDays) || 30, b.status || 'Confirmed', b.createdAt || '', JSON.stringify(b)
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => {
+            const raw = safeJsonParse(rec.RawJSON, null);
+            if (raw && typeof raw === 'object') return raw;
+            const date = normalizeExcelDate(rec.Date) || getTodayIsoLocal();
+            return {
+              id: String(rec.ID || ('TB-' + Date.now() + '-' + i)).trim(),
+              date,
+              name: String(rec.Name || '').trim(),
+              mobile: String(rec.Mobile || '').replace(/\D/g, '').slice(-10),
+              city: String(rec.City || '').trim(),
+              workshopId: String(rec.WorkshopID || '').trim(),
+              offerType: String(rec.OfferType || '').trim(),
+              totalPrice: toNumVal(rec.TotalPrice, 0),
+              tokenAmount: toNumVal(rec.TokenAmount, 0),
+              balanceAmount: toNumVal(rec.BalanceAmount, 0),
+              payMode: String(rec.PayMode || 'UPI').trim(),
+              utrNo: String(rec.UtrNo || '').trim(),
+              installmentCount: toNumVal(rec.Installments, 1),
+              installmentDurationDays: toNumVal(rec.InstallmentDurationDays, 30),
+              status: String(rec.Status || 'Confirmed').trim(),
+              createdAt: String(rec.CreatedAt || (date + 'T10:00:00')).trim()
+            };
+          });
+          const filtered = filterListByBounds('tokenBookings', mapped, bounds);
+          db.tokenBookings = mergeOrReplaceArray(db.tokenBookings, filtered, bounds, mode, 'tokenBookings', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
+        key: 'ledger',
+        group: 'tx',
+        sheetName: 'Money_Received_Ledger',
+        aliases: ['money_received_ledger', 'ledger', 'received', 'tx_received'],
+        enLabel: 'Money Received & Ledger',
+        label: '💵 पेमेंट प्राप्त / हिसाब',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('ledger', db.ledger, bounds);
+          const headers = ['ID', 'Date', 'Category', 'PartyID', 'PartyName', 'Type', 'Amount', 'Mode', 'Note'];
+          const rows = list.map(l => [
+            l.id || '', l.date || '', l.category || '', l.partyId || '', l.partyName || '',
+            l.type || 'Received', Number(l.amount) || 0, l.mode || '', l.note || ''
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('LED-' + Date.now() + '-' + i)).trim(),
+            date: normalizeExcelDate(rec.Date) || getTodayIsoLocal(),
+            category: String(rec.Category || 'Dealer').trim(),
+            partyId: String(rec.PartyID || 'GENERAL').trim(),
+            partyName: String(rec.PartyName || '').trim(),
+            type: String(rec.Type || 'Received').trim(),
+            amount: toNumVal(rec.Amount, 0),
+            mode: String(rec.Mode || 'UPI').trim(),
+            note: String(rec.Note || '').trim()
+          }));
+          const filtered = filterListByBounds('ledger', mapped, bounds);
+          db.ledger = mergeOrReplaceArray(db.ledger, filtered, bounds, mode, 'ledger', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
+        key: 'expenses',
+        group: 'tx',
+        sheetName: 'Expenses',
+        aliases: ['expenses', 'expense', 'tx_expense'],
+        enLabel: 'Expenses',
+        label: '🧾 खर्चा एंट्री (Expense)',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('expenses', db.expenses, bounds);
+          const headers = ['ID', 'Date', 'WorkshopID', 'WorkshopCity', 'HeadID', 'ExpenseHeadName', 'Amount', 'PaidBy', 'Note'];
+          const rows = list.map(ex => {
+            const ws = getWorkshopById(ex.workshopId);
+            const hd = db.expenseHeads.find(h => h.id === ex.headId);
+            return [
+              ex.id || '', ex.date || '', ex.workshopId || '', ws ? ws.city : '',
+              ex.headId || '', hd ? hd.name : '', Number(ex.amount) || 0, ex.paidBy || '', ex.note || ''
+            ];
+          });
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('EXP-' + Date.now() + '-' + i)).trim(),
+            date: normalizeExcelDate(rec.Date) || getTodayIsoLocal(),
+            workshopId: String(rec.WorkshopID || '').trim(),
+            headId: String(rec.HeadID || '').trim(),
+            amount: toNumVal(rec.Amount, 0),
+            paidBy: String(rec.PaidBy || 'Cash').trim(),
+            note: String(rec.Note || '').trim()
+          }));
+          const filtered = filterListByBounds('expenses', mapped, bounds);
+          db.expenses = mergeOrReplaceArray(db.expenses, filtered, bounds, mode, 'expenses', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
+        key: 'staffPayments',
+        group: 'tx',
+        sheetName: 'Staff_Payments',
+        aliases: ['staff_payments', 'staffpayments', 'staff_pay', 'tx_staff'],
+        enLabel: 'Staff Payments',
+        label: '👷‍♂️ स्टाफ पेमेंट',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('staffPayments', db.staffPayments, bounds);
+          const headers = ['ID', 'Date', 'StaffID', 'StaffName', 'Type', 'Amount', 'Mode', 'Note'];
+          const rows = list.map(sp => {
+            const st = db.staff.find(x => x.id === sp.staffId);
+            return [sp.id || '', sp.date || '', sp.staffId || '', st ? st.name : '', sp.type || 'Salary', Number(sp.amount) || 0, sp.mode || '', sp.note || ''];
+          });
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('SP-' + Date.now() + '-' + i)).trim(),
+            date: normalizeExcelDate(rec.Date) || getTodayIsoLocal(),
+            staffId: String(rec.StaffID || '').trim(),
+            type: String(rec.Type || 'Salary').trim(),
+            amount: toNumVal(rec.Amount, 0),
+            mode: String(rec.Mode || 'Cash').trim(),
+            note: String(rec.Note || '').trim()
+          }));
+          const filtered = filterListByBounds('staffPayments', mapped, bounds);
+          db.staffPayments = mergeOrReplaceArray(db.staffPayments, filtered, bounds, mode, 'staffPayments', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+
+      // ---- 2. MASTERS & IMPORTANT DATA ----
+      {
+        key: 'categories',
+        group: 'master',
+        sheetName: 'Categories',
+        aliases: ['categories', 'category', 'm_category'],
+        enLabel: 'Workshop Categories',
+        label: '📂 वर्कशॉप कैटेगरी',
+        dated: false,
+        getRows() {
+          const headers = ['ID', 'Name', 'TypeLabel', 'Mode', 'Enabled', 'AllowDeveloper', 'AllowDealer'];
+          const rows = (db.categories || []).map(c => [
+            c.id || '', c.name || '', c.typeLabel || '', c.mode || 'Offline',
+            !!c.enabled, c.allowDeveloper !== false, c.allowDealer !== false
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('CAT-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            typeLabel: String(rec.TypeLabel || '').trim(),
+            mode: String(rec.Mode || 'Offline').trim(),
+            enabled: rec.Enabled !== '' ? toBoolVal(rec.Enabled) : true,
+            allowDeveloper: rec.AllowDeveloper !== '' ? toBoolVal(rec.AllowDeveloper) : true,
+            allowDealer: rec.AllowDealer !== '' ? toBoolVal(rec.AllowDealer) : true
+          }));
+          db.categories = mergeOrReplaceArray(db.categories, mapped, bounds, mode, null, (c, n) => c.id === n.id);
+          return mapped.length;
+        }
+      },
+      {
+        key: 'workshops',
+        group: 'master',
+        sheetName: 'Workshops',
+        aliases: ['workshops', 'workshop', 'classes', 'm_workshop'],
+        enLabel: 'Workshops & Master Classes',
+        label: '📅 वर्कशॉप / मास्टर क्लास मास्टर',
+        dated: true,
+        getRows(bounds) {
+          const list = filterListByBounds('workshops', db.workshops, bounds);
+          const headers = ['ID', 'Date', 'Time', 'CategoryID', 'Mode', 'OrganizerType', 'OrganizerDealerID', 'OrganizerName', 'ContactNo', 'Title', 'City', 'Duration', 'Venue', 'Lat', 'Lng', 'RadiusMeters', 'Capacity', 'Status'];
+          const rows = list.map(w => [
+            w.id || '', w.date || '', w.time || '', w.categoryId || '', w.mode || 'Offline',
+            w.organizerType || 'Developer', w.organizerDealerId || '', w.organizerName || '',
+            w.contactNo || '', w.title || '', w.city || '', w.duration || '', w.venue || '',
+            Number(w.lat) || 0, Number(w.lng) || 0, Number(w.radiusMeters) || 250, Number(w.capacity) || 60, w.status || 'Active'
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('WS-' + Date.now() + '-' + i)).trim(),
+            date: normalizeExcelDate(rec.Date) || getTodayIsoLocal(),
+            time: String(rec.Time || '').trim(),
+            categoryId: String(rec.CategoryID || 'CAT-OFFLINE').trim(),
+            mode: String(rec.Mode || 'Offline').trim(),
+            organizerType: String(rec.OrganizerType || 'Developer').trim(),
+            organizerDealerId: String(rec.OrganizerDealerID || '').trim(),
+            organizerName: String(rec.OrganizerName || 'ANSH COLOR LAB').trim(),
+            contactNo: String(rec.ContactNo || '').trim(),
+            title: String(rec.Title || '').trim(),
+            city: String(rec.City || '').trim(),
+            duration: String(rec.Duration || '').trim(),
+            venue: String(rec.Venue || '').trim(),
+            lat: toNumVal(rec.Lat, 22.0797),
+            lng: toNumVal(rec.Lng, 82.1409),
+            radiusMeters: toNumVal(rec.RadiusMeters, 250),
+            capacity: toNumVal(rec.Capacity, 60),
+            status: String(rec.Status || 'Active').trim()
+          }));
+          const filtered = filterListByBounds('workshops', mapped, bounds);
+          db.workshops = mergeOrReplaceArray(db.workshops, filtered, bounds, mode, 'workshops', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
+        key: 'expenseHeads',
+        group: 'master',
+        sheetName: 'Expense_Heads',
+        aliases: ['expense_heads', 'expenseheads', 'exphead', 'm_exphead'],
+        enLabel: 'Expense Heads',
+        label: '🏷️ एक्सपेंस हेड मास्टर',
+        dated: false,
+        getRows() {
+          return {
+            headers: ['ID', 'Name'],
+            rows: (db.expenseHeads || []).map(h => [h.id || '', h.name || ''])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('EH-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim()
+          })).filter(x => x.name);
+          db.expenseHeads = mergeOrReplaceArray(db.expenseHeads, mapped, bounds, mode, null, (c, n) => c.id === n.id);
+          return mapped.length;
+        }
+      },
+      {
+        key: 'pricing',
+        group: 'master',
+        sheetName: 'Pricing_And_Offers',
+        aliases: ['pricing_and_offers', 'pricing', 'offers', 'm_price'],
+        enLabel: 'Pricing & Offers',
+        label: '💲 प्राइस व ऑफर मास्टर',
+        dated: false,
+        getRows() {
+          const headers = ['Scope', 'MRP', 'DiscountName', 'DiscountPct', 'Offer1Title', 'Offer1Value', 'EarlyTitle', 'EarlyValue', 'FirstBookTitle', 'FirstBookValue', 'AllowInstallment', 'InstallmentCount', 'InstallmentDurationDays', 'ConfigJSON'];
+          const rowFromObj = (scope, p) => [
+            scope, Number(p.mrp) || 0, p.discountName || '', Number(p.discountPct) || 0,
+            p.offerTitle || '', Number(p.offerExtraValue) || 0, p.offerEarlyTitle || '', Number(p.offerEarlyValue) || 0,
+            p.offerFirstBookTitle || '', Number(p.offerFirstBookValue) || 0,
+            !!p.allowInstallment, Number(p.installmentCount) || 2, Number(p.installmentDurationDays) || 30,
+            JSON.stringify(p)
+          ];
+          const rows = [rowFromObj('GLOBAL', db.pricing || {})];
+          Object.entries(db.workshopPricing || {}).forEach(([wsId, wp]) => {
+            if (wp && typeof wp === 'object') rows.push(rowFromObj(wsId, wp));
+          });
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          let count = 0;
+          if (mode === 'replace') db.workshopPricing = {};
+          records.forEach(rec => {
+            const scope = String(rec.Scope || 'GLOBAL').trim();
+            const cfg = safeJsonParse(rec.ConfigJSON, null) || {
+              mrp: toNumVal(rec.MRP, 10000),
+              discountName: String(rec.DiscountName || 'सॉफ्टवेयर लॉन्चिंग ऑफर').trim(),
+              discountPct: toNumVal(rec.DiscountPct, 30),
+              offerTitle: String(rec.Offer1Title || 'अतिरिक्त छूट').trim(),
+              offerExtraValue: toNumVal(rec.Offer1Value, 0),
+              offerEarlyTitle: String(rec.EarlyTitle || '').trim(),
+              offerEarlyValue: toNumVal(rec.EarlyValue, 0),
+              offerFirstBookTitle: String(rec.FirstBookTitle || '').trim(),
+              offerFirstBookValue: toNumVal(rec.FirstBookValue, 0),
+              allowInstallment: toBoolVal(rec.AllowInstallment),
+              installmentCount: toNumVal(rec.InstallmentCount, 2),
+              installmentDurationDays: toNumVal(rec.InstallmentDurationDays, 30)
+            };
+            if (scope.toUpperCase() === 'GLOBAL') {
+              db.pricing = Object.assign({}, db.pricing || {}, cfg);
+            } else {
+              db.workshopPricing = db.workshopPricing || {};
+              db.workshopPricing[scope] = cfg;
+            }
+            count++;
+          });
+          return count;
+        }
+      },
+      {
+        key: 'dealers',
+        group: 'master',
+        sheetName: 'Dealers',
+        aliases: ['dealers', 'dealer', 'm_dealer'],
+        enLabel: 'Dealers',
+        label: '🤝 डीलर मास्टर',
+        dated: false,
+        getRows() {
+          const headers = ['ID', 'Name', 'City', 'Mobile', 'Email', 'UserID', 'Password', 'CommType', 'CommValue', 'Target'];
+          const rows = (db.dealers || []).map(d => [
+            d.id || '', d.name || '', d.city || '', d.mobile || '', d.email || '',
+            d.userId || '', d.password || '', d.commType || 'percent', Number(d.commValue) || 0, Number(d.target) || 0
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('DLR-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            city: String(rec.City || '').trim(),
+            mobile: String(rec.Mobile || '').replace(/\D/g, '').slice(-10),
+            email: String(rec.Email || '').trim(),
+            userId: String(rec.UserID || '').trim(),
+            password: String(rec.Password || '1234').trim(),
+            commType: String(rec.CommType || 'percent').trim(),
+            commValue: toNumVal(rec.CommValue, 0),
+            target: toNumVal(rec.Target, 10)
+          }));
+          db.dealers = mergeOrReplaceArray(db.dealers, mapped, bounds, mode, null, (c, n) => c.id === n.id || (n.userId && c.userId === n.userId));
+          return mapped.length;
+        }
+      },
+      {
+        key: 'developers',
+        group: 'master',
+        sheetName: 'Developer_Master',
+        aliases: ['developer_master', 'developers', 'm_developer'],
+        enLabel: 'Developer Master',
+        label: '🛠️ डेवलपर मास्टर',
+        dated: false,
+        getRows() {
+          return {
+            headers: ['ID', 'Name', 'City', 'Mobile', 'Email', 'RoleNote', 'Status'],
+            rows: (db.developers || []).map(d => [d.id || '', d.name || '', d.city || '', d.mobile || '', d.email || '', d.roleNote || '', d.status || 'Active'])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('DEV-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            city: String(rec.City || '').trim(),
+            mobile: String(rec.Mobile || '').replace(/\D/g, '').slice(-10),
+            email: String(rec.Email || '').trim(),
+            roleNote: String(rec.RoleNote || '').trim(),
+            status: String(rec.Status || 'Active').trim()
+          }));
+          db.developers = mergeOrReplaceArray(db.developers, mapped, bounds, mode, null, (c, n) => c.id === n.id);
+          return mapped.length;
+        }
+      },
+      {
+        key: 'partners',
+        group: 'master',
+        sheetName: 'Promoters_Share',
+        aliases: ['promoters_share', 'promoters', 'coordinators_share', 'partners', 'coordinators', 'm_partner'],
+        enLabel: 'Promoters Share %',
+        label: '📊 प्रमोटर मास्टर %',
+        dated: false,
+        getRows() {
+          return {
+            headers: ['ID', 'Name', 'Mobile', 'SharePct', 'RoleNote'],
+            rows: (db.partners || []).map(p => [p.id || '', p.name || '', p.mobile || '', Number(p.sharePct) || 0, p.roleNote || ''])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('PRT-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            mobile: String(rec.Mobile || '').trim(),
+            sharePct: toNumVal(rec.SharePct, 0),
+            roleNote: String(rec.RoleNote || '').trim()
+          }));
+          db.partners = mergeOrReplaceArray(db.partners, mapped, bounds, mode, null, (c, n) => c.id === n.id);
+          return mapped.length;
+        }
+      },
+      {
+        key: 'staff',
+        group: 'master',
+        sheetName: 'Staff_Master',
+        aliases: ['staff_master', 'staff', 'm_staff'],
+        enLabel: 'Staff Master',
+        label: '👥 स्टाफ मास्टर',
+        dated: false,
+        getRows() {
+          return {
+            headers: ['ID', 'Name', 'Mobile', 'Role', 'Salary', 'City'],
+            rows: (db.staff || []).map(s => [s.id || '', s.name || '', s.mobile || '', s.role || '', Number(s.salary) || 0, s.city || ''])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('STF-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            mobile: String(rec.Mobile || '').trim(),
+            role: String(rec.Role || '').trim(),
+            salary: toNumVal(rec.Salary, 0),
+            city: String(rec.City || '').trim()
+          }));
+          db.staff = mergeOrReplaceArray(db.staff, mapped, bounds, mode, null, (c, n) => c.id === n.id);
+          return mapped.length;
+        }
+      },
+      {
+        key: 'admins',
+        group: 'master',
+        sheetName: 'Admin_Master',
+        aliases: ['admin_master', 'admins', 'm_admin'],
+        enLabel: 'Admin Master',
+        label: '🛡️ एडमिन मास्टर',
+        dated: false,
+        getRows() {
+          return {
+            headers: ['ID', 'Name', 'UserID', 'Password', 'Role', 'City'],
+            rows: (db.admins || []).map(a => [a.id || '', a.name || '', a.userId || '', a.password || '', a.role || 'Admin', a.city || ''])
+          };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('ADM-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            userId: String(rec.UserID || '').trim(),
+            password: String(rec.Password || 'admin123').trim(),
+            role: String(rec.Role || 'Admin').trim(),
+            city: String(rec.City || '').trim()
+          })).filter(a => a.userId);
+          db.admins = mergeOrReplaceArray(db.admins, mapped, bounds, mode, null, (c, n) => c.id === n.id || c.userId.toLowerCase() === n.userId.toLowerCase());
+          return mapped.length;
+        }
+      },
+      {
+        key: 'rolePermissions',
+        group: 'master',
+        sheetName: 'Role_Permissions',
+        aliases: ['role_permissions', 'permissions', 'rolepermissions', 'm_permissions'],
+        enLabel: 'Role Permissions',
+        label: '🔐 यूज़र मैनेजमेंट परमिशन',
+        dated: false,
+        getRows() {
+          const rp = db.rolePermissions || getDefaultRolePermissions();
+          const headers = ['Key', 'PermissionDescription', 'Public', 'EndUser', 'Promoter', 'Dealer', 'Admin'];
+          const rows = PERMISSION_ROWS.map(p => [
+            p.key, PERM_EN_MAP[p.key] || p.key,
+            !!(rp.Public && rp.Public[p.key]),
+            !!(rp['End User'] && rp['End User'][p.key]),
+            !!(rp.Promoter && rp.Promoter[p.key]),
+            !!(rp.Dealer && rp.Dealer[p.key]),
+            !!(rp.Admin && rp.Admin[p.key])
+          ]);
+          return { headers, rows };
+        },
+        importRows(records) {
+          db.rolePermissions = db.rolePermissions || getDefaultRolePermissions();
+          ['Public', 'End User', 'Promoter', 'Dealer', 'Admin'].forEach(r => {
+            if (!db.rolePermissions[r]) db.rolePermissions[r] = {};
+          });
+          let count = 0;
+          records.forEach(rec => {
+            const k = String(rec.Key || '').trim();
+            if (!k) return;
+            db.rolePermissions.Public[k] = toBoolVal(rec.Public);
+            db.rolePermissions['End User'][k] = toBoolVal(rec.EndUser);
+            db.rolePermissions.Promoter[k] = rec.Promoter !== undefined ? toBoolVal(rec.Promoter) : !!db.rolePermissions.Promoter[k];
+            db.rolePermissions.Dealer[k] = toBoolVal(rec.Dealer);
+            db.rolePermissions.Admin[k] = toBoolVal(rec.Admin);
+            count++;
+          });
+          return count;
+        }
+      },
+
+      // ---- 3. IMPORTANT SUPPORT, SETTINGS & REPORTS ----
+      {
+        key: 'helpRequests',
+        group: 'report',
+        sheetName: 'Help_Requests',
+        aliases: ['help_requests', 'helprequests', 'help', 'support'],
+        enLabel: 'Help & Support Requests',
+        label: '❓ सहायता / अनुरोध / सुझाव',
+        dated: true,
+        restorable: true,
+        getRows(bounds) {
+          const list = filterListByBounds('helpRequests', db.helpRequests, bounds);
+          const headers = ['ID', 'Name', 'Mobile', 'Email', 'Type', 'City', 'Message', 'Status', 'CreatedAt'];
+          const rows = list.map(h => [
+            h.id || '', h.name || '', h.mobile || '', h.email || '', h.type || 'Help',
+            h.city || '', h.message || '', h.status || 'Pending', h.createdAt || ''
+          ]);
+          return { headers, rows };
+        },
+        importRows(records, bounds, mode) {
+          const mapped = records.map((rec, i) => ({
+            id: String(rec.ID || ('HLP-' + Date.now() + '-' + i)).trim(),
+            name: String(rec.Name || '').trim(),
+            mobile: String(rec.Mobile || '').trim(),
+            email: String(rec.Email || '').trim(),
+            type: String(rec.Type || 'Help').trim(),
+            city: String(rec.City || '').trim(),
+            message: String(rec.Message || '').trim(),
+            status: String(rec.Status || 'Pending').trim(),
+            createdAt: String(rec.CreatedAt || new Date().toISOString()).trim()
+          }));
+          const filtered = filterListByBounds('helpRequests', mapped, bounds);
+          db.helpRequests = mergeOrReplaceArray(db.helpRequests, filtered, bounds, mode, 'helpRequests', (c, n) => c.id === n.id);
+          return filtered.length;
+        }
+      },
+      {
+        key: 'settings',
+        group: 'report',
+        sheetName: 'Company_Settings',
+        aliases: ['company_settings', 'settings'],
+        enLabel: 'Company Settings',
+        label: '⚙️ कंपनी व सिस्टम सेटिंग्स',
+        dated: false,
+        restorable: true,
+        getRows() {
+          const s = db.settings || {};
+          return {
+            headers: ['CompanySupportName', 'WhatsappNumber', 'UpiId', 'EmailScriptUrl', 'SendWelcomeEmail', 'SettingsJSON'],
+            rows: [[s.companySupportName || '', s.whatsappNumber || '', s.upiId || '', s.emailScriptUrl || '', !!s.sendWelcomeEmail, JSON.stringify(s)]]
+          };
+        },
+        importRows(records) {
+          if (!records.length) return 0;
+          const rec = records[0];
+          const parsedJson = safeJsonParse(rec.SettingsJSON, null);
+          db.settings = Object.assign({}, db.settings || {}, parsedJson || {
+            companySupportName: String(rec.CompanySupportName || '').trim(),
+            whatsappNumber: String(rec.WhatsappNumber || '').trim(),
+            upiId: String(rec.UpiId || '').trim(),
+            emailScriptUrl: String(rec.EmailScriptUrl || '').trim(),
+            sendWelcomeEmail: toBoolVal(rec.SendWelcomeEmail)
+          });
+          return 1;
+        }
+      },
+      {
+        key: 'report_workshop',
+        group: 'report',
+        sheetName: 'Report_Workshop',
+        aliases: [],
+        enLabel: 'Report: Workshop & Master Class',
+        label: '📋 रिपोर्ट: वर्कशॉप व मास्टर क्लास',
+        dated: true,
+        reportOnly: true,
+        getRows(bounds) {
+          const list = filterListByBounds('registrations', db.registrations, bounds);
+          return {
+            headers: ['RegID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'BusinessType', 'Email', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Status', 'Purchased', 'FinalAmount', 'LicenseKey'],
+            rows: list.map(r => [r.id, normalizeExcelDate(r.regDate || r.createdAt), r.name, r.mobile, r.clientCity || '', r.address || '', r.businessType || '', r.email || '', r.mode, r.city, r.date, r.status, r.purchased ? 'Yes' : 'No', Number(r.finalAmount) || 0, r.licenseKey || ''])
+          };
+        }
+      },
+      {
+        key: 'report_financial',
+        group: 'report',
+        sheetName: 'Report_Financial',
+        aliases: [],
+        enLabel: 'Report: Financial Position',
+        label: '💹 रिपोर्ट: फाइनेंशियल पोजीशन',
+        dated: true,
+        reportOnly: true,
+        getRows(bounds) {
+          const workshops = filterListByBounds('workshops', sortedWorkshops(db.workshops), bounds);
+          return {
+            headers: ['WorkshopDate', 'WorkshopCity', 'Mode', 'Registrations', 'Attended', 'SalesCount', 'SalesAmount', 'CollectedAmount', 'Expenses', 'NetBeforeStaff'],
+            rows: workshops.map(w => {
+              const regs = filterListByBounds('registrations', db.registrations.filter(r => r.workshopId === w.id), bounds);
+              const sold = regs.filter(r => r.purchased);
+              const salesAmt = sold.reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
+              const collected = sold.reduce((s, r) => s + (r.paidAmount !== undefined ? Number(r.paidAmount) : Number(r.finalAmount) || 0), 0);
+              const expAmt = filterListByBounds('expenses', db.expenses.filter(e => e.workshopId === w.id), bounds).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+              return [w.date, w.city, w.mode, regs.length, regs.filter(r => r.status === 'Attended').length, sold.length, salesAmt, collected, expAmt, salesAmt - expAmt];
+            })
+          };
+        }
+      },
+      {
+        key: 'report_staff',
+        group: 'report',
+        sheetName: 'Report_Staff',
+        aliases: [],
+        enLabel: 'Report: Staff & Payments',
+        label: '👷‍♂️ रिपोर्ट: स्टाफ व पेमेंट',
+        dated: true,
+        reportOnly: true,
+        getRows(bounds) {
+          const pays = filterListByBounds('staffPayments', db.staffPayments, bounds);
+          return {
+            headers: ['StaffID', 'Name', 'City', 'Role', 'MonthlySalary', 'PaidInRange', 'Balance'],
+            rows: (db.staff || []).map(st => {
+              const paid = pays.filter(p => p.staffId === st.id).reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
+              const sal = Number(st.salary) || 0;
+              return [st.id, st.name, st.city || '', st.role || '', sal, paid, Math.max(0, sal - paid)];
+            })
+          };
+        }
+      },
+      {
+        key: 'report_ledger',
+        group: 'report',
+        sheetName: 'Report_Ledger',
+        aliases: [],
+        enLabel: 'Report: Dealer & Promoter Ledger',
+        label: '📒 रिपोर्ट: डीलर व प्रमोटर हिसाब',
+        dated: true,
+        reportOnly: true,
+        getRows(bounds) {
+          const pays = filterListByBounds('ledger', db.ledger, bounds);
+          return {
+            headers: ['Date', 'Category', 'PartyName', 'Type', 'Amount', 'Mode', 'Note'],
+            rows: pays.map(l => [l.date, l.category, l.partyName, l.type || 'Received', Number(l.amount) || 0, l.mode || '', l.note || ''])
+          };
+        }
+      },
+      {
+        key: 'report_credentials',
+        group: 'report',
+        sheetName: 'Report_Credentials',
+        aliases: [],
+        enLabel: 'Report: Client User ID & PIN List',
+        label: '🔑 रिपोर्ट: यूज़र ID व पासवर्ड',
+        dated: true,
+        reportOnly: true,
+        getRows(bounds) {
+          const regs = filterListByBounds('registrations', db.registrations, bounds);
+          return {
+            headers: ['Name', 'Mobile', 'ClientCity', 'Address', 'RegisteredDate', 'WorkshopCity', 'WorkshopDate', 'UserID', 'PIN', 'Email'],
+            rows: regs.map(r => [r.name, r.mobile, r.clientCity || '', r.address || '', normalizeExcelDate(r.regDate || r.createdAt), r.city || '', r.date || '', r.userId || r.mobile, r.pin || '', r.email || ''])
+          };
+        }
+      }
+    ];
+
+    function triggerBlobDownload(blob, filename) {
+      const a = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        a.remove();
+        URL.revokeObjectURL(url);
+      }, 1500);
+    }
+
+    let activeBackupTab = 'backup';
+    let bkRangeMode = 'all';
+    let delRangeMode = 'all';
+    const bkCheckedKeys = new Set(BACKUP_HEAD_DEFS.map(d => d.key));
+    const delCheckedKeys = new Set(['sales', 'registrations', 'tokenBookings', 'ledger', 'expenses', 'staffPayments', 'helpRequests']);
+
+    function exportExcelScope(scope) {
+      const bounds = getBackupDateBounds('bk');
+      const dateTag = getTodayIsoLocal();
+      const rangeTag = bounds.mode === 'all' ? 'All' : (bounds.from + '_to_' + bounds.to).replace(/[^0-9a-zA-Z_-]/g, '');
+
+      const buildWorkbookForDefs = (defs, filePrefix) => {
+        const sheets = [];
+        const summaryRows = [];
+        defs.forEach(def => {
+          const { headers, rows } = def.getRows(bounds);
+          sheets.push({ name: def.sheetName, headers, rows });
+          summaryRows.push([def.enLabel || def.sheetName, def.sheetName, rows.length, def.dated ? bounds.enLabel : 'All (Masters / Settings)']);
+        });
+        sheets.unshift({
+          name: '00_Backup_Summary',
+          headers: ['Head', 'SheetName', 'RecordCount', 'DateRangeApplied'],
+          rows: [
+            ['ExportTimestamp', new Date().toLocaleString('en-IN'), defs.length, bounds.enLabel],
+            ...summaryRows
+          ]
+        });
+        const blob = MiniXLSX.buildXlsxBlob(sheets);
+        triggerBlobDownload(blob, `${filePrefix}-${rangeTag}-${dateTag}.xlsx`);
+        return sheets.length;
+      };
+
+      if (scope === 'all') {
+        const sheetCnt = buildWorkbookForDefs(BACKUP_HEAD_DEFS, 'AI-POWER-ALBUM-Full-Excel');
+        showToast(`✔ पूरा डेटा (${sheetCnt} शीट्स) Excel में डाउनलोड हो गया!`);
+        return;
+      }
+
+      if (scope === 'selected') {
+        const selectedDefs = BACKUP_HEAD_DEFS.filter(d => bkCheckedKeys.has(d.key));
+        if (!selectedDefs.length) {
+          showToast('कृपया कम से कम एक चेकबॉक्स चुनें।');
+          return;
+        }
+        if (selectedDefs.length === 1) {
+          return exportExcelScope(selectedDefs[0].key);
+        }
+        const sheetCnt = buildWorkbookForDefs(selectedDefs, 'AI-POWER-ALBUM-Selected-Excel');
+        showToast(`✔ चयनित ${selectedDefs.length} हेड्स (${sheetCnt} शीट्स) Excel में डाउनलोड हो गए!`);
+        return;
+      }
+
+      const def = BACKUP_HEAD_DEFS.find(d => d.key === scope);
+      if (!def) {
+        showToast('अमान्य बैकअप हेड चुना गया।');
+        return;
+      }
+      const { headers, rows } = def.getRows(bounds);
+      const blob = MiniXLSX.buildXlsxBlob([{ name: def.sheetName, headers, rows }]);
+      triggerBlobDownload(blob, `AI-POWER-ALBUM-${def.sheetName}-${rangeTag}-${dateTag}.xlsx`);
+      showToast(`✔ ${def.label} (${rows.length} रिकॉर्ड) Excel में डाउनलोड हो गया!`);
+    }
+
+    function downloadSampleRestoreTemplate() {
+      const sampleDb = createDefaultData();
+      const origDb = db;
+      let blob;
+      try {
+        db = sampleDb;
+        const sheets = BACKUP_HEAD_DEFS.filter(d => !d.reportOnly).map(def => {
+          const { headers, rows } = def.getRows({ mode: 'all', from: '', to: '' });
+          return { name: def.sheetName, headers, rows: rows.slice(0, 3) };
+        });
+        sheets.unshift({
+          name: '00_Template_Guide',
+          headers: ['SheetName', 'Description', 'MandatoryID', 'ImportNotes'],
+          rows: BACKUP_HEAD_DEFS.filter(d => !d.reportOnly).map(d => [
+            d.sheetName, d.enLabel || d.sheetName, 'Optional ID (auto-generated if blank)', d.dated ? 'Date format: YYYY-MM-DD (e.g. 2026-12-15)' : 'Master data (Date not required)'
+          ])
+        });
+        blob = MiniXLSX.buildXlsxBlob(sheets);
+      } finally {
+        db = origDb;
+      }
+      triggerBlobDownload(blob, `AI-POWER-ALBUM-Sample-Restore-Template-${getTodayIsoLocal()}.xlsx`);
+      showToast('✔ आधिकारिक सैंपल रीस्टोर टेम्पलेट (.xlsx) डाउनलोड शुरू!');
+    }
+
+    function findHeadDefForSheet(sheetName, selectedScope) {
+      if (selectedScope && selectedScope !== 'all') {
+        return BACKUP_HEAD_DEFS.find(d => d.key === selectedScope) || null;
+      }
+      const norm = String(sheetName || '').trim().toLowerCase().replace(/\s+/g, '_');
+      return BACKUP_HEAD_DEFS.find(d =>
+        !d.reportOnly &&
+        (d.sheetName.toLowerCase() === norm || d.key.toLowerCase() === norm || (d.aliases && d.aliases.includes(norm)))
+      ) || null;
+    }
+
+    async function handleUniversalBackupImport(file) {
+      if (!file) return;
+      const scope = $('importBackupHeadSelect')?.value || 'all';
+      const mode = $('importRestoreModeSelect')?.value || 'merge';
+      const bounds = getBackupDateBounds('res');
+      const fname = String(file.name || '').toLowerCase();
+
+      if (fname.endsWith('.json')) {
+        const text = await file.text();
+        let parsed;
+        try {
+          parsed = JSON.parse(text);
+        } catch (err) {
+          showToast('अमान्य JSON बैकअप फ़ाइल।');
+          return;
+        }
+        if (scope === 'all' && mode === 'replace' && bounds.mode === 'all') {
+          askConfirm(
+            `क्या आप "${file.name}" से पूरा डेटा (सभी हेड्स) रीस्टोर करना चाहते हैं?`,
+            () => {
+              db = migrateDB(parsed);
+              saveDB(db);
+              applyThemeAndPermissions();
+              renderCurrentView();
+              flashScreen('save');
+              if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ अंतिम रीस्टोर: ${file.name} (पूर्ण JSON, All Heads)`;
+              showToast('✔ पूरा JSON बैकअप सफलतापूर्वक रीस्टोर हो गया!');
+            }
+          );
+          return;
+        }
+
+        const candidateHeads = scope === 'all'
+          ? BACKUP_HEAD_DEFS.filter(d => !d.reportOnly)
+          : BACKUP_HEAD_DEFS.filter(d => d.key === scope && !d.reportOnly);
+
+        const matchedHeads = candidateHeads.filter(d => {
+          if (d.key === 'sales') return Array.isArray(parsed.registrations) && parsed.registrations.some(r => r.purchased);
+          if (d.key === 'pricing') return !!(parsed.pricing || parsed.workshopPricing);
+          return parsed[d.key] !== undefined;
+        });
+
+        askConfirm(
+          `JSON रीस्टोर प्रीव्यू:\n• फ़ाइल: ${file.name}\n• स्कोप: ${scope === 'all' ? 'सभी हेड्स' : scope}\n• डेट रेंज: ${bounds.label}\n• मोड: ${mode === 'merge' ? 'Smart Merge' : 'Replace'}\n• मिलने वाले हेड: ${matchedHeads.length}\n\nक्या आगे बढ़ें?`,
+          () => {
+            let totalApplied = 0;
+            matchedHeads.forEach(def => {
+              if (def.key === 'sales') {
+                const inc = filterListByBounds('sales', (parsed.registrations || []).filter(r => r.purchased), bounds);
+                if (mode === 'replace') {
+                  db.registrations = db.registrations.filter(r => !r.purchased || (bounds.mode !== 'all' && !dateMatchesBounds(getRecordIsoDate('sales', r), bounds))).concat(inc);
+                } else {
+                  inc.forEach(item => {
+                    const idx = db.registrations.findIndex(x => (item.id && x.id === item.id) || (item.mobile && x.mobile === item.mobile));
+                    if (idx >= 0) db.registrations[idx] = Object.assign({}, db.registrations[idx], item);
+                    else db.registrations.push(item);
+                  });
+                }
+                totalApplied += inc.length;
+              } else if (def.key === 'pricing') {
+                if (parsed.pricing) db.pricing = Object.assign({}, db.pricing || {}, parsed.pricing);
+                if (parsed.workshopPricing) db.workshopPricing = mode === 'replace' ? parsed.workshopPricing : Object.assign({}, db.workshopPricing || {}, parsed.workshopPricing);
+                totalApplied += 1;
+              } else if (def.key === 'settings') {
+                if (parsed.settings) db.settings = Object.assign({}, db.settings || {}, parsed.settings);
+                totalApplied += 1;
+              } else if (def.key === 'rolePermissions') {
+                if (parsed.rolePermissions) db.rolePermissions = Object.assign({}, db.rolePermissions || {}, parsed.rolePermissions);
+                totalApplied += 1;
+              } else if (Array.isArray(parsed[def.key])) {
+                const inc = def.dated ? filterListByBounds(def.key, parsed[def.key], bounds) : parsed[def.key];
+                db[def.key] = mergeOrReplaceArray(db[def.key], inc, bounds, mode, def.dated ? def.key : null, (c, n) => c.id === n.id);
+                totalApplied += inc.length;
+              }
+            });
+            db = migrateDB(db);
+            saveDB(db);
+            applyThemeAndPermissions();
+            renderCurrentView();
+            flashScreen('save');
+            if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ रीस्टोर पूर्ण: ${file.name} (${totalApplied} रिकॉर्ड, ${bounds.label})`;
+            showToast(`✔ ${totalApplied} रिकॉर्ड सफलतापूर्वक रीस्टोर हुए!`);
+          }
+        );
+        return;
+      }
+
+      let sheetsMap;
+      try {
+        if (fname.endsWith('.csv')) {
+          if (scope === 'all') {
+            showToast('CSV फ़ाइल के लिए कृपया ऊपर "किस हेड का डेटा रीस्टोर करना है?" में कोई एक हेड चुनें (या .xlsx उपयोग करें)।');
+            return;
+          }
+          sheetsMap = MiniXLSX.parseCsvText(await file.text());
+        } else {
+          sheetsMap = await MiniXLSX.parseXlsxBuffer(await file.arrayBuffer());
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('फ़ाइल पढ़ने में त्रुटि: ' + (err && err.message ? err.message : 'कृपया वैध .xlsx / .json फ़ाइल चुनें।'));
+        return;
+      }
+
+      const sheetEntries = Object.entries(sheetsMap);
+      const importTasks = [];
+
+      if (scope !== 'all') {
+        const targetDef = BACKUP_HEAD_DEFS.find(d => d.key === scope && !d.reportOnly);
+        if (!targetDef) {
+          showToast('चुना गया हेड रीस्टोर योग्य नहीं है।');
+          return;
+        }
+        const matchedEntry =
+          sheetEntries.find(([sName]) => {
+            const norm = sName.trim().toLowerCase().replace(/\s+/g, '_');
+            return norm === targetDef.sheetName.toLowerCase() || norm === targetDef.key.toLowerCase() || (targetDef.aliases && targetDef.aliases.includes(norm));
+          }) || (sheetEntries.length === 1 ? sheetEntries[0] : null);
+
+        if (matchedEntry) {
+          importTasks.push({ def: targetDef, sheetName: matchedEntry[0], records: matchedEntry[1].records || [] });
+        }
+      } else {
+        sheetEntries.forEach(([sName, sData]) => {
+          let def = findHeadDefForSheet(sName, 'all');
+          if (!def && Array.isArray(sData.headers)) {
+            const hLow = sData.headers.map(h => String(h || '').toLowerCase());
+            if ((hLow.includes('whatsapp number') || hLow.includes('mobile') || hLow.includes('mobile number')) && (hLow.includes('name') || hLow.includes('full name'))) {
+              def = BACKUP_HEAD_DEFS.find(d => d.key === 'registrations') || null;
+            }
+          }
+          if (def && !def.reportOnly) {
+            importTasks.push({ def, sheetName: sName, records: sData.records || [] });
+          }
+        });
+      }
+
+      if (!importTasks.length) {
+        showToast('फ़ाइल में चुने गए हेड से मेल खाती कोई शीट या डेटा नहीं मिला।');
+        return;
+      }
+
+      const totalRowsFound = importTasks.reduce((s, t) => s + t.records.length, 0);
+      const headSummary = importTasks.map(t => `${t.def.label}: ${t.records.length}`).slice(0, 6).join(', ') + (importTasks.length > 6 ? ` (+${importTasks.length - 6} और)` : '');
+      askConfirm(
+        `Excel रीस्टोर कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• शीट्स: ${importTasks.length} (कुल ${totalRowsFound} पंक्तियाँ)\n• डेट रेंज फ़िल्टर: ${bounds.label}\n• मोड: ${mode === 'merge' ? 'Smart Merge' : 'Replace'}\n• विवरण: ${headSummary}`,
+        () => {
+          let applied = 0;
+          importTasks.forEach(t => {
+            if (typeof t.def.importRows === 'function') {
+              applied += t.def.importRows(t.records, bounds, mode);
+            }
+          });
+          db = migrateDB(db);
+          saveDB(db);
+          applyThemeAndPermissions();
+          renderCurrentView();
+          flashScreen('save');
+          const msg = `✔ Excel रीस्टोर पूर्ण: ${importTasks.length} हेड, ${applied} रिकॉर्ड (${bounds.label})`;
+          if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = msg;
+          showToast(msg);
+        }
+      );
+    }
+
+    function getMaintenanceSnapshot() {
+      try {
+        const raw = localStorage.getItem(MAINT_SNAPSHOT_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function turnOnMaintenanceMode() {
+      const existing = getMaintenanceSnapshot();
+      if (existing) {
+        showToast('मेंटेनेंस मोड पहले से सक्रिय है।');
+        return;
+      }
+      askConfirm(
+        '🔧 क्या आप Maintenance & Sandbox Mode चालू करना चाहते हैं?\n\nइससे वर्तमान पूरा डेटाबेस एक सुरक्षित स्नैपशॉट में सेव हो जाएगा ताकि आप बेझिझक टेस्टिंग या डेटा क्लीनअप कर सकें।',
+        () => {
+          const snap = {
+            createdAt: new Date().toISOString(),
+            dbSnapshot: JSON.parse(JSON.stringify(db))
+          };
+          localStorage.setItem(MAINT_SNAPSHOT_KEY, JSON.stringify(snap));
+          renderMaintenanceTab();
+          flashScreen('save');
+          showToast('✔ Maintenance Mode चालू! सुरक्षित स्नैपशॉट सेव कर लिया गया।');
+        }
+      );
+    }
+
+    function turnOffAndRestoreMaintenance() {
+      const snap = getMaintenanceSnapshot();
+      if (!snap || !snap.dbSnapshot) {
+        showToast('कोई सक्रिय मेंटेनेंस स्नैपशॉट नहीं मिला।');
+        return;
+      }
+      askConfirm(
+        `↩️ क्या आप सैंडबॉक्स टेस्टिंग समाप्त करके ${new Date(snap.createdAt).toLocaleString('en-IN')} का मूल स्नैपशॉट डेटा वापस लाना चाहते हैं?\n\nअस्थायी टेस्ट एंट्री हट जाएंगी और मूल रिकॉर्ड लौट आएंगे।`,
+        () => {
+          db = migrateDB(snap.dbSnapshot);
+          db.settings = db.settings || {};
+          db.settings.lastMaintRestoreAt = new Date().toISOString();
+          saveDB(db);
+          localStorage.removeItem(MAINT_SNAPSHOT_KEY);
+          applyThemeAndPermissions();
+          renderCurrentView();
+          flashScreen('save');
+          showToast('✔ मूल डेटाबेस स्नैपशॉट से सफलतापूर्वक रीस्टोर हो गया!');
+        }
+      );
+    }
+
+    function commitAndExitMaintenance() {
+      const snap = getMaintenanceSnapshot();
+      if (!snap) return;
+      askConfirm(
+        '⚡ क्या आप वर्तमान लाइव डेटा को पक्का रखकर मेंटेनेंस स्नैपशॉट हटाना चाहते हैं? (स्नैपशॉट वापस रीस्टोर नहीं होगा)',
+        () => {
+          localStorage.removeItem(MAINT_SNAPSHOT_KEY);
+          renderMaintenanceTab();
+          flashScreen('edit');
+          showToast('✔ वर्तमान बदलाव पक्के हो गए और मेंटेनेंस मोड बंद कर दिया गया।');
+        }
+      );
+    }
+
+    function renderMaintenanceTab() {
+      const snap = getMaintenanceSnapshot();
+      const isSandbox = !!(snap && snap.dbSnapshot);
+      const badge = $('maintStatusBadge');
+      const readyBox = $('maintReadyBox');
+      if (badge) {
+        badge.className = 'maint-pill-badge' + (isSandbox ? ' sandbox-on' : '');
+        badge.textContent = isSandbox ? '🛠️ SANDBOX / MAINTENANCE ACTIVE' : '● NORMAL LIVE MODE';
+      }
+      if (readyBox) readyBox.classList.toggle('sandbox-active', isSandbox);
+
+      if ($('maintReadyTitle')) {
+        $('maintReadyTitle').textContent = isSandbox
+          ? '⚠️ Maintenance / Sandbox Mode सक्रिय है (लाइव बदलाव टेस्ट हो रहे हैं)'
+          : '✔ Live System Ready for Maintenance Mode';
+      }
+      if ($('maintLastSnapLabel')) {
+        if (isSandbox) {
+          $('maintLastSnapLabel').textContent = 'स्नैपशॉट बनाया गया: ' + new Date(snap.createdAt).toLocaleString('en-IN');
+        } else if (db.settings && db.settings.lastMaintRestoreAt) {
+          $('maintLastSnapLabel').textContent = 'अंतिम रीस्टोर: ' + new Date(db.settings.lastMaintRestoreAt).toLocaleString('en-IN');
+        } else {
+          $('maintLastSnapLabel').textContent = 'अभी तक कोई स्नैपशॉट रीस्टोर नहीं';
+        }
+      }
+
+      const wsCnt = (db.workshops || []).length;
+      const regCnt = (db.registrations || []).length;
+      const saleCnt = (db.registrations || []).filter(r => r.purchased).length;
+      const ledCnt = (db.ledger || []).length;
+      const expCnt = (db.expenses || []).length;
+      const stfCnt = (db.staff || []).length + (db.staffPayments || []).length;
+      const dlrCnt = (db.dealers || []).length + (db.developers || []).length + (db.partners || []).length;
+      const totalCnt = wsCnt + regCnt + (db.tokenBookings || []).length + ledCnt + expCnt + stfCnt + dlrCnt + (db.helpRequests || []).length;
+
+      if ($('maintKpiGrid')) {
+        $('maintKpiGrid').innerHTML = `
+          <div class="bk-maint-kpi"><strong>${wsCnt}</strong><span>WORKSHOPS / CLASS</span></div>
+          <div class="bk-maint-kpi"><strong>${regCnt}</strong><span>REGISTRATIONS</span></div>
+          <div class="bk-maint-kpi"><strong>${saleCnt}</strong><span>SOFTWARE SALES</span></div>
+          <div class="bk-maint-kpi"><strong>${ledCnt}</strong><span>MONEY / LEDGER</span></div>
+          <div class="bk-maint-kpi"><strong>${expCnt}</strong><span>EXPENSES</span></div>
+          <div class="bk-maint-kpi"><strong>${stfCnt}</strong><span>STAFF &amp; PAYS</span></div>
+          <div class="bk-maint-kpi"><strong>${dlrCnt}</strong><span>DEALERS / DEV / PROMOTER</span></div>
+          <div class="bk-maint-kpi total"><strong>${totalCnt}</strong><span>TOTAL LIVE RECORDS</span></div>
+        `;
+      }
+
+      if ($('maintCtaDesc')) {
+        $('maintCtaDesc').innerHTML = isSandbox
+          ? '<strong>टेस्टिंग पूरी हो गई?</strong> आप एक क्लिक में पहले वाला सारा सुरक्षित डेटा वापस ला सकते हैं या वर्तमान टेस्ट डेटा को पक्का कर सकते हैं।'
+          : '<strong>Start Maintenance Mode (Create Local Safe Snapshot):</strong> यह आपके पूरे वर्तमान डेटा की एक सुरक्षित प्रति बनाकर सैंडबॉक्स चालू करेगा।';
+      }
+      if ($('maintCtaButtons')) {
+        $('maintCtaButtons').innerHTML = isSandbox
+          ? `<button type="button" id="maintRestoreSnapBtn" class="bk-cta-btn green">↩️ Turn OFF &amp; Restore Original Snapshot</button>
+             <button type="button" id="maintCommitExitBtn" class="bk-cta-btn amber-soft">⚡ बदलाव पक्का रखें और बाहर निकलें</button>`
+          : `<button type="button" id="maintStartBtn" class="bk-cta-btn navy-solid" style="background:#0284c7;">🔧 Turn ON Maintenance Mode</button>`;
+      }
+    }
+
+    function renderCheckboxGrid(defs, selectedSet, bounds, includeQuickDl, gridMode) {
+      return defs.map(def => {
+        const checked = selectedSet.has(def.key);
+        const { rows } = def.getRows(bounds);
+        const cnt = rows.length;
+        return `<label class="bk-check-item ${checked ? '' : 'unchecked'}">
+          <span class="bk-check-left">
+            <input type="checkbox" data-${gridMode}chk="${esc(def.key)}" ${checked ? 'checked' : ''} />
+            <span class="bk-check-title">${esc(def.label)}</span>
+          </span>
+          <span class="bk-check-right">
+            <span class="bk-count-pill ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
+            ${includeQuickDl ? `<button type="button" class="bk-mini-dl-btn" data-export-excel="${esc(def.key)}" title="इस एक हेड का अलग .xlsx डाउनलोड करें">↓</button>` : ''}
+          </span>
+        </label>`;
+      }).join('');
+    }
+
+    function renderExcelBackupTab() {
+      const boundsAllFy = computeRangeBounds('fy');
+      const boundsMonth = computeRangeBounds('this_month');
+      if ($('bkFyLabel')) $('bkFyLabel').textContent = boundsAllFy.label.replace(/\s*\(.*\)/, '');
+      if ($('bkMonthLabel')) $('bkMonthLabel').textContent = `${fmtDateIN(boundsMonth.from)} to ${fmtDateIN(boundsMonth.to)}`;
+
+      document.querySelectorAll('#bkRangePills [data-bkrange]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-bkrange') === bkRangeMode);
+      });
+      if ($('bkCustomDateWrap')) $('bkCustomDateWrap').classList.toggle('hidden', bkRangeMode !== 'custom');
+
+      const bounds = getBackupDateBounds('bk');
+      if ($('bkCheckTxGrid')) {
+        $('bkCheckTxGrid').innerHTML = renderCheckboxGrid(BACKUP_HEAD_DEFS.filter(d => d.group === 'tx'), bkCheckedKeys, bounds, true, 'bk');
+      }
+      if ($('bkCheckMasterGrid')) {
+        $('bkCheckMasterGrid').innerHTML = renderCheckboxGrid(
+          BACKUP_HEAD_DEFS.filter(d => d.group === 'master' || d.key === 'helpRequests' || d.key === 'settings'),
+          bkCheckedKeys,
+          bounds,
+          true,
+          'bk'
+        );
+      }
+      if ($('bkCheckReportGrid')) {
+        $('bkCheckReportGrid').innerHTML = renderCheckboxGrid(
+          BACKUP_HEAD_DEFS.filter(d => d.group === 'report' && d.reportOnly),
+          bkCheckedKeys,
+          bounds,
+          true,
+          'bk'
+        );
+      }
+
+      if ($('exportSelectedExcelBtn')) {
+        $('exportSelectedExcelBtn').textContent = `📗 Download Multi-Sheet Excel Backup (.xlsx — ${bkCheckedKeys.size} हेड्स)`;
+      }
+    }
+
+    function renderExcelRestoreTab() {
+      if ($('resCustomDateWrap')) {
+        $('resCustomDateWrap').classList.toggle('hidden', ($('resDateRangeMode')?.value || 'all') !== 'custom');
+      }
+    }
+
+    function getSelectiveDeleteCountForKey(key, bounds) {
+      if (key === 'sales') return filterListByBounds('sales', (db.registrations || []).filter(r => r.purchased), bounds).length;
+      if (key === 'registrations') return filterListByBounds('registrations', db.registrations, bounds).length;
+      if (key === 'pricing') return 1 + Object.keys(db.workshopPricing || {}).length;
+      if (key === 'rolePermissions') return PERMISSION_ROWS.length;
+      if (key === 'settings') return 1;
+      const def = BACKUP_HEAD_DEFS.find(d => d.key === key);
+      return def ? def.getRows(bounds).rows.length : 0;
+    }
+
+    function renderSelectiveDeleteTab() {
+      const boundsFy = computeRangeBounds('fy');
+      const boundsMo = computeRangeBounds('this_month');
+      if ($('delFyLabel')) $('delFyLabel').textContent = boundsFy.label.replace(/\s*\(.*\)/, '');
+      if ($('delMonthLabel')) $('delMonthLabel').textContent = `${fmtDateIN(boundsMo.from)} to ${fmtDateIN(boundsMo.to)}`;
+
+      document.querySelectorAll('#delRangePills [data-delrange]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-delrange') === delRangeMode);
+      });
+      if ($('delCustomDateWrap')) $('delCustomDateWrap').classList.toggle('hidden', delRangeMode !== 'custom');
+
+      const bounds = getBackupDateBounds('del');
+      const txDefs = BACKUP_HEAD_DEFS.filter(d => d.group === 'tx');
+      const masterSupportDefs = BACKUP_HEAD_DEFS.filter(d => (d.group === 'master' || d.key === 'helpRequests' || d.key === 'settings') && !d.reportOnly);
+
+      if ($('delCheckTxGrid')) {
+        $('delCheckTxGrid').innerHTML = renderCheckboxGrid(txDefs, delCheckedKeys, bounds, false, 'del');
+      }
+      if ($('delCheckMasterGrid')) {
+        $('delCheckMasterGrid').innerHTML = renderCheckboxGrid(masterSupportDefs, delCheckedKeys, bounds, false, 'del');
+      }
+
+      let totalRecs = 0;
+      delCheckedKeys.forEach(k => {
+        if (k === 'sales' && delCheckedKeys.has('registrations')) return; // avoid double counting registrations + sales
+        totalRecs += getSelectiveDeleteCountForKey(k, bounds);
+      });
+      if ($('deleteSelectedDataBtn')) {
+        $('deleteSelectedDataBtn').textContent = `🗑️ Delete Selected Data (${totalRecs} Records)`;
+      }
+    }
+
+    function renderCompanyProfileTab() {
+      const s = db.settings || {};
+      if ($('setCompanySupportName')) $('setCompanySupportName').value = s.companySupportName || '';
+      if ($('setWhatsappNumber')) $('setWhatsappNumber').value = s.whatsappNumber || '';
+      if ($('setCompanyUpiId')) $('setCompanyUpiId').value = s.upiId || '9111999801@ybl';
+      if ($('setCompanyCityAddress')) $('setCompanyCityAddress').value = s.companyAddress || 'Bilaspur (C.G.)';
+      if ($('setCompanyTagline')) $('setCompanyTagline').value = s.companyTagline || 'अब घंटों का काम होगा सिर्फ ONE CLICK में!';
+      if ($('setEmailScriptUrl')) $('setEmailScriptUrl').value = s.emailScriptUrl || '';
+      if ($('setSendWelcomeEmail')) $('setSendWelcomeEmail').checked = !!s.sendWelcomeEmail;
+    }
+
+    function executeSelectiveDeletion() {
+      if (!delCheckedKeys.size) {
+        showToast('कृपया डिलीट करने के लिए कम से कम एक हेड चुनें।');
+        return;
+      }
+      const bounds = getBackupDateBounds('del');
+      const doRollover = !!($('delRolloverCheck') && $('delRolloverCheck').checked);
+      let totalRecs = 0;
+      const summaryLines = [];
+      delCheckedKeys.forEach(k => {
+        if (k === 'sales' && delCheckedKeys.has('registrations')) return;
+        const cnt = getSelectiveDeleteCountForKey(k, bounds);
+        totalRecs += cnt;
+        const def = BACKUP_HEAD_DEFS.find(d => d.key === k);
+        if (cnt > 0 && def) summaryLines.push(`• ${def.label}: ${cnt}`);
+      });
+
+      if (totalRecs === 0) {
+        showToast('चयनित हेड्स और दिनांक सीमा में डिलीट करने के लिए कोई रिकॉर्ड नहीं मिला।');
+        return;
+      }
+
+      askConfirm(
+        `⚠️ सेलेक्टिव डिलीट कन्फर्मेशन (${bounds.label}):\n${summaryLines.join('\n')}\n\nकुल ${totalRecs} रिकॉर्ड स्थायी रूप से हट जाएंगे। क्या आगे बढ़ें?`,
+        () => {
+          let rolloverCreated = 0;
+
+          if (delCheckedKeys.has('registrations')) {
+            db.registrations = bounds.mode === 'all'
+              ? []
+              : (db.registrations || []).filter(r => !dateMatchesBounds(getRecordIsoDate('registrations', r), bounds));
+          } else if (delCheckedKeys.has('sales')) {
+            db.registrations = (db.registrations || []).map(r => {
+              if (r.purchased && dateMatchesBounds(getRecordIsoDate('sales', r), bounds)) {
+                return Object.assign({}, r, {
+                  purchased: false,
+                  finalAmount: 0,
+                  paidAmount: 0,
+                  balanceAmount: 0,
+                  payMode: '',
+                  utrNo: '',
+                  dealerId: '',
+                  commissionAmount: 0,
+                  licenseKey: '',
+                  installmentSchedule: []
+                });
+              }
+              return r;
+            });
+          }
+
+          if (delCheckedKeys.has('tokenBookings')) {
+            db.tokenBookings = bounds.mode === 'all'
+              ? []
+              : (db.tokenBookings || []).filter(b => !dateMatchesBounds(getRecordIsoDate('tokenBookings', b), bounds));
+          }
+
+          if (delCheckedKeys.has('ledger')) {
+            const toDelete = filterListByBounds('ledger', db.ledger || [], bounds);
+            const kept = bounds.mode === 'all'
+              ? []
+              : (db.ledger || []).filter(l => !dateMatchesBounds(getRecordIsoDate('ledger', l), bounds));
+            if (doRollover && toDelete.length) {
+              const partyMap = {};
+              toDelete.forEach(l => {
+                const pKey = `${l.category || 'Dealer'}::${l.partyId || l.partyName}`;
+                if (!partyMap[pKey]) {
+                  partyMap[pKey] = { category: l.category || 'Dealer', partyId: l.partyId || '', partyName: l.partyName || '', net: 0 };
+                }
+                const amt = Number(l.amount) || 0;
+                partyMap[pKey].net += (l.type === 'Received' ? amt : -amt);
+              });
+              const rollDate = bounds.to || getTodayIsoLocal();
+              Object.values(partyMap).forEach((p, idx) => {
+                if (p.net !== 0) {
+                  kept.push({
+                    id: 'LED-ROLL-' + Date.now() + '-' + idx,
+                    category: p.category,
+                    partyId: p.partyId,
+                    partyName: p.partyName,
+                    type: p.net > 0 ? 'Received' : 'Paid',
+                    amount: Math.abs(p.net),
+                    date: rollDate,
+                    mode: 'Opening Rollover',
+                    note: `ऑटो बैलेंस रोलओवर (${bounds.label})`
+                  });
+                  rolloverCreated++;
+                }
+              });
+            }
+            db.ledger = kept;
+          }
+
+          ['expenses', 'staffPayments', 'workshops', 'helpRequests'].forEach(k => {
+            if (delCheckedKeys.has(k)) {
+              db[k] = bounds.mode === 'all'
+                ? []
+                : (db[k] || []).filter(item => !dateMatchesBounds(getRecordIsoDate(k, item), bounds));
+            }
+          });
+
+          ['categories', 'expenseHeads', 'dealers', 'developers', 'partners', 'staff'].forEach(k => {
+            if (delCheckedKeys.has(k)) db[k] = [];
+          });
+
+          if (delCheckedKeys.has('pricing')) {
+            db.pricing = createDefaultData().pricing;
+            db.workshopPricing = {};
+          }
+          if (delCheckedKeys.has('rolePermissions')) {
+            db.rolePermissions = getDefaultRolePermissions();
+          }
+          if (delCheckedKeys.has('settings')) {
+            db.settings = createDefaultData().settings;
+          }
+          if (delCheckedKeys.has('admins')) {
+            // Keep default admin/admin123 to prevent locking user out
+            db.admins = [{ id: 'ADM-1', name: 'मुख्य एडमिन (SD ALBUM)', userId: 'admin', password: 'admin123', role: 'Admin', city: 'Bilaspur' }];
+          }
+
+          db = migrateDB(db);
+          saveDB(db);
+          applyThemeAndPermissions();
+          renderCurrentView();
+          flashScreen('delete');
+          showToast(
+            rolloverCreated > 0
+              ? `✔ ${totalRecs} रिकॉर्ड डिलीट हुए व ${rolloverCreated} पार्टी Opening Balance रोलओवर सुरक्षित रखे गए।`
+              : `✔ चयनित ${totalRecs} रिकॉर्ड सफलतापूर्वक डिलीट हो गए।`
+          );
+        }
+      );
+    }
+
+    function switchBackupModuleTab(tabName) {
+      activeBackupTab = tabName || 'backup';
+      document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-bktab') === activeBackupTab);
+      });
+      ['maintenance', 'backup', 'restore', 'delete', 'profile'].forEach(t => {
+        $('bkTab-' + t)?.classList.toggle('hidden', t !== activeBackupTab);
+      });
+      if (activeBackupTab === 'maintenance') renderMaintenanceTab();
+      else if (activeBackupTab === 'backup') renderExcelBackupTab();
+      else if (activeBackupTab === 'restore') renderExcelRestoreTab();
+      else if (activeBackupTab === 'delete') renderSelectiveDeleteTab();
+      else if (activeBackupTab === 'profile') renderCompanyProfileTab();
+    }
+
+    function renderBackupSettingsView() {
+      switchBackupModuleTab(activeBackupTab);
+    }
+
+    function renderLoginView() {
+      if ($('forgotCompanyContactText')) {
+        $('forgotCompanyContactText').textContent =
+          db.settings.companySupportName + ' — WhatsApp: +' + db.settings.whatsappNumber;
+      }
+    }
+
+    function exportCsv(kind) {
+      let headers = [];
+      let rows = [];
+      let filename = 'export.csv';
+
+      if (kind === 'workshop') {
+        headers = ['RegID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'BusinessType', 'Email', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Status', 'Purchased', 'Amount', 'LicenseKey'];
+        rows = getFilteredWorkshopReportRows().map(r => [
+          r.id, normalizeExcelDate(r.regDate || r.createdAt), r.name, r.mobile, r.clientCity, r.address || '', r.businessType || '', r.email, r.mode, r.city, r.date, r.status, r.purchased ? 'Yes' : 'No', r.finalAmount, r.licenseKey
+        ]);
+        filename = 'workshop-report.csv';
+      } else if (kind === 'financial') {
+        headers = ['Date', 'WorkshopCity', 'Registrations', 'Attended', 'SalesAmount', 'Expenses'];
+        rows = sortedWorkshops(db.workshops).map(w => {
+          const regs = db.registrations.filter(r => r.workshopId === w.id);
+          return [
+            w.date,
+            w.city,
+            regs.length,
+            regs.filter(r => r.status === 'Attended').length,
+            regs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0),
+            db.expenses.filter(e => e.workshopId === w.id).reduce((s, e) => s + (Number(e.amount) || 0), 0)
+          ];
+        });
+        filename = 'financial-report.csv';
+      }
+
+      const csv = '\uFEFF' + [headers, ...rows].map(line => line.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+      showToast('✔ CSV रिपोर्ट डाउनलोड शुरू हो गई।');
+    }
+
+    /* ==========================================================================
+       EVENT BINDING & INITIALIZATION
+       ========================================================================== */
+    function bindEvents() {
+      // Mobile Menu
+      $('mobileMenuBtn')?.addEventListener('click', () => {
+        $('sidebar')?.classList.toggle('open');
+        $('sidebarBackdrop')?.classList.toggle('hidden');
+      });
+      $('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+
+      // Header Actions: Centered Share Bar (Copy Link, Direct WhatsApp Share, Web Share)
+      const getClientSharePayload = () => {
+        const cleanUrl = window.location.href.split('#')[0] + '#dashboard';
+        const inviteText =
+          `✨ AI POWER ALBUM — फोटो सिलेक्शन, फिनिशिंग, कलर करेक्शन व AI एल्बम डिज़ाइनिंग सॉफ्टवेयर वर्कशॉप! ✨\n` +
+          `👉 सिर्फ One Click में घंटों का काम मिनटों में!\n` +
+          `🎓 लाइव वर्कशॉप व मास्टर क्लास में निःशुल्क रजिस्ट्रेशन के लिए अभी जुड़ें:\n${cleanUrl}\n` +
+          `— ${(db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM'}`;
+        return { cleanUrl, inviteText };
+      };
+
+      $('copyClientLinkBtn')?.addEventListener('click', () => {
+        const { cleanUrl } = getClientSharePayload();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(cleanUrl).then(() => showToast('✔ क्लाइंट लिंक कॉपी हो गया! कृपया अपने दोस्तों व साथियों को शेयर करें।'));
+        } else {
+          showToast('लिंक: ' + cleanUrl, 5000);
+        }
+      });
+
+      $('shareClientWhatsappBtn')?.addEventListener('click', () => {
+        const { inviteText } = getClientSharePayload();
+        window.open('https://wa.me/?text=' + encodeURIComponent(inviteText), '_blank');
+      });
+
+      $('headerAuthBtn')?.addEventListener('click', () => {
+        if (session) {
+          saveSession(null);
+          db = loadDB();
+          applyThemeAndPermissions();
+          navigateTo('dashboard');
+          showToast('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
+        } else {
+          navigateTo('login');
+        }
+      });
+      $('sidebarTopAuthBtn')?.addEventListener('click', () => {
+        navigateTo(session && session.role !== 'Admin' ? 'user' : 'login');
+      });
+      const logoutHandler = () => {
+        saveSession(null);
+        db = loadDB();
+        applyThemeAndPermissions();
+        navigateTo('dashboard');
+        showToast('लॉगआउट सफल।');
+      };
+      $('sidebarBottomLogoutBtn')?.addEventListener('click', logoutHandler);
+      $('euLogoutBtn')?.addEventListener('click', logoutHandler);
+      $('dlrLogoutBtn')?.addEventListener('click', logoutHandler);
+
+      // Carousel Controls + Manual Hide/Show for Admin & Dealer
+      $('slidePrevBtn')?.addEventListener('click', () => showSlide(currentSlideIdx - 1));
+      $('slideNextBtn')?.addEventListener('click', () => showSlide(currentSlideIdx + 1));
+      $('hideDashCarouselBtn')?.addEventListener('click', () => {
+        if (!session || (session.role !== 'Admin' && session.role !== 'Dealer')) return;
+        if (!db.settings) db.settings = {};
+        if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
+          db.settings.carouselManualHidden = { Admin: false, Dealer: false };
+        }
+        db.settings.carouselManualHidden[session.role] = true;
+        saveDB();
+        syncDashCarouselVisibility();
+        showToast('स्लाइड कंटेंट हाइड किया गया — जरूरत होने पर ऊपर से वापस शो करें।');
+      });
+      $('showDashCarouselBtn')?.addEventListener('click', () => {
+        if (!session || (session.role !== 'Admin' && session.role !== 'Dealer')) return;
+        if (!db.settings) db.settings = {};
+        if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
+          db.settings.carouselManualHidden = { Admin: false, Dealer: false };
+        }
+        db.settings.carouselManualHidden[session.role] = false;
+        saveDB();
+        syncDashCarouselVisibility();
+        showToast('✔ स्लाइड कंटेंट वापस शो हो गया।');
+      });
+      $('slidePlayPauseBtn')?.addEventListener('click', () => {
+        slidePlaying = !slidePlaying;
+        $('slidePlayPauseBtn').textContent = slidePlaying ? '⏸ रोकें' : '▶ चलाएं';
+        if (slidePlaying) startCarouselTimer();
+        else clearInterval(slideInterval);
+      });
+      document.querySelectorAll('#dashSlideTabs [data-slide]').forEach(btn => {
+        btn.addEventListener('click', () => showSlide(Number(btn.getAttribute('data-slide'))));
+      });
+
+      // Workshop List Filters (delegated so dynamic category pills work)
+      $('wsTimelineFilterPills')?.addEventListener('click', e => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-ws-timeline]') : null;
+        if (!btn) return;
+        wsTimelineFilter = btn.getAttribute('data-ws-timeline') || 'upcoming';
+        renderWorkshopsView();
+      });
+      $('wsCategoryFilterPills')?.addEventListener('click', e => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-ws-filter]') : null;
+        if (!btn) return;
+        wsListFilter = btn.getAttribute('data-ws-filter') || 'all';
+        renderWorkshopsView();
+      });
+      $('wsOrganizerFilter')?.addEventListener('change', renderWorkshopsView);
+      $('wsCityFilter')?.addEventListener('change', renderWorkshopsView);
+
+      // Registration Form Cascades, Validation & Submit
+      $('regMobile')?.addEventListener('input', validateMobileLive);
+      $('regMobile')?.addEventListener('blur', validateMobileLive);
+      $('regenPinBtn')?.addEventListener('click', () => {
+        if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
+      });
+      $('regBizOtherChk')?.addEventListener('change', () => {
+        const isOn = !!$('regBizOtherChk')?.checked;
+        $('regBizOtherWrap')?.classList.toggle('hidden', !isOn);
+        if (isOn) $('regBizOtherText')?.focus();
+        else if ($('regBizOtherText')) $('regBizOtherText').value = '';
+      });
+      $('regMode')?.addEventListener('change', () => syncRegistrationDropdowns(null));
+      $('regWorkshopCity')?.addEventListener('change', () => syncRegistrationDropdowns(null));
+      $('regDate')?.addEventListener('change', () => syncRegistrationDropdowns(null));
+      $('regTime')?.addEventListener('change', updateSelectedWorkshopSummary);
+      $('clientRegistrationForm')?.addEventListener('submit', handleRegistrationSubmit);
+
+      // Help / Request Form
+      $('helpSuggestionForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        db.helpRequests.push({
+          id: nextId('HLP', db.helpRequests),
+          name: $('helpName').value.trim(),
+          mobile: $('helpMobile').value.trim(),
+          type: $('helpType').value,
+          city: $('helpCity').value.trim(),
+          message: $('helpMessage').value.trim(),
+          status: 'Pending',
+          createdAt: new Date().toISOString()
+        });
+        saveDB();
+        $('helpSuggestionForm').reset();
+        renderHelpView();
+        showToast('✔ आपका अनुरोध/सुझाव सफलतापूर्वक दर्ज हो गया।');
+      });
+      $('helpWhatsappBtn')?.addEventListener('click', () => {
+        const msg = encodeURIComponent(
+          `सहायता अनुरोध (${$('helpType')?.value || 'Support'}):\nनाम: ${$('helpName')?.value || '-'}\nमोबाइल: ${$('helpMobile')?.value || '-'}\nशहर: ${$('helpCity')?.value || '-'}\nसंदेश: ${$('helpMessage')?.value || ''}`
+        );
+        window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + msg, '_blank');
+      });
+
+      // Attendance Geo Check-in
+      $('geoCheckinBtn')?.addEventListener('click', () => performGeoCheckin(false));
+      $('geoSimulateBtn')?.addEventListener('click', () => performGeoCheckin(true));
+      $('attWorkshopSelect')?.addEventListener('change', renderAttendanceTable);
+      $('attSearchInput')?.addEventListener('input', renderAttendanceTable);
+
+      // Confirm Action Modal Buttons
+      const closeConfirm = () => {
+        _confirmCallback = null;
+        $('confirmActionModal')?.classList.add('hidden');
+      };
+      $('confirmActionCloseBtn')?.addEventListener('click', closeConfirm);
+      $('confirmActionCancelBtn')?.addEventListener('click', closeConfirm);
+      $('confirmActionOkBtn')?.addEventListener('click', () => {
+        const cb = _confirmCallback;
+        closeConfirm();
+        if (typeof cb === 'function') cb();
+      });
+
+      // Modals Close & Submit
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const mId = btn.getAttribute('data-close-modal');
+          $(mId)?.classList.add('hidden');
+        });
+      });
+      $('passPrintBtn')?.addEventListener('click', () => window.print());
+      $('passWhatsappBtn')?.addEventListener('click', () => {
+        const reg = db.registrations.find(r => r.id === activePassRegId);
+        if (!reg) return;
+        const ws = getWorkshopById(reg.workshopId);
+        const txt = encodeURIComponent(
+          `AI POWER ALBUM एंट्री पास (${reg.id})\nनाम: ${reg.name}\nUser ID: ${reg.userId} | PIN: ${reg.pin}\nकार्यक्रम: ${ws ? ws.title : reg.city}\nदिनांक: ${fmtDateIN(reg.date)} (${reg.time})`
+        );
+        window.open('https://wa.me/91' + reg.mobile + '?text=' + txt, '_blank');
+      });
+
+      $('rescheduleForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const reg = db.registrations.find(r => r.id === $('reschedRegId').value);
+        const targetWs = getWorkshopById($('reschedTargetWs').value);
+        if (!reg || !targetWs) return;
+        reg.rescheduledFrom = reg.city + ' (' + fmtDateIN(reg.date) + ')';
+        reg.workshopId = targetWs.id;
+        reg.mode = targetWs.mode;
+        reg.city = targetWs.city;
+        reg.date = targetWs.date;
+        reg.time = targetWs.time;
+        reg.status = 'Rescheduled';
+        reg.note = ($('reschedNote')?.value || '').trim();
+        saveDB();
+        $('rescheduleModal')?.classList.add('hidden');
+        renderCurrentView();
+        showToast('✔ क्लाइंट को नई वर्कशॉप में सफलतापूर्वक शिफ्ट किया गया।');
+      });
+
+      $('purchApplyWorkshopOffer')?.addEventListener('change', () => syncPurchaseModalPreview(true));
+      document.querySelectorAll('input[name="purchBonusChoice"]').forEach(r => {
+        r.addEventListener('change', () => syncPurchaseModalPreview(true));
+      });
+      $('purchDealerId')?.addEventListener('change', () => syncPurchaseModalPreview(false));
+      $('purchFinalAmount')?.addEventListener('input', () => syncPurchaseModalPreview(false));
+      ['purchAllowInst', 'purchInstCount', 'purchInstDuration', 'purchFirstPayAmount'].forEach(id => {
+        $(id)?.addEventListener('input', () => syncPurchaseModalPreview(false));
+        $(id)?.addEventListener('change', () => syncPurchaseModalPreview(false));
+      });
+
+      $('purchaseForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const reg = db.registrations.find(r => r.id === $('purchRegId').value);
+        if (!reg) return;
+        const amt = Number($('purchFinalAmount').value) || 0;
+        const allowInst = !!$('purchAllowInst')?.checked;
+        const instCnt = Number($('purchInstCount')?.value) || 2;
+        const instDur = Number($('purchInstDuration')?.value) || 30;
+        const firstPay = allowInst ? Number($('purchFirstPayAmount')?.value) || 0 : amt;
+        const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, getTodayIsoLocal());
+        const dlrId = $('purchDealerId').value || '';
+        const bonus = getSelectedRadio('purchBonusChoice');
+        reg.purchased = true;
+        reg.finalAmount = amt;
+        reg.paidAmount = schedInfo.upfront;
+        reg.balanceAmount = schedInfo.balance;
+        reg.allowInstallment = allowInst;
+        reg.installmentCount = schedInfo.count;
+        reg.installmentDurationDays = schedInfo.durationDays;
+        reg.installmentSchedule = schedInfo.schedule;
+        reg.payMode = $('purchPayMode').value;
+        reg.dealerId = dlrId;
+        reg.commissionAmount = computeDealerCommission(dlrId, amt);
+        reg.licenseKey = $('purchLicenseKey').value.trim();
+        reg.offerAppliedSummary =
+          ($('purchApplyWorkshopOffer')?.checked ? 'ऑफर 2 + ' : '') +
+          (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
+        saveDB();
+        $('purchaseModal')?.classList.add('hidden');
+        renderCurrentView();
+        showToast(schedInfo.balance > 0 ? `✔ सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ सॉफ्टवेयर लाइसेंस सेल सफलतापूर्वक दर्ज हो गई।');
+      });
+
+      // Direct Sale View Form
+      $('dsRegId')?.addEventListener('change', () => syncDirectSalePricing('auto'));
+      $('dsApplyOffer')?.addEventListener('change', () => syncDirectSalePricing(true));
+      ['dsAmount', 'dsAllowInst', 'dsInstCount', 'dsInstDuration', 'dsFirstPayAmount'].forEach(id => {
+        $(id)?.addEventListener('input', () => syncDirectSalePricing(false));
+        $(id)?.addEventListener('change', () => syncDirectSalePricing(false));
+      });
+      document.querySelectorAll('input[name="dsBonusChoice"]').forEach(r => {
+        r.addEventListener('change', () => syncDirectSalePricing(true));
+      });
+      $('resetDirectSaleBtn')?.addEventListener('click', resetDirectSaleForm);
+      $('directSaleForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editSaleRegId')?.value || '').trim();
+        const targetId = editId || $('dsRegId').value;
+        const reg = db.registrations.find(r => r.id === targetId);
+        if (!reg) {
+          showToast('कृपया वैध ग्राहक चुनें।');
+          return;
+        }
+        const amt = Number($('dsAmount').value) || 0;
+        const allowInst = !!$('dsAllowInst')?.checked;
+        const instCnt = Number($('dsInstCount')?.value) || 2;
+        const instDur = Number($('dsInstDuration')?.value) || 30;
+        const firstPay = allowInst ? Number($('dsFirstPayAmount')?.value) || 0 : amt;
+        const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, reg.saleDate || getTodayIsoLocal());
+        const dlrId = $('dsDealerId').value || '';
+        const bonus = getSelectedRadio('dsBonusChoice');
+
+        const applySaleUpdate = () => {
+          reg.purchased = true;
+          reg.finalAmount = amt;
+          reg.paidAmount = schedInfo.upfront;
+          reg.balanceAmount = schedInfo.balance;
+          reg.allowInstallment = allowInst;
+          reg.installmentCount = schedInfo.count;
+          reg.installmentDurationDays = schedInfo.durationDays;
+          reg.installmentSchedule = schedInfo.schedule;
+          reg.payMode = $('dsPayMode').value;
+          reg.dealerId = dlrId;
+          reg.commissionAmount = computeDealerCommission(dlrId, amt);
+          reg.licenseKey = $('dsLicenseKey').value.trim();
+          reg.offerAppliedSummary =
+            ($('dsApplyOffer')?.checked ? 'ऑफर 2 + ' : '') +
+            (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
+          saveDB();
+          resetDirectSaleForm();
+        };
+
+        if (editId) {
+          askConfirm(`क्या आप ${reg.name} की सॉफ्टवेयर सेल (${reg.id}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
+            applySaleUpdate();
+            flashScreen('edit');
+            showToast('✔ सॉफ्टवेयर सेल सफलतापूर्वक अपडेट हो गई!');
+          });
+          return;
+        }
+
+        applySaleUpdate();
+        flashScreen('save');
+        showToast(schedInfo.balance > 0 ? `✔ डायरेक्ट सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ डायरेक्ट लाइसेंस सेल दर्ज हो गई।');
+      });
+
+      // Money Received / Paid Form
+      $('mtxCategory')?.addEventListener('change', populateLedgerParties);
+      $('resetMoneyTxFormBtn')?.addEventListener('click', resetMoneyTxForm);
+      $('moneyTxForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editMoneyTxId')?.value || '').trim();
+        const sel = $('mtxPartyId');
+        const partyName = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent : 'सामान्य';
+        const payload = {
+          category: $('mtxCategory').value,
+          partyId: sel ? sel.value : 'GENERAL',
+          partyName,
+          type: $('mtxType').value,
+          amount: Number($('mtxAmount').value) || 0,
+          date: $('mtxDate').value,
+          mode: $('mtxMode').value,
+          note: $('mtxNote').value.trim()
+        };
+
+        if (editId) {
+          askConfirm(`क्या आप लेनदेन एंट्री (${editId}) में किए गए बदलाव सेव करना चाहते हैं?`, () => {
+            const idx = (db.ledger || []).findIndex(x => x.id === editId);
+            if (idx >= 0) {
+              db.ledger[idx] = Object.assign({}, db.ledger[idx], payload);
+              saveDB();
+              resetMoneyTxForm();
+              renderTxReceivedView();
+              flashScreen('edit');
+              showToast('✔ लेनदेन एंट्री सफलतापूर्वक अपडेट हो गई!');
+            }
+          });
+          return;
+        }
+
+        db.ledger.push(Object.assign({ id: nextId('LED', db.ledger) }, payload));
+        saveDB();
+        resetMoneyTxForm();
+        renderTxReceivedView();
+        flashScreen('save');
+        showToast('✔ लेनदेन खाते में सेव हो गया।');
+      });
+
+      // Expense Entry Form
+      $('resetExpFormBtn')?.addEventListener('click', resetExpenseForm);
+      $('adminExpenseEntryForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editExpenseId')?.value || '').trim();
+        const payload = {
+          workshopId: $('expWorkshopId').value,
+          headId: $('expHeadId').value,
+          amount: Number($('expAmount').value) || 0,
+          date: $('expDate').value,
+          paidBy: $('expPaidBy').value,
+          note: $('expNote').value.trim()
+        };
+        if (editId) {
+          askConfirm(`क्या आप खर्चा एंट्री (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
+            const idx = (db.expenses || []).findIndex(x => x.id === editId);
+            if (idx >= 0) {
+              db.expenses[idx] = Object.assign({}, db.expenses[idx], payload);
+              saveDB();
+              resetExpenseForm();
+              renderTxExpenseView();
+              flashScreen('edit');
+              showToast('✔ खर्चा एंट्री सफलतापूर्वक अपडेट हो गई!');
+            }
+          });
+          return;
+        }
+        db.expenses.push(Object.assign({ id: nextId('EXP', db.expenses) }, payload));
+        saveDB();
+        resetExpenseForm();
+        renderTxExpenseView();
+        flashScreen('save');
+        showToast('✔ वर्कशॉप खर्च दर्ज हो गया।');
+      });
+
+      // Staff Payment Form
+      $('resetStaffPayFormBtn')?.addEventListener('click', resetStaffPayForm);
+      $('staffPaymentForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editStaffPayId')?.value || '').trim();
+        const payload = {
+          staffId: $('spStaffId').value,
+          type: $('spType').value,
+          amount: Number($('spAmount').value) || 0,
+          date: $('spDate').value,
+          mode: $('spMode').value,
+          note: $('spNote').value.trim()
+        };
+        if (editId) {
+          askConfirm(`क्या आप स्टाफ पेमेंट (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
+            const idx = (db.staffPayments || []).findIndex(x => x.id === editId);
+            if (idx >= 0) {
+              db.staffPayments[idx] = Object.assign({}, db.staffPayments[idx], payload);
+              saveDB();
+              resetStaffPayForm();
+              renderTxStaffView();
+              flashScreen('edit');
+              showToast('✔ स्टाफ पेमेंट सफलतापूर्वक अपडेट हो गया!');
+            }
+          });
+          return;
+        }
+        db.staffPayments.push(Object.assign({ id: nextId('SP', db.staffPayments) }, payload));
+        saveDB();
+        resetStaffPayForm();
+        renderTxStaffView();
+        flashScreen('save');
+        showToast('✔ स्टाफ भुगतान सेव हो गया।');
+      });
+
+      // Admin Workshop Master Form
+      $('wsLatLngPaste')?.addEventListener('change', () => {
+        const m = $('wsLatLngPaste').value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
+        if (m) {
+          $('wsLat').value = m[1];
+          $('wsLng').value = m[2];
+          showToast('✔ Coordinates ऑटो-फिल हो गए!');
+        }
+      });
+      $('wsFillMyLocationBtn')?.addEventListener('click', () => {
+        if (!navigator.geolocation) {
+          showToast('ब्राउज़र में GPS उपलब्ध नहीं है।');
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          pos => {
+            $('wsLat').value = pos.coords.latitude.toFixed(6);
+            $('wsLng').value = pos.coords.longitude.toFixed(6);
+            showToast('✔ वर्तमान लोकेशन Lat/Lng में भर दी गई।');
+          },
+          () => showToast('लोकेशन की अनुमति नहीं मिली।')
+        );
+      });
+      // Admin Category Master Form (Create & Edit, NO system Online/Offline dropdown)
+      $('resetCatFormBtn')?.addEventListener('click', () => {
+        $('adminCategoryForm')?.reset();
+        if ($('editCatId')) $('editCatId').value = '';
+        if ($('catFormHeading')) $('catFormHeading').textContent = 'नई वर्कशॉप / ऑनलाइन क्लास कैटेगरी जोड़ें';
+        $('resetCatFormBtn')?.classList.add('hidden');
+        if ($('catEnabled')) $('catEnabled').checked = true;
+        if ($('catAllowDev')) $('catAllowDev').checked = true;
+        if ($('catAllowDealer')) $('catAllowDealer').checked = true;
+      });
+      $('adminCategoryForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editCatId')?.value || '').trim();
+        const name = ($('catName')?.value || '').trim();
+        const typeLabel = ($('catTypeLabel')?.value || '').trim();
+        if (!name) return;
+        const existingCat = editId ? (db.categories || []).find(c => c.id === editId) : null;
+        const derivedMode = inferModeFromLabel(typeLabel + ' ' + name, existingCat ? existingCat.mode : 'Online');
+        const saveCat = () => {
+          const rec = {
+            id: editId || nextId('CAT', db.categories),
+            name,
+            mode: derivedMode,
+            typeLabel,
+            enabled: !!$('catEnabled').checked,
+            allowDeveloper: !!$('catAllowDev').checked,
+            allowDealer: !!$('catAllowDealer').checked
+          };
+          if (editId) {
+            const idx = (db.categories || []).findIndex(c => c.id === editId);
+            if (idx >= 0) db.categories[idx] = rec;
+          } else {
+            db.categories.push(rec);
+          }
+          saveDB();
+          $('resetCatFormBtn')?.click();
+          renderAdminCategoryView();
+          flashScreen('edit');
+          showToast(editId ? '✔ कैटेगरी व माध्यम सफलतापूर्वक अपडेट हो गया।' : '✔ नई वर्कशॉप कैटेगरी जुड़ गई।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप कैटेगरी "${name}"${typeLabel ? ' (माध्यम: ' + typeLabel + ')' : ''} के बदलाव सेव करना चाहते हैं?`, saveCat);
+        } else {
+          saveCat();
+        }
+      });
+
+      $('wsCategoryId')?.addEventListener('change', syncWorkshopCategoryCompat);
+      $('wsOrganizerType')?.addEventListener('change', () => {
+        syncWorkshopOrganizerDealerUI(true);
+        syncWorkshopCategoryCompat();
+      });
+      $('wsOrganizerDealerId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
+      $('wsOrganizerDeveloperId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
+
+      $('resetWsFormBtn')?.addEventListener('click', () => {
+        $('adminWorkshopForm')?.reset();
+        $('editWsId').value = '';
+        $('wsFormHeading').textContent = 'नया वर्कशॉप / मास्टर क्लास जोड़ें';
+        $('resetWsFormBtn')?.classList.add('hidden');
+        $('wsFormErrorBanner')?.classList.add('hidden');
+        syncWorkshopCategoryCompat();
+        syncWorkshopOrganizerDealerUI(true);
+      });
+      $('adminWorkshopForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const errBox = $('wsFormErrorBanner');
+        const showWsFormErr = (msg, focusEl) => {
+          if (errBox) {
+            errBox.textContent = '⚠️ ' + msg;
+            errBox.classList.remove('hidden');
+          }
+          showToast('⚠️ ' + msg);
+          if (focusEl && typeof focusEl.focus === 'function') {
+            focusEl.focus();
+            focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        };
+        if (errBox) errBox.classList.add('hidden');
+
+        const editId = $('editWsId').value.trim();
+        const catId = $('wsCategoryId')?.value || '';
+        const chosenCat = (db.categories || []).find(c => c.id === catId) || null;
+        const orgType = $('wsOrganizerType')?.value || 'Developer';
+        const organizerName = ($('wsOrganizerName')?.value || '').trim();
+        const contactNo = ($('wsContactNo')?.value || '').trim();
+        const title = ($('wsTitle')?.value || '').trim();
+        const city = ($('wsCity')?.value || '').trim();
+        const venue = ($('wsVenue')?.value || '').trim();
+        const dateVal = ($('wsDate')?.value || '').trim();
+        const timeVal = ($('wsTime')?.value || '').trim();
+        const capVal = Number($('wsCapacity')?.value);
+        const radiusRaw = ($('wsRadius')?.value || '').trim();
+        const radiusVal = radiusRaw ? Number(radiusRaw) : 250;
+
+        if (!catId || !chosenCat) return showWsFormErr('कृपया वर्कशॉप कैटेगरी चुनें।', $('wsCategoryId'));
+        if (!organizerName) return showWsFormErr('कृपया आयोजक / डीलर / इंचार्ज का नाम भरें।', $('wsOrganizerName'));
+        if (!contactNo) return showWsFormErr('कृपया संपर्क नंबर भरें।', $('wsContactNo'));
+        if (!title) return showWsFormErr('कृपया वर्कशॉप / क्लास का शीर्षक भरें।', $('wsTitle'));
+        if (!city) return showWsFormErr('कृपया शहर / प्लेटफॉर्म भरें।', $('wsCity'));
+        if (!venue) return showWsFormErr('कृपया हॉल का पता / मीटिंग लिंक भरें।', $('wsVenue'));
+        if (!dateVal) return showWsFormErr('कृपया दिनांक चुनें।', $('wsDate'));
+        if (!timeVal) return showWsFormErr('कृपया समय भरें (जैसे: 11:00 AM - 03:00 PM)।', $('wsTime'));
+        if (!capVal || capVal < 1) return showWsFormErr('कृपया सीट क्षमता कम से कम 1 भरें।', $('wsCapacity'));
+        if (radiusRaw && radiusVal < 50) return showWsFormErr('अनुमत उपस्थिति दायरा कम से कम 50 मीटर या खाली रखें।', $('wsRadius'));
+
+        const saveWs = (autoEnableCat) => {
+          if (autoEnableCat && chosenCat) {
+            chosenCat.enabled = true;
+            if (orgType === 'Dealer') chosenCat.allowDealer = true;
+            else chosenCat.allowDeveloper = true;
+          }
+          const rec = {
+            id: editId || nextId('WS', db.workshops),
+            categoryId: catId,
+            mode: chosenCat ? chosenCat.mode : inferModeFromLabel($('wsTypeLabelDisplay')?.value || '', 'Online'),
+            organizerType: orgType,
+            organizerDeveloperId: orgType === 'Developer' ? ($('wsOrganizerDeveloperId')?.value || '') : '',
+            organizerDealerId: orgType === 'Dealer' ? ($('wsOrganizerDealerId')?.value || '') : '',
+            organizerName,
+            contactNo,
+            title,
+            city,
+            duration: $('wsDuration').value.trim(),
+            venue,
+            date: dateVal,
+            time: timeVal,
+            lat: Number($('wsLat').value) || 22.0797,
+            lng: Number($('wsLng').value) || 82.1409,
+            radiusMeters: radiusVal || 250,
+            capacity: capVal || 100,
+            status: $('wsStatus')?.value || 'Open'
+          };
+          if (editId) {
+            const idx = db.workshops.findIndex(w => w.id === editId);
+            if (idx >= 0) db.workshops[idx] = rec;
+          } else {
+            db.workshops.push(rec);
+          }
+          lastSavedWsId = rec.id;
+          saveDB();
+          $('resetWsFormBtn')?.click();
+          renderAdminWorkshopsView();
+          const noticeBox = $('wsTableNoticeBanner');
+          if (noticeBox) {
+            const isVisiblePublic = isWorkshopAllowedByCategory(rec) && isWsFutureOrToday(rec);
+            noticeBox.innerHTML = isVisiblePublic
+              ? `✔ <strong>सेव हो गया (${esc(rec.id)}):</strong> ${esc(fmtDateIN(rec.date))} — ${esc(rec.city)} (${esc(rec.title)}) अब डैशबोर्ड, वर्कशॉप सूची और रजिस्ट्रेशन में लाइव है।`
+              : `⚠️ <strong>${esc(rec.id)} सेव हुआ</strong> (${esc(fmtDateIN(rec.date))} — ${esc(rec.city)}), लेकिन वर्तमान स्थिति/कैटेगरी (${esc(getWorkshopStatusMeta(rec).label)}) के कारण यह आगामी पब्लिक सूची में नहीं दिखेगा। नीचे सूची से स्थिति या कैटेगरी ON चेक करें।`;
+            noticeBox.classList.remove('hidden');
+            noticeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+          flashScreen('edit');
+          showToast('✔ वर्कशॉप / मास्टर क्लास सफलतापूर्वक सेव हो गया!');
+        };
+
+        const catIsOff = chosenCat.enabled === false || (orgType === 'Dealer' ? chosenCat.allowDealer === false : chosenCat.allowDeveloper === false);
+        if (editId) {
+          askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास के एडिट किए गए बदलाव सेव करना चाहते हैं?', () => saveWs(false));
+        } else if (catIsOff) {
+          askConfirm(
+            `⚠️ "${chosenCat.name}" कैटेगरी या "${orgType === 'Dealer' ? 'डीलर द्वारा' : 'डेवलपर द्वारा'}" विकल्प अभी OFF है।\n\nक्या आप इसे ऑटोमैटिक ON करके यह वर्कशॉप सेव करना चाहते हैं ताकि यह डैशबोर्ड व रजिस्ट्रेशन में दिखाई दे?`,
+            () => saveWs(true)
+          );
+        } else {
+          saveWs(false);
+        }
+      });
+
+      // Admin Expense Head Form (New & Edit)
+      $('resetExpHeadBtn')?.addEventListener('click', () => {
+        $('adminExpenseHeadForm')?.reset();
+        if ($('editExpHeadId')) $('editExpHeadId').value = '';
+        if ($('expHeadFormHeading')) $('expHeadFormHeading').textContent = 'नया एक्सपेंस हेड जोड़ें';
+        $('resetExpHeadBtn')?.classList.add('hidden');
+      });
+      $('adminExpenseHeadForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editExpHeadId')?.value || '').trim();
+        const nm = $('newExpHeadName').value.trim();
+        if (!nm) return;
+        const doSaveHead = () => {
+          if (editId) {
+            const hd = db.expenseHeads.find(h => h.id === editId);
+            if (hd) hd.name = nm;
+          } else {
+            db.expenseHeads.push({ id: nextId('EH', db.expenseHeads), name: nm });
+          }
+          saveDB();
+          $('resetExpHeadBtn')?.click();
+          renderAdminExpHeadView();
+          flashScreen('edit');
+          showToast(editId ? '✔ एक्सपेंस हेड सफलतापूर्वक अपडेट हो गया।' : '✔ नया खर्च शीर्षक जुड़ गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप एक्सपेंस हेड का नाम बदलकर "${nm}" करना चाहते हैं?`, doSaveHead);
+        } else {
+          doSaveHead();
+        }
+      });
+
+      // Admin Pricing Form
+      [
+        'priceMrp',
+        'priceDiscountName',
+        'priceDiscountBadge',
+        'priceDiscountPct',
+        'offerEnabled',
+        'offerTitle',
+        'offerExtraType',
+        'offerExtraValue',
+        'offerEarlyEnabled',
+        'offerEarlyTitle',
+        'offerEarlyCount',
+        'offerEarlyType',
+        'offerEarlyValue',
+        'offerFirstBookEnabled',
+        'offerFirstBookTitle',
+        'offerFirstBookCount',
+        'offerFirstBookType',
+        'offerFirstBookValue',
+        'offer4Enabled',
+        'offer4Title',
+        'offer5Enabled',
+        'offer5Title',
+        'offer5Type',
+        'offer5Value',
+        'offerNote'
+      ].forEach(id => {
+        $(id)?.addEventListener('input', updatePricingPreview);
+        $(id)?.addEventListener('change', updatePricingPreview);
+      });
+      $('swPricingWsSelect')?.addEventListener('change', renderSoftwareView);
+
+      $('priceTargetWsId')?.addEventListener('change', () => {
+        selectedPricingWsId = $('priceTargetWsId').value || 'global';
+        renderAdminPricingView();
+      });
+
+      $('resetWsPriceBtn')?.addEventListener('click', () => {
+        const wsId = selectedPricingWsId;
+        if (!wsId || wsId === 'global' || !db.workshopPricing || !db.workshopPricing[wsId]) return;
+        const ws = getWorkshopById(wsId);
+        askConfirm(`⚠️ क्या आप "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग हटाकर ग्लोबल प्राइस पर वापस लाना चाहते हैं?`, () => {
+          delete db.workshopPricing[wsId];
+          saveDB();
+          renderAdminPricingView();
+          flashScreen('delete');
+          showToast('वर्कशॉप की कस्टम प्राइसिंग हटाकर डिफ़ॉल्ट ग्लोबल कर दी गई।');
+        });
+      });
+
+      $('adminPricingForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const targetWsId = ($('priceTargetWsId')?.value || selectedPricingWsId || 'global').trim();
+        const newPricingObj = {
+          mrp: Number($('priceMrp').value) || 0,
+          discountName: ($('priceDiscountName').value || 'सामान्य डिस्काउंट').trim(),
+          discountBadge: ($('priceDiscountBadge')?.value || '').trim(),
+          discountPct: Number($('priceDiscountPct').value) || 0,
+          offerEnabled: !!$('offerEnabled').checked,
+          offerTitle: $('offerTitle').value.trim(),
+          offerExtraType: $('offerExtraType').value,
+          offerExtraValue: Number($('offerExtraValue').value) || 0,
+          offerEarlyEnabled: !!$('offerEarlyEnabled').checked,
+          offerEarlyTitle: $('offerEarlyTitle').value.trim(),
+          offerEarlyCount: Math.max(1, Number($('offerEarlyCount').value) || 1),
+          offerEarlyType: $('offerEarlyType').value,
+          offerEarlyValue: Number($('offerEarlyValue').value) || 0,
+          offerFirstBookEnabled: !!$('offerFirstBookEnabled').checked,
+          offerFirstBookTitle: $('offerFirstBookTitle').value.trim(),
+          offerFirstBookCount: Math.max(1, Number($('offerFirstBookCount').value) || 1),
+          offerFirstBookType: $('offerFirstBookType').value,
+          offerFirstBookValue: Number($('offerFirstBookValue').value) || 0,
+          offer4Enabled: !!$('offer4Enabled')?.checked,
+          offer4Title: ($('offer4Title')?.value || '').trim(),
+          offer5Enabled: !!$('offer5Enabled')?.checked,
+          offer5Title: ($('offer5Title')?.value || '').trim(),
+          offer5Type: $('offer5Type')?.value || 'none',
+          offer5Value: Number($('offer5Value')?.value) || 0,
+          offerNote: $('offerNote').value.trim(),
+          allowInstallment: !!$('priceAllowInstallment')?.checked,
+          installmentCount: Math.max(1, Number($('priceInstallmentCount')?.value) || 2),
+          installmentDurationDays: Math.max(1, Number($('priceInstallmentDuration')?.value) || 30)
+        };
+        const targetWs = targetWsId !== 'global' ? getWorkshopById(targetWsId) : null;
+        const msg = targetWs
+          ? `क्या आप वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)})" के लिए यह प्राइसिंग व ऑफर सेव करना चाहते हैं?`
+          : 'क्या आप पूरे सॉफ्टवेयर की ग्लोबल प्राइसिंग व ऑफर अपडेट करना चाहते हैं?';
+        askConfirm(msg, () => {
+          if (targetWsId === 'global') {
+            db.pricing = newPricingObj;
+          } else {
+            if (!db.workshopPricing || typeof db.workshopPricing !== 'object') db.workshopPricing = {};
+            db.workshopPricing[targetWsId] = newPricingObj;
+          }
+          saveDB();
+          renderAdminPricingView();
+          flashScreen('edit');
+          showToast(
+            targetWs
+              ? `✔ वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)})" की कस्टम प्राइसिंग सेव हो गई।`
+              : '✔ ग्लोबल सॉफ्टवेयर प्राइसिंग व ऑफर अपडेट हो गया।'
+          );
+        });
+      });
+
+      // Admin Dealer Form (Add + Edit)
+      $('resetDealerFormBtn')?.addEventListener('click', () => {
+        $('adminDealerForm')?.reset();
+        if ($('editDealerId')) $('editDealerId').value = '';
+        if ($('dealerFormHeading')) $('dealerFormHeading').textContent = 'नया डीलर जोड़ें';
+        $('resetDealerFormBtn')?.classList.add('hidden');
+      });
+      $('adminDealerForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editDealerId')?.value || '').trim();
+        const uid = $('dealerUserId').value.trim();
+        if (db.dealers.some(d => d.id !== editId && String(d.userId || '').toLowerCase() === uid.toLowerCase())) {
+          showToast('यह डीलर User ID पहले से मौजूद है।');
+          return;
+        }
+        const doSaveDealer = () => {
+          const prev = editId ? db.dealers.find(d => d.id === editId) : null;
+          const rec = {
+            id: editId || nextId('DLR', db.dealers),
+            name: $('dealerName').value.trim(),
+            city: $('dealerCity').value.trim(),
+            mobile: $('dealerMobile').value.trim(),
+            email: $('dealerEmail').value.trim(),
+            userId: uid,
+            password: $('dealerPassword').value.trim() || (prev && prev.password) || gen4DigitPin(),
+            commType: $('dealerCommType').value,
+            commValue: Number($('dealerCommValue').value) || 0,
+            target: Number($('dealerTarget').value) || 10
+          };
+          if (editId) {
+            const idx = db.dealers.findIndex(d => d.id === editId);
+            if (idx >= 0) db.dealers[idx] = rec;
+          } else {
+            db.dealers.push(rec);
+          }
+          saveDB();
+          $('resetDealerFormBtn')?.click();
+          renderAdminDealersView();
+          flashScreen('edit');
+          showToast(editId ? '✔ डीलर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डीलर जुड़ गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप डीलर "${$('dealerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDealer);
+        } else {
+          doSaveDealer();
+        }
+      });
+
+      // Admin Developer Form (Add + Edit)
+      $('resetDevFormBtn')?.addEventListener('click', resetDeveloperForm);
+      $('adminDeveloperForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editDevId')?.value || '').trim();
+        const doSaveDev = () => {
+          const rec = {
+            id: editId || nextId('DEV', db.developers || []),
+            name: $('devName').value.trim(),
+            city: $('devCity').value.trim(),
+            mobile: $('devMobile').value.trim(),
+            email: $('devEmail').value.trim(),
+            roleNote: $('devRoleNote').value.trim(),
+            status: $('devStatus')?.value || 'Active'
+          };
+          if (!Array.isArray(db.developers)) db.developers = [];
+          if (editId) {
+            const idx = db.developers.findIndex(d => d.id === editId);
+            if (idx >= 0) db.developers[idx] = rec;
+          } else {
+            db.developers.push(rec);
+          }
+          saveDB();
+          resetDeveloperForm();
+          renderAdminDevelopersView();
+          syncWorkshopOrganizerDealerUI(false);
+          flashScreen('edit');
+          showToast(editId ? '✔ डेवलपर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डेवलपर जुड़ गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप डेवलपर "${$('devName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDev);
+        } else {
+          doSaveDev();
+        }
+      });
+
+      // Admin Promoter Form (Add + Edit)
+      $('resetPartnerFormBtn')?.addEventListener('click', () => {
+        $('adminPartnerForm')?.reset();
+        if ($('editPartnerId')) $('editPartnerId').value = '';
+        if ($('partnerFormHeading')) $('partnerFormHeading').textContent = 'प्रमोटर जोड़ें';
+        $('resetPartnerFormBtn')?.classList.add('hidden');
+      });
+      $('adminPartnerForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editPartnerId')?.value || '').trim();
+        const doSavePartner = () => {
+          const rec = {
+            id: editId || nextId('PRT', db.partners),
+            name: $('partnerName').value.trim(),
+            mobile: $('partnerMobile').value.trim(),
+            sharePct: Number($('partnerSharePct').value) || 0,
+            roleNote: $('partnerRoleNote').value.trim()
+          };
+          if (editId) {
+            const idx = db.partners.findIndex(p => p.id === editId);
+            if (idx >= 0) db.partners[idx] = rec;
+          } else {
+            db.partners.push(rec);
+          }
+          saveDB();
+          $('resetPartnerFormBtn')?.click();
+          renderAdminPartnersView();
+          flashScreen('edit');
+          showToast(editId ? '✔ प्रमोटर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया प्रमोटर जुड़ गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप प्रमोटर "${$('partnerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSavePartner);
+        } else {
+          doSavePartner();
+        }
+      });
+
+      // Admin Staff Form (Add + Edit)
+      $('resetStaffFormBtn')?.addEventListener('click', () => {
+        $('adminStaffForm')?.reset();
+        if ($('editStaffId')) $('editStaffId').value = '';
+        if ($('staffFormHeading')) $('staffFormHeading').textContent = 'नया स्टाफ जोड़ें';
+        $('resetStaffFormBtn')?.classList.add('hidden');
+      });
+      $('adminStaffForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editStaffId')?.value || '').trim();
+        const doSaveStaff = () => {
+          const rec = {
+            id: editId || nextId('STF', db.staff),
+            name: $('staffName').value.trim(),
+            mobile: $('staffMobile').value.trim(),
+            role: $('staffRole').value.trim(),
+            salary: Number($('staffSalary').value) || 0,
+            city: $('staffCity').value.trim()
+          };
+          if (editId) {
+            const idx = db.staff.findIndex(s => s.id === editId);
+            if (idx >= 0) db.staff[idx] = rec;
+          } else {
+            db.staff.push(rec);
+          }
+          saveDB();
+          $('resetStaffFormBtn')?.click();
+          renderAdminStaffView();
+          flashScreen('edit');
+          showToast(editId ? '✔ स्टाफ विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया स्टाफ सदस्य जुड़ गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप स्टाफ "${$('staffName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveStaff);
+        } else {
+          doSaveStaff();
+        }
+      });
+
+      // Admin User Create & Edit Form
+      $('resetAdminFormBtn')?.addEventListener('click', () => {
+        $('adminCreateUserForm')?.reset();
+        if ($('editAdminId')) $('editAdminId').value = '';
+        if ($('adminFormHeading')) $('adminFormHeading').textContent = 'नया एडमिन कैंडिडेट बनाएं';
+        $('resetAdminFormBtn')?.classList.add('hidden');
+      });
+      $('adminCreateUserForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const editId = ($('editAdminId')?.value || '').trim();
+        const uid = $('newAdminId').value.trim();
+        if (db.admins.some(a => a.id !== editId && a.userId.toLowerCase() === uid.toLowerCase())) {
+          showToast('यह User ID पहले से मौजूद है।');
+          return;
+        }
+        const doSaveAdmin = () => {
+          const rec = {
+            id: editId || nextId('ADM', db.admins),
+            name: $('newAdminName').value.trim(),
+            userId: uid,
+            password: $('newAdminPass').value.trim(),
+            role: $('newAdminRole').value || 'Admin',
+            city: $('newAdminCity').value.trim()
+          };
+          if (editId) {
+            const idx = db.admins.findIndex(a => a.id === editId);
+            if (idx >= 0) db.admins[idx] = rec;
+          } else {
+            db.admins.push(rec);
+          }
+          saveDB();
+          $('resetAdminFormBtn')?.click();
+          renderAdminUsersView();
+          flashScreen('edit');
+          showToast(editId ? '✔ एडमिन अकाउंट सफलतापूर्वक अपडेट हो गया।' : '✔ नया एडमिन यूज़र तैयार हो गया।');
+        };
+        if (editId) {
+          askConfirm(`क्या आप एडमिन "${uid}" के बदलाव सेव करना चाहते हैं?`, doSaveAdmin);
+        } else {
+          doSaveAdmin();
+        }
+      });
+
+      // Permissions Matrix: Auto-save every checkbox click + Manual Bulk Save
+      $('rolePermissionsMatrixWrap')?.addEventListener('change', e => {
+        const chk = e.target.closest('.perm-check');
+        if (!chk) return;
+        const role = chk.getAttribute('data-perm-role');
+        const key = chk.getAttribute('data-perm-key');
+        if (!role || !key) return;
+        if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
+        if (!db.rolePermissions[role]) db.rolePermissions[role] = {};
+        const nextVal = !!chk.checked;
+        db.rolePermissions[role][key] = nextVal;
+
+        if (key === 'view_dash_carousel') {
+          DASH_SLIDE_SUB_KEYS.forEach(sk => {
+            db.rolePermissions[role][sk] = nextVal;
+            const subChk = document.querySelector(`.perm-check[data-perm-role="${role}"][data-perm-key="${sk}"]`);
+            if (subChk) subChk.checked = nextVal;
+          });
+        } else if (DASH_SLIDE_SUB_KEYS.includes(key)) {
+          const anySubOn = DASH_SLIDE_SUB_KEYS.some(sk => !!db.rolePermissions[role][sk]);
+          db.rolePermissions[role].view_dash_carousel = anySubOn;
+          const masterChk = document.querySelector(`.perm-check[data-perm-role="${role}"][data-perm-key="view_dash_carousel"]`);
+          if (masterChk) masterChk.checked = anySubOn;
+        }
+
+        saveDB();
+        applyThemeAndPermissions();
+        if (currentView === 'dashboard') renderDashboardView();
+        else if (currentView === 'software') renderSoftwareView();
+        showToast(`✔ ${role} परमिशन तुरंत सेव हुई (${nextVal ? 'चालू' : 'बंद'})।`);
+      });
+      $('saveRolePermissionsBtn')?.addEventListener('click', () => {
+        askConfirm('क्या आप सभी रोल (पब्लिक मोड, एंड यूज़र, प्रमोटर, डीलर, एडमिन) की परमिशन सेव करना चाहते हैं?', () => {
+          document.querySelectorAll('.perm-check').forEach(chk => {
+            const role = chk.getAttribute('data-perm-role');
+            const key = chk.getAttribute('data-perm-key');
+            if (!db.rolePermissions[role]) db.rolePermissions[role] = {};
+            db.rolePermissions[role][key] = !!chk.checked;
+          });
+          saveDB();
+          applyThemeAndPermissions();
+          flashScreen('edit');
+          showToast('✔ सभी रोल की परमिशन सफलतापूर्वक सेव हो गईं।');
+        });
+      });
+
+      // Report Filters & Search
+      document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          wrSubTab = btn.getAttribute('data-wrtab') || 'all';
+          document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(b => b.classList.toggle('active', b === btn));
+          renderWorkshopReportView();
+        });
+      });
+      $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
+      $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
+      $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
+      $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
+
+      // Settings, 5-Tab System Admin, Maintenance, Backup, Restore & Selective Deletion
+      $('adminSettingsForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        db.settings = Object.assign({}, db.settings || {}, {
+          companySupportName: $('setCompanySupportName')?.value.trim() || '',
+          whatsappNumber: $('setWhatsappNumber')?.value.trim() || '',
+          upiId: $('setCompanyUpiId')?.value.trim() || db.settings.upiId || '9111999801@ybl',
+          companyAddress: $('setCompanyCityAddress')?.value.trim() || '',
+          companyTagline: $('setCompanyTagline')?.value.trim() || '',
+          emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
+          sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked
+        });
+        saveDB();
+        renderSoftwareView();
+        flashScreen('save');
+        showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
+      });
+
+      document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
+        btn.addEventListener('click', () => switchBackupModuleTab(btn.getAttribute('data-bktab')));
+      });
+
+      // Tab 2: Backup Date Pills, Presets & Checkboxes
+      $('bkRangePills')?.addEventListener('click', e => {
+        const pill = e.target.closest('[data-bkrange]');
+        if (!pill) return;
+        bkRangeMode = pill.getAttribute('data-bkrange') || 'all';
+        renderExcelBackupTab();
+      });
+      $('bkDateFrom')?.addEventListener('change', renderExcelBackupTab);
+      $('bkDateTo')?.addEventListener('change', renderExcelBackupTab);
+
+      $('bkPresetPills')?.addEventListener('click', e => {
+        const p = e.target.closest('[data-bkpreset]');
+        if (!p) return;
+        const preset = p.getAttribute('data-bkpreset');
+        bkCheckedKeys.clear();
+        BACKUP_HEAD_DEFS.forEach(d => {
+          if (preset === 'all') bkCheckedKeys.add(d.key);
+          else if (preset === 'tx' && d.group === 'tx') bkCheckedKeys.add(d.key);
+          else if (preset === 'master' && (d.group === 'master' || d.key === 'helpRequests' || d.key === 'settings')) bkCheckedKeys.add(d.key);
+          else if (preset === 'report' && d.reportOnly) bkCheckedKeys.add(d.key);
+          else if (preset === 'tx_master' && !d.reportOnly) bkCheckedKeys.add(d.key);
+        });
+        renderExcelBackupTab();
+      });
+
+      $('bkTab-backup')?.addEventListener('change', e => {
+        const chk = e.target.closest('[data-bkchk]');
+        if (!chk) return;
+        const k = chk.getAttribute('data-bkchk');
+        if (chk.checked) bkCheckedKeys.add(k);
+        else bkCheckedKeys.delete(k);
+        chk.closest('.bk-check-item')?.classList.toggle('unchecked', !chk.checked);
+        if ($('exportSelectedExcelBtn')) {
+          $('exportSelectedExcelBtn').textContent = `📗 Download Multi-Sheet Excel Backup (.xlsx — ${bkCheckedKeys.size} हेड्स)`;
+        }
+      });
+
+      $('exportSelectedExcelBtn')?.addEventListener('click', () => exportExcelScope('selected'));
+      $('downloadSampleTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
+      $('restoreDownloadTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
+
+      // Tab 3: Restore Controls + Drag & Drop
+      $('resDateRangeMode')?.addEventListener('change', renderExcelRestoreTab);
+      const dropZone = $('restoreDropZone');
+      if (dropZone) {
+        ['dragenter', 'dragover'].forEach(evt => {
+          dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('dragover'); });
+        });
+        ['dragleave', 'drop'].forEach(evt => {
+          dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('dragover'); });
+        });
+        dropZone.addEventListener('drop', e => {
+          const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+          if (f) handleUniversalBackupImport(f);
+        });
+      }
+
+      // Tab 4: Selective Deletion Date Pills, Presets & Checkboxes
+      $('delRangePills')?.addEventListener('click', e => {
+        const pill = e.target.closest('[data-delrange]');
+        if (!pill) return;
+        delRangeMode = pill.getAttribute('data-delrange') || 'all';
+        renderSelectiveDeleteTab();
+      });
+      $('delDateFrom')?.addEventListener('change', renderSelectiveDeleteTab);
+      $('delDateTo')?.addEventListener('change', renderSelectiveDeleteTab);
+
+      $('delPresetPills')?.addEventListener('click', e => {
+        const p = e.target.closest('[data-delpreset]');
+        if (!p) return;
+        const preset = p.getAttribute('data-delpreset');
+        delCheckedKeys.clear();
+        BACKUP_HEAD_DEFS.filter(d => !d.reportOnly).forEach(d => {
+          if (preset === 'all') delCheckedKeys.add(d.key);
+          else if (preset === 'tx' && d.group === 'tx') delCheckedKeys.add(d.key);
+          else if (preset === 'master' && d.group === 'master') delCheckedKeys.add(d.key);
+          else if (preset === 'tx_help' && (d.group === 'tx' || d.key === 'helpRequests')) delCheckedKeys.add(d.key);
+        });
+        renderSelectiveDeleteTab();
+      });
+
+      $('bkTab-delete')?.addEventListener('change', e => {
+        const chk = e.target.closest('[data-delchk]');
+        if (!chk) return;
+        const k = chk.getAttribute('data-delchk');
+        if (chk.checked) delCheckedKeys.add(k);
+        else delCheckedKeys.delete(k);
+        renderSelectiveDeleteTab();
+      });
+
+      $('deleteSelectedDataBtn')?.addEventListener('click', executeSelectiveDeletion);
+
+      // Tab 1: Maintenance Mode Delegated Clicks
+      $('bkTab-maintenance')?.addEventListener('click', e => {
+        if (e.target.closest('#maintStartBtn')) turnOnMaintenanceMode();
+        else if (e.target.closest('#maintRestoreSnapBtn')) turnOffAndRestoreMaintenance();
+        else if (e.target.closest('#maintCommitExitBtn')) commitAndExitMaintenance();
+      });
+
+      $('importUniversalBackupInput')?.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        handleUniversalBackupImport(file);
+        e.target.value = '';
+      });
+
+      $('exportJsonBackupBtn')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'ai-power-album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        a.click();
+        showToast('✔ JSON बैकअप डाउनलोड शुरू।');
+      });
+
+      $('importJsonBackupInput')?.addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            db = migrateDB(parsed);
+            saveDB(db);
+            applyThemeAndPermissions();
+            renderCurrentView();
+            flashScreen('save');
+            showToast('✔ बैकअप सफलतापूर्वक रीस्टोर हो गया!');
+          } catch (err) {
+            showToast('अमान्य JSON बैकअप फ़ाइल।');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      $('restoreSampleDataBtn')?.addEventListener('click', () => {
+        askConfirm('🔄 क्या आप वाकई पूरा डेटाबेस डिफ़ॉल्ट सैंपल डेटा पर रीसेट करना चाहते हैं?', () => {
+          db = createDefaultData();
+          saveDB(db);
+          applyThemeAndPermissions();
+          renderCurrentView();
+          flashScreen('save');
+          showToast('✔ सैंपल डेटा रीस्टोर हो गया।');
+        });
+      });
+
+      $('clearDemoDataBtn')?.addEventListener('click', () => {
+        askConfirm('⚠️ चेतावनी: क्या आप वाकई सभी रजिस्ट्रेशन, खर्च, स्टाफ पेमेंट और लेनदेन डेटा साफ करना चाहते हैं?', () => {
+          db.registrations = [];
+          db.expenses = [];
+          db.staffPayments = [];
+          db.ledger = [];
+          db.helpRequests = [];
+          saveDB(db);
+          renderCurrentView();
+          flashScreen('delete');
+          showToast('✔ क्लाइंट व लेनदेन डेटा साफ कर दिया गया।');
+        });
+      });
+
+      // Login Mode Tabs & Forms
+      document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const t = btn.getAttribute('data-ltab');
+          document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(b => b.classList.toggle('active', b === btn));
+          $('userPortalLoginForm')?.classList.toggle('hidden', t !== 'portal');
+          $('adminLoginForm')?.classList.toggle('hidden', t !== 'admin');
+        });
+      });
+
+      $('userPortalLoginForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const uid = $('portalUserId').value.trim();
+        const pwd = $('portalPassword').value.trim();
+        const errBox = $('portalLoginError');
+        errBox?.classList.add('hidden');
+
+        const dlr = db.dealers.find(d => d.userId.toLowerCase() === uid.toLowerCase() && String(d.password) === pwd);
+        if (dlr) {
+          saveSession({ role: 'Dealer', id: dlr.id, userId: dlr.userId, name: dlr.name });
+          applyThemeAndPermissions();
+          navigateTo('user');
+          showToast('✔ डीलर लॉगिन सफल: ' + dlr.name);
+          return;
+        }
+
+        const eu = db.registrations.find(
+          r => (r.userId === uid || r.mobile === uid) && String(r.pin) === pwd
+        );
+        if (eu) {
+          saveSession({ role: 'End User', id: eu.id, userId: eu.userId, mobile: eu.mobile, name: eu.name });
+          applyThemeAndPermissions();
+          navigateTo('user');
+          showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
+          return;
+        }
+
+        const adm = db.admins.find(
+          a => String(a.userId || a.username || '').toLowerCase() === uid.toLowerCase() && String(a.password) === pwd
+        );
+        if (adm) {
+          saveSession({ role: 'Admin', id: adm.id, userId: adm.userId, name: adm.name });
+          applyThemeAndPermissions();
+          navigateTo('dashboard');
+          showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+          return;
+        }
+
+        if (errBox) {
+          errBox.textContent = 'गलत यूज़र ID या पासवर्ड/PIN! कृपया पुनः जाँचें।';
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      $('adminLoginForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        const uid = $('loginUserId').value.trim();
+        const pwd = $('loginPassword').value.trim();
+        const errBox = $('loginErrorMsg');
+        errBox?.classList.add('hidden');
+
+        const adm = db.admins.find(
+          a => String(a.userId || a.username || '').toLowerCase() === uid.toLowerCase() && String(a.password) === pwd
+        );
+        if (adm) {
+          saveSession({ role: 'Admin', id: adm.id, userId: adm.userId, name: adm.name });
+          applyThemeAndPermissions();
+          navigateTo('dashboard');
+          showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+          return;
+        }
+
+        if (errBox) {
+          errBox.textContent = 'गलत एडमिन ID या पासवर्ड!';
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      // Change Password / PIN in User Portal
+      $('euChangePinForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!session || session.role !== 'End User') return;
+        const reg = db.registrations.find(r => r.id === session.id);
+        if (!reg) return;
+        const oldP = $('euOldPin').value.trim();
+        const newP = $('euNewPin').value.trim();
+        const confP = $('euConfirmPin').value.trim();
+        if (String(reg.pin) !== oldP) {
+          showToast('पुराना PIN गलत है।');
+          return;
+        }
+        if (!/^\d{4}$/.test(newP) || newP !== confP) {
+          showToast('नया PIN ठीक 4 अंकों का होना चाहिए और दोनों बॉक्स में समान होना चाहिए।');
+          return;
+        }
+        reg.pin = newP;
+        saveDB();
+        $('euChangePinForm').reset();
+        renderUserPortalView();
+        showToast('✔ आपका 4-अंक PIN सफलतापूर्वक बदल गया।');
+      });
+
+      $('dlrChangePassForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!session || session.role !== 'Dealer') return;
+        const d = db.dealers.find(x => x.id === session.id);
+        if (!d) return;
+        const oldP = $('dlrOldPass').value.trim();
+        const newP = $('dlrNewPass').value.trim();
+        const confP = $('dlrConfirmPass').value.trim();
+        if (String(d.password) !== oldP) {
+          showToast('पुराना पासवर्ड गलत है।');
+          return;
+        }
+        if (newP.length < 4 || newP !== confP) {
+          showToast('नया पासवर्ड कम से कम 4 अक्षर/अंक का और दोनों बॉक्स में समान होना चाहिए।');
+          return;
+        }
+        d.password = newP;
+        saveDB();
+        $('dlrChangePassForm').reset();
+        showToast('✔ डीलर पासवर्ड सफलतापूर्वक बदल गया।');
+      });
+
+      // Forgot Password Box, Rich WhatsApp Details, Email & Admin Dashboard Message Dispatch
+      $('forgotPasswordBtn')?.addEventListener('click', () => {
+        $('forgotPasswordBox')?.classList.toggle('hidden');
+        const typedUid = ($('portalUserId')?.value || '').trim();
+        if (typedUid && $('forgotLookupInput') && !$('forgotLookupInput').value.trim()) {
+          $('forgotLookupInput').value = typedUid;
+        }
+        const matched = findPartyByLookup($('forgotLookupInput')?.value);
+        if (matched) {
+          if ($('forgotGuestName') && !$('forgotGuestName').value) $('forgotGuestName').value = matched.name || '';
+          if ($('forgotGuestCity') && !$('forgotGuestCity').value) $('forgotGuestCity').value = matched.city || '';
+          if ($('forgotGuestEmail') && !$('forgotGuestEmail').value && matched.email) $('forgotGuestEmail').value = matched.email;
+        }
+      });
+
+      $('forgotLookupInput')?.addEventListener('input', () => {
+        const matched = findPartyByLookup($('forgotLookupInput').value);
+        if (matched) {
+          if ($('forgotGuestName')) $('forgotGuestName').value = matched.name || '';
+          if ($('forgotGuestCity')) $('forgotGuestCity').value = matched.city || '';
+          if ($('forgotGuestEmail')) $('forgotGuestEmail').value = matched.email || '';
+        }
+      });
+
+      function resolveForgotContext() {
+        const rawQ = ($('forgotLookupInput')?.value || $('portalUserId')?.value || '').trim();
+        const found = findPartyByLookup(rawQ);
+        const gName = ($('forgotGuestName')?.value || '').trim();
+        const gCity = ($('forgotGuestCity')?.value || '').trim();
+        const gEmail = ($('forgotGuestEmail')?.value || '').trim();
+        const digits = rawQ.replace(/\D/g, '');
+        return {
+          rawQ,
+          found,
+          name: (found && found.name) || gName || 'अज्ञात / पोर्टल यूज़र',
+          mobile: (found && found.mobile) || (digits.length === 10 ? digits : rawQ) || '-',
+          city: (found && found.city) || gCity || '-',
+          address: (found && found.address) || '',
+          studio: (found && found.studio) || '',
+          email: gEmail || (found && found.email) || '',
+          dbHasEmail: !!(found && found.email),
+          userId: (found && found.userId) || rawQ || '-',
+          pin: (found && found.pin) || ''
+        };
+      }
+
+      $('forgotWhatsappBtn')?.addEventListener('click', () => {
+        const status = $('forgotEmailStatus');
+        const ctx = resolveForgotContext();
+        if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
+          if (status) {
+            status.className = 'status-box alert-danger';
+            status.classList.remove('hidden');
+            status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर / User ID और नाम-पता डालें ताकि पूरी डिटेल के साथ WhatsApp व एडमिन संदेश भेजा जा सके।';
+          }
+          $('forgotLookupInput')?.focus();
+          return;
+        }
+
+        const waLines = [
+          'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
+          '--- कस्टमर विवरण ---',
+          'नाम: ' + ctx.name,
+          'मोबाइल नंबर: ' + ctx.mobile,
+          'शहर / पता: ' + ctx.city + (ctx.address ? ' — ' + ctx.address : '')
+        ];
+        if (ctx.studio) waLines.push('स्टूडियो / फर्म: ' + ctx.studio);
+        waLines.push('यूज़र ID: ' + ctx.userId);
+        if (ctx.email) waLines.push('ईमेल आईडी: ' + ctx.email + (ctx.dbHasEmail ? '' : ' (यूज़र द्वारा दिया गया)'));
+
+        logSupportOrForgotMessage({
+          name: ctx.name,
+          mobile: ctx.mobile,
+          city: ctx.city,
+          email: ctx.email,
+          userId: ctx.userId,
+          type: 'पासवर्ड सहायता (Forgot PIN)',
+          channel: 'WhatsApp + Login Portal',
+          message: `पासवर्ड / पिन भूल गए सहायता अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
+        });
+
+        if (status) {
+          status.className = 'status-box alert-success';
+          status.classList.remove('hidden');
+          status.textContent = '✔ आपका पासवर्ड सहायता संदेश व ईमेल विवरण एडमिन के सहायता इनबॉक्स में भी दर्ज हो गया है और कंपनी WhatsApp पर खुल रहा है।';
+        }
+        window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + encodeURIComponent(waLines.join('\n')), '_blank');
+      });
+
+      $('forgotAdminMsgBtn')?.addEventListener('click', () => {
+        const status = $('forgotEmailStatus');
+        const ctx = resolveForgotContext();
+        if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
+          if (status) {
+            status.className = 'status-box alert-danger';
+            status.classList.remove('hidden');
+            status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर या User ID दर्ज करें।';
+          }
+          $('forgotLookupInput')?.focus();
+          return;
+        }
+        logSupportOrForgotMessage({
+          name: ctx.name,
+          mobile: ctx.mobile,
+          city: ctx.city,
+          email: ctx.email,
+          userId: ctx.userId,
+          type: 'पासवर्ड सहायता (Forgot PIN)',
+          channel: 'Portal Inbox',
+          message: `पासवर्ड / पिन पुनः प्राप्त करने हेतु अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
+        });
+        if (status) {
+          status.className = 'status-box alert-success';
+          status.classList.remove('hidden');
+          status.textContent = '✔ आपका पासवर्ड सहायता संदेश' + (ctx.email ? ' (ईमेल: ' + ctx.email + ' सहित)' : '') + ' सीधे एडमिन सहायता इनबॉक्स में भेज दिया गया है। कंपनी/एडमिन शीघ्र आपसे संपर्क करेंगे।';
+        }
+        flashScreen('edit');
+      });
+
+      $('forgotSendEmailBtn')?.addEventListener('click', () => {
+        const q = ($('forgotLookupInput')?.value || '').trim().toLowerCase();
+        const typedEmail = ($('forgotGuestEmail')?.value || '').trim();
+        const status = $('forgotEmailStatus');
+        if (!status) return;
+        status.classList.remove('hidden', 'alert-success', 'alert-danger');
+
+        if (!q) {
+          status.className = 'status-box alert-danger';
+          status.textContent = 'कृपया अपना मोबाइल नंबर, User ID या ईमेल दर्ज करें।';
+          return;
+        }
+
+        const found = findPartyByLookup(q);
+        if (!found || !found.email) {
+          const fallbackMob = found ? found.mobile : q;
+          logSupportOrForgotMessage({
+            name: (found && found.name) || ($('forgotGuestName')?.value || '').trim() || 'अज्ञात यूज़र',
+            mobile: fallbackMob,
+            city: (found && found.city) || ($('forgotGuestCity')?.value || '').trim() || '-',
+            email: typedEmail,
+            userId: (found && found.userId) || q,
+            type: 'पासवर्ड सहायता (Forgot PIN)',
+            channel: typedEmail ? 'Email Update + Forgot PIN' : 'Email Lookup Missing',
+            message: typedEmail
+              ? `डेटाबेस में ईमेल दर्ज नहीं था — यूज़र द्वारा दिया नया ईमेल (${typedEmail}) अपडेट व पासवर्ड सहायता अनुरोध (${fallbackMob})`
+              : `ईमेल आईडी डेटाबेस में दर्ज नहीं होने के कारण पासवर्ड अनुरोध (${fallbackMob})`
+          });
+          status.className = 'status-box alert-danger';
+          status.textContent = typedEmail
+            ? `आपका ईमेल (${typedEmail}) अभी डेटाबेस में रजिस्टर्ड नहीं था — आपका अनुरोध इस नए ईमेल आईडी के साथ एडमिन पैनल में भेज दिया गया है। एडमिन इसे जोड़कर पासवर्ड भेज देंगे, या तुरंत WhatsApp करें।`
+            : 'आपका ईमेल आईडी डेटाबेस में दर्ज नहीं है। ऊपर ईमेल बॉक्स में अपना ईमेल लिखकर एडमिन डैशबोर्ड / WhatsApp पर भेजें या कंपनी से संपर्क करें।';
+          return;
+        }
+        if (db.settings.emailScriptUrl) {
+          sendAppsScriptEmail({
+            type: 'forgot',
+            email: found.email,
+            name: found.name,
+            userId: found.userId,
+            pin: found.pin,
+            companyName: db.settings.companySupportName
+          });
+        }
+        logSupportOrForgotMessage({
+          name: found.name,
+          mobile: found.mobile,
+          city: found.city,
+          email: found.email,
+          userId: found.userId,
+          type: 'पासवर्ड सहायता (Forgot PIN)',
+          channel: 'Email Request',
+          message: `रजिस्टर्ड ईमेल (${maskEmail(found.email)}) पर पासवर्ड भेजने का अनुरोध`
+        });
+        status.className = 'status-box alert-success';
+        status.textContent = '✔ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') में आपका पासवर्ड भेज रहे हैं। कृपया अपना ईमेल जांचें।';
+      });
+
+      // Global Delegated Click Listener (Sidebar, Jump, Accordions, Table Actions, CSV, Print)
+      document.addEventListener('click', e => {
+        const target = e.target;
+        if (!(target instanceof Element)) return;
+
+        const viewBtn = target.closest('[data-view]');
+        if (viewBtn) {
+          navigateTo(viewBtn.getAttribute('data-view'));
+          return;
+        }
+
+        const trigBtn = target.closest('[data-trigger]');
+        if (trigBtn) {
+          const targetId = trigBtn.getAttribute('data-trigger');
+          if (targetId) $(targetId)?.click();
+          return;
+        }
+
+        const jumpBtn = target.closest('[data-jump]');
+        if (jumpBtn) {
+          navigateTo(jumpBtn.getAttribute('data-jump'));
+          return;
+        }
+
+        const openGrpBtn = target.closest('[data-open-group]');
+        if (openGrpBtn) {
+          const gName = openGrpBtn.getAttribute('data-open-group');
+          const items = getGroupPermittedItems(gName);
+          if (items.length) {
+            navigateTo(items[0].view);
+          }
+          return;
+        }
+
+        const accBtn = target.closest('[data-toggle-group]');
+        if (accBtn) {
+          const gName = accBtn.getAttribute('data-toggle-group');
+          const grp = document.querySelector(`.nav-group[data-group="${gName}"]`);
+          grp?.classList.toggle('collapsed');
+          return;
+        }
+
+        const selectWsBtn = target.closest('[data-select-ws]');
+        if (selectWsBtn) {
+          const ws = getWorkshopById(selectWsBtn.getAttribute('data-select-ws'));
+          navigateTo('registration');
+          syncRegistrationView(ws);
+          setTimeout(() => $('regName')?.focus(), 80);
+          return;
+        }
+
+        const passBtn = target.closest('[data-open-pass]');
+        if (passBtn) {
+          openPassModal(passBtn.getAttribute('data-open-pass'));
+          return;
+        }
+
+        const reschedBtn = target.closest('[data-open-resched]');
+        if (reschedBtn) {
+          openRescheduleModal(reschedBtn.getAttribute('data-open-resched'));
+          return;
+        }
+
+        const purchBtn = target.closest('[data-open-purch]');
+        if (purchBtn) {
+          openPurchaseModal(purchBtn.getAttribute('data-open-purch'));
+          return;
+        }
+
+        const attBtn = target.closest('[data-mark-att]');
+        if (attBtn) {
+          const [id, st] = (attBtn.getAttribute('data-mark-att') || '').split(':');
+          const reg = db.registrations.find(r => r.id === id);
+          if (reg && st) {
+            reg.status = st;
+            reg.attendanceMethod = 'Admin Desk';
+            reg.checkinAt = new Date().toISOString();
+            saveDB();
+            renderAttendanceTable();
+            if (currentView === 'r-workshop') renderWorkshopReportView();
+            showToast('✔ उपस्थिति अपडेट हो गई: ' + st);
+          }
+          return;
+        }
+
+        const jumpHelpBtn = target.closest('[data-jump-help-filter]');
+        if (jumpHelpBtn) {
+          adminInboxFilter = jumpHelpBtn.getAttribute('data-jump-help-filter') || 'pending';
+          navigateTo('help');
+          return;
+        }
+
+        const inboxFilterBtn = target.closest('[data-inbox-filter]');
+        if (inboxFilterBtn) {
+          adminInboxFilter = inboxFilterBtn.getAttribute('data-inbox-filter') || 'all';
+          renderHelpView();
+          return;
+        }
+
+        const openPartyMsgEl = target.closest('[data-open-party-msg]');
+        if (openPartyMsgEl && !target.closest('[data-toggle-help]')) {
+          openPartyDetailModal(openPartyMsgEl.getAttribute('data-open-party-msg'));
+          return;
+        }
+
+        const togHelp = target.closest('[data-toggle-help]');
+        if (togHelp) {
+          const h = db.helpRequests.find(x => x.id === togHelp.getAttribute('data-toggle-help'));
+          if (h) {
+            h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
+            saveDB();
+            renderHelpView();
+            renderAdminDashInbox();
+          }
+          return;
+        }
+
+        const togCatEn = target.closest('[data-toggle-cat-enabled]');
+        if (togCatEn) {
+          const c = (db.categories || []).find(x => x.id === togCatEn.getAttribute('data-toggle-cat-enabled'));
+          if (c) {
+            const nextState = c.enabled === false;
+            askConfirm(`क्या आप कैटेगरी "${c.name}" को ${nextState ? 'ON (चालू)' : 'OFF (बंद)'} करना चाहते हैं?`, () => {
+              c.enabled = nextState;
+              saveDB();
+              renderAdminCategoryView();
+              flashScreen('edit');
+              showToast(c.name + ': ' + (c.enabled ? 'ON (चालू)' : 'OFF (बंद)'));
+            });
+          }
+          return;
+        }
+
+        const togCatDev = target.closest('[data-toggle-cat-dev]');
+        if (togCatDev) {
+          const c = (db.categories || []).find(x => x.id === togCatDev.getAttribute('data-toggle-cat-dev'));
+          if (c) {
+            const nextState = c.allowDeveloper === false;
+            askConfirm(`क्या आप "${c.name}" के लिए डेवलपर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
+              c.allowDeveloper = nextState;
+              saveDB();
+              renderAdminCategoryView();
+              flashScreen('edit');
+              showToast('डेवलपर आयोजक: ' + (c.allowDeveloper ? 'ON' : 'OFF'));
+            });
+          }
+          return;
+        }
+
+        const togCatDlr = target.closest('[data-toggle-cat-dealer]');
+        if (togCatDlr) {
+          const c = (db.categories || []).find(x => x.id === togCatDlr.getAttribute('data-toggle-cat-dealer'));
+          if (c) {
+            const nextState = c.allowDealer === false;
+            askConfirm(`क्या आप "${c.name}" के लिए डीलर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
+              c.allowDealer = nextState;
+              saveDB();
+              renderAdminCategoryView();
+              flashScreen('edit');
+              showToast('डीलर आयोजक: ' + (c.allowDealer ? 'ON' : 'OFF'));
+            });
+          }
+          return;
+        }
+
+        const editCatBtn = target.closest('[data-edit-cat]');
+        if (editCatBtn) {
+          const id = editCatBtn.getAttribute('data-edit-cat');
+          askConfirm('क्या आप इस कैटेगरी को एडिट करना चाहते हैं?', () => {
+            loadCategoryIntoForm(id);
+          });
+          return;
+        }
+
+        const delCatBtn = target.closest('[data-del-cat]');
+        if (delCatBtn) {
+          const id = delCatBtn.getAttribute('data-del-cat');
+          askConfirm('⚠️ क्या आप वाकई इस कैटेगरी को डिलीट करना चाहते हैं?', () => {
+            db.categories = (db.categories || []).filter(c => c.id !== id);
+            saveDB();
+            renderAdminCategoryView();
+            flashScreen('delete');
+            showToast('कैटेगरी हटाई गई।');
+          });
+          return;
+        }
+
+        const editWsBtn = target.closest('[data-edit-ws]');
+        if (editWsBtn) {
+          const id = editWsBtn.getAttribute('data-edit-ws');
+          askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास को एडिट करना चाहते हैं?', () => {
+            loadWorkshopIntoForm(id);
+          });
+          return;
+        }
+
+        const wsPriceBtn = target.closest('[data-ws-price]');
+        if (wsPriceBtn) {
+          selectedPricingWsId = wsPriceBtn.getAttribute('data-ws-price') || 'global';
+          navigateTo('m-price');
+          return;
+        }
+
+        const delWsBtn = target.closest('[data-del-ws]');
+        if (delWsBtn) {
+          const id = delWsBtn.getAttribute('data-del-ws');
+          askConfirm('⚠️ क्या आप वाकई इस वर्कशॉप / मास्टर क्लास को डिलीट करना चाहते हैं?', () => {
+            db.workshops = db.workshops.filter(w => w.id !== id);
+            if (db.workshopPricing) delete db.workshopPricing[id];
+            saveDB();
+            renderAdminWorkshopsView();
+            flashScreen('delete');
+            showToast('वर्कशॉप हटाई गई।');
+          });
+          return;
+        }
+
+        const quickEnableFormCat = target.closest('#quickEnableWsCatBtn');
+        if (quickEnableFormCat) {
+          const catId = $('wsCategoryId')?.value || '';
+          const orgType = $('wsOrganizerType')?.value || 'Developer';
+          const cat = (db.categories || []).find(c => c.id === catId);
+          if (cat) {
+            cat.enabled = true;
+            if (orgType === 'Dealer') cat.allowDealer = true;
+            else cat.allowDeveloper = true;
+            saveDB();
+            renderAdminWorkshopsView();
+            flashScreen('edit');
+            showToast(`✔ "${cat.name}" कैटेगरी व आयोजक विकल्प ON हो गया!`);
+          }
+          return;
+        }
+
+        const enableWsCatBtn = target.closest('[data-enable-ws-cat]');
+        if (enableWsCatBtn) {
+          const wsId = enableWsCatBtn.getAttribute('data-enable-ws-cat');
+          const ws = getWorkshopById(wsId);
+          const cat = ws ? getWorkshopCategory(ws) : null;
+          if (ws && cat) {
+            cat.enabled = true;
+            if (ws.organizerType === 'Dealer') cat.allowDealer = true;
+            else cat.allowDeveloper = true;
+            lastSavedWsId = ws.id;
+            saveDB();
+            renderAdminWorkshopsView();
+            flashScreen('edit');
+            showToast(`✔ "${cat.name}" अब डैशबोर्ड व रजिस्ट्रेशन के लिए ON है!`);
+          }
+          return;
+        }
+
+        const editWsPriceBtn = target.closest('[data-edit-wsprice]');
+        if (editWsPriceBtn) {
+          selectedPricingWsId = editWsPriceBtn.getAttribute('data-edit-wsprice') || 'global';
+          renderAdminPricingView();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+
+        const delWsPriceBtn = target.closest('[data-del-wsprice]');
+        if (delWsPriceBtn) {
+          const wsId = delWsPriceBtn.getAttribute('data-del-wsprice');
+          const ws = getWorkshopById(wsId);
+          askConfirm(`⚠️ क्या आप वर्कशॉप "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग डिलीट करके ग्लोबल प्राइस लागू करना चाहते हैं?`, () => {
+            if (db.workshopPricing) delete db.workshopPricing[wsId];
+            if (selectedPricingWsId === wsId) selectedPricingWsId = 'global';
+            saveDB();
+            renderAdminPricingView();
+            flashScreen('delete');
+            showToast('वर्कशॉप की कस्टम प्राइसिंग हटाई गई।');
+          });
+          return;
+        }
+
+        const editSaleBtn = target.closest('[data-edit-sale]');
+        if (editSaleBtn) {
+          const id = editSaleBtn.getAttribute('data-edit-sale');
+          askConfirm('क्या आप इस सॉफ्टवेयर सेल एंट्री को एडिट करना चाहते हैं?', () => {
+            loadSaleIntoForm(id);
+          });
+          return;
+        }
+
+        const delSaleBtn = target.closest('[data-del-sale]');
+        if (delSaleBtn) {
+          const id = delSaleBtn.getAttribute('data-del-sale');
+          askConfirm('⚠️ क्या आप वाकई इस सॉफ्टवेयर सेल एंट्री को डिलीट (रद्द) करना चाहते हैं? (क्लाइंट का रजिस्ट्रेशन सुरक्षित रहेगा)', () => {
+            const reg = (db.registrations || []).find(r => r.id === id);
+            if (reg) {
+              reg.purchased = false;
+              reg.finalAmount = 0;
+              reg.paidAmount = 0;
+              reg.balanceAmount = 0;
+              reg.payMode = '';
+              reg.utrNo = '';
+              reg.dealerId = '';
+              reg.commissionAmount = 0;
+              reg.licenseKey = '';
+              reg.allowInstallment = false;
+              reg.installmentSchedule = [];
+              if ($('editSaleRegId')?.value === id) resetDirectSaleForm();
+              else renderTxSaleView();
+              saveDB();
+              flashScreen('delete');
+              showToast('✔ सॉफ्टवेयर सेल एंट्री हटाई गई।');
+            }
+          });
+          return;
+        }
+
+        const editExpBtn = target.closest('[data-edit-expense]');
+        if (editExpBtn) {
+          const id = editExpBtn.getAttribute('data-edit-expense');
+          askConfirm('क्या आप इस खर्च एंट्री को एडिट करना चाहते हैं?', () => {
+            loadExpenseIntoForm(id);
+          });
+          return;
+        }
+
+        const delExpBtn = target.closest('[data-del-expense]');
+        if (delExpBtn) {
+          const id = delExpBtn.getAttribute('data-del-expense');
+          askConfirm('⚠️ क्या आप वाकई इस खर्च एंट्री को डिलीट करना चाहते हैं?', () => {
+            db.expenses = db.expenses.filter(ex => ex.id !== id);
+            if ($('editExpenseId')?.value === id) resetExpenseForm();
+            saveDB();
+            renderTxExpenseView();
+            flashScreen('delete');
+            showToast('खर्च एंट्री हटाई गई।');
+          });
+          return;
+        }
+
+        const editSpBtn = target.closest('[data-edit-staffpay]');
+        if (editSpBtn) {
+          const id = editSpBtn.getAttribute('data-edit-staffpay');
+          askConfirm('क्या आप इस स्टाफ पेमेंट एंट्री को एडिट करना चाहते हैं?', () => {
+            loadStaffPayIntoForm(id);
+          });
+          return;
+        }
+
+        const delSpBtn = target.closest('[data-del-staffpay]');
+        if (delSpBtn) {
+          const id = delSpBtn.getAttribute('data-del-staffpay');
+          askConfirm('⚠️ क्या आप वाकई इस स्टाफ पेमेंट एंट्री को डिलीट करना चाहते हैं?', () => {
+            db.staffPayments = (db.staffPayments || []).filter(sp => sp.id !== id);
+            if ($('editStaffPayId')?.value === id) resetStaffPayForm();
+            saveDB();
+            renderTxStaffView();
+            flashScreen('delete');
+            showToast('✔ स्टाफ पेमेंट एंट्री डिलीट हो गई।');
+          });
+          return;
+        }
+
+        const editLedBtn = target.closest('[data-edit-ledger]');
+        if (editLedBtn) {
+          const id = editLedBtn.getAttribute('data-edit-ledger');
+          askConfirm('क्या आप इस डीलर/प्रमोटर लेनदेन एंट्री को एडिट करना चाहते हैं?', () => {
+            loadLedgerIntoForm(id);
+          });
+          return;
+        }
+
+        const delLedBtn = target.closest('[data-del-ledger]');
+        if (delLedBtn) {
+          const id = delLedBtn.getAttribute('data-del-ledger');
+          askConfirm('⚠️ क्या आप वाकई इस डीलर/प्रमोटर लेनदेन एंट्री को डिलीट करना चाहते हैं?', () => {
+            db.ledger = (db.ledger || []).filter(l => l.id !== id);
+            if ($('editMoneyTxId')?.value === id) resetMoneyTxForm();
+            saveDB();
+            renderTxReceivedView();
+            flashScreen('delete');
+            showToast('✔ लेनदेन एंट्री सफलतापूर्वक डिलीट हो गई।');
+          });
+          return;
+        }
+
+        const editHeadBtn = target.closest('[data-edit-exphead]');
+        if (editHeadBtn) {
+          const id = editHeadBtn.getAttribute('data-edit-exphead');
+          askConfirm('क्या आप इस एक्सपेंस हेड को एडिट करना चाहते हैं?', () => {
+            loadExpHeadIntoForm(id);
+          });
+          return;
+        }
+
+        const delLinkedExpBtn = target.closest('[data-del-linked-expense]');
+        if (delLinkedExpBtn) {
+          const [expId, headId] = (delLinkedExpBtn.getAttribute('data-del-linked-expense') || '').split(':');
+          askConfirm('⚠️ क्या आप वाकई इस खर्च ट्रांजेक्शन को डिलीट करना चाहते हैं?', () => {
+            db.expenses = db.expenses.filter(ex => ex.id !== expId);
+            saveDB();
+            renderAdminExpHeadView(headId);
+            flashScreen('delete');
+            showToast('ट्रांजेक्शन एंट्री हटाई गई। अब आप शेष एंट्री जांचकर एक्सपेंस हेड डिलीट कर सकते हैं।');
+          });
+          return;
+        }
+
+        const delHeadBtn = target.closest('[data-del-exphead]');
+        if (delHeadBtn) {
+          const id = delHeadBtn.getAttribute('data-del-exphead');
+          const linked = db.expenses.filter(ex => ex.headId === id);
+          if (linked.length > 0) {
+            renderAdminExpHeadView(id);
+            showToast(`⛔ इसमें ${linked.length} ट्रांजेक्शन बचे हैं! पहले उन्हें नीचे से डिलीट करें।`, 4500);
+            return;
+          }
+          askConfirm('⚠️ क्या आप वाकई इस एक्सपेंस हेड को डिलीट करना चाहते हैं?', () => {
+            db.expenseHeads = db.expenseHeads.filter(h => h.id !== id);
+            saveDB();
+            renderAdminExpHeadView();
+            flashScreen('delete');
+            showToast('एक्सपेंस हेड डिलीट हो गया।');
+          });
+          return;
+        }
+
+        const editDlrBtn = target.closest('[data-edit-dealer]');
+        if (editDlrBtn) {
+          const id = editDlrBtn.getAttribute('data-edit-dealer');
+          askConfirm('क्या आप इस डीलर का विवरण एडिट करना चाहते हैं?', () => {
+            loadDealerIntoForm(id);
+          });
+          return;
+        }
+
+        const delDlrBtn = target.closest('[data-del-dealer]');
+        if (delDlrBtn) {
+          const id = delDlrBtn.getAttribute('data-del-dealer');
+          askConfirm('⚠️ क्या आप वाकई इस डीलर को डिलीट करना चाहते हैं?', () => {
+            db.dealers = db.dealers.filter(d => d.id !== id);
+            saveDB();
+            renderAdminDealersView();
+            flashScreen('delete');
+            showToast('डीलर डिलीट हो गया।');
+          });
+          return;
+        }
+
+        const editDevBtn = target.closest('[data-edit-dev]');
+        if (editDevBtn) {
+          const id = editDevBtn.getAttribute('data-edit-dev');
+          askConfirm('क्या आप इस डेवलपर का विवरण एडिट करना चाहते हैं?', () => {
+            loadDeveloperIntoForm(id);
+          });
+          return;
+        }
+
+        const delDevBtn = target.closest('[data-del-dev]');
+        if (delDevBtn) {
+          const id = delDevBtn.getAttribute('data-del-dev');
+          askConfirm('⚠️ क्या आप वाकई इस डेवलपर को डिलीट करना चाहते हैं?', () => {
+            db.developers = (db.developers || []).filter(d => d.id !== id);
+            if ($('editDevId')?.value === id) resetDeveloperForm();
+            saveDB();
+            renderAdminDevelopersView();
+            syncWorkshopOrganizerDealerUI(false);
+            flashScreen('delete');
+            showToast('डेवलपर डिलीट हो गया।');
+          });
+          return;
+        }
+
+        const editPrtBtn = target.closest('[data-edit-partner]');
+        if (editPrtBtn) {
+          const id = editPrtBtn.getAttribute('data-edit-partner');
+          askConfirm('क्या आप इस प्रमोटर को एडिट करना चाहते हैं?', () => {
+            loadPartnerIntoForm(id);
+          });
+          return;
+        }
+
+        const delPrtBtn = target.closest('[data-del-partner]');
+        if (delPrtBtn) {
+          const id = delPrtBtn.getAttribute('data-del-partner');
+          askConfirm('⚠️ क्या आप वाकई इस प्रमोटर को डिलीट करना चाहते हैं?', () => {
+            db.partners = db.partners.filter(p => p.id !== id);
+            saveDB();
+            renderAdminPartnersView();
+            flashScreen('delete');
+            showToast('प्रमोटर हटाया गया।');
+          });
+          return;
+        }
+
+        const editStfBtn = target.closest('[data-edit-staff]');
+        if (editStfBtn) {
+          const id = editStfBtn.getAttribute('data-edit-staff');
+          askConfirm('क्या आप इस स्टाफ सदस्य को एडिट करना चाहते हैं?', () => {
+            loadStaffIntoForm(id);
+          });
+          return;
+        }
+
+        const delStfBtn = target.closest('[data-del-staff]');
+        if (delStfBtn) {
+          const id = delStfBtn.getAttribute('data-del-staff');
+          askConfirm('⚠️ क्या आप वाकई इस स्टाफ सदस्य को डिलीट करना चाहते हैं?', () => {
+            db.staff = db.staff.filter(s => s.id !== id);
+            saveDB();
+            renderAdminStaffView();
+            flashScreen('delete');
+            showToast('स्टाफ सदस्य डिलीट हो गया।');
+          });
+          return;
+        }
+
+        const editAdmBtn = target.closest('[data-edit-admin]');
+        if (editAdmBtn) {
+          const id = editAdmBtn.getAttribute('data-edit-admin');
+          askConfirm('क्या आप इस एडमिन यूज़र को एडिट करना चाहते हैं?', () => {
+            loadAdminIntoForm(id);
+          });
+          return;
+        }
+
+        const delAdmBtn = target.closest('[data-del-admin]');
+        if (delAdmBtn) {
+          const id = delAdmBtn.getAttribute('data-del-admin');
+          if (db.admins.length > 1) {
+            askConfirm('⚠️ क्या आप वाकई इस एडमिन अकाउंट को डिलीट करना चाहते हैं?', () => {
+              db.admins = db.admins.filter(a => a.id !== id);
+              saveDB();
+              renderAdminUsersView();
+              flashScreen('delete');
+              showToast('एडमिन अकाउंट हटाया गया।');
+            });
+          }
+          return;
+        }
+
+        const csvBtn = target.closest('[data-export-csv]');
+        if (csvBtn) {
+          exportCsv(csvBtn.getAttribute('data-export-csv'));
+          return;
+        }
+
+        const xlsxBtn = target.closest('[data-export-excel]');
+        if (xlsxBtn) {
+          exportExcelScope(xlsxBtn.getAttribute('data-export-excel'));
+          return;
+        }
+
+        if (target.closest('[data-open-ws-offer-booknow]')) {
+          const st = getWorkshopDaySpecialOfferWindowStatus();
+          if (!st.active) {
+            openWsOfferInactiveModal();
+            return;
+          }
+          openBookNowModal(st.activeToday[0] ? st.activeToday[0].id : 'global');
+          return;
+        }
+
+        if (target.closest('[data-open-booknow]')) {
+          openBookNowModal(currentView === 'software' ? ($('swPricingWsSelect')?.value || 'global') : 'global');
+          return;
+        }
+
+        const collectInstBtn = target.closest('[data-collect-inst]');
+        if (collectInstBtn) {
+          const [regId, idxStr] = (collectInstBtn.getAttribute('data-collect-inst') || '').split(':');
+          const idx = Number(idxStr);
+          const reg = (db.registrations || []).find(r => r.id === regId);
+          const inst = reg && reg.installmentSchedule && reg.installmentSchedule[idx];
+          if (reg && inst && !inst.paid) {
+            askConfirm(`क्या आप ${reg.name} की ${inst.label} INSTALMENT (${fmtMoney(inst.amount)}) जमा करना चाहते हैं?`, () => {
+              inst.paid = true;
+              inst.paidDate = getTodayIsoLocal();
+              inst.payMode = 'UPI';
+              reg.paidAmount = (Number(reg.paidAmount) || 0) + (Number(inst.amount) || 0);
+              reg.balanceAmount = Math.max(0, (Number(reg.finalAmount) || 0) - reg.paidAmount);
+              db.ledger.push({
+                id: nextId('LED', db.ledger),
+                category: 'Client Installment',
+                partyId: reg.id,
+                partyName: reg.name + ' (' + reg.mobile + ')',
+                type: 'Received',
+                amount: Number(inst.amount) || 0,
+                date: getTodayIsoLocal(),
+                mode: 'UPI',
+                note: `${inst.label} INSTALMENT प्राप्त`
+              });
+              saveDB();
+              renderTxReceivedView();
+              flashScreen('edit');
+              showToast(`✔ ${inst.label} किस्त (${fmtMoney(inst.amount)}) जमा हो गई।`);
+            });
+          }
+          return;
+        }
+
+        if (target.closest('[data-print]')) {
+          window.print();
+        }
+      });
+
+      // Duplicate Mobile Popup Actions
+      $('dupForgotBtn')?.addEventListener('click', () => {
+        const mob = ($('dupMobileNumText')?.textContent || $('regMobile')?.value || '').replace(/\D/g, '');
+        const resBox = $('dupForgotResultBox');
+        if (!resBox) return;
+        const reg = findRegByMobile(mob);
+        const email = reg && reg.email ? String(reg.email).trim() : '';
+
+        logSupportOrForgotMessage({
+          name: (reg && reg.name) || 'रजिस्टर्ड सदस्य',
+          mobile: mob,
+          city: (reg && (reg.clientCity || reg.city)) || '-',
+          email,
+          userId: (reg && reg.userId) || mob,
+          type: 'पासवर्ड सहायता (Forgot PIN)',
+          channel: 'Duplicate Check Popup',
+          message: email
+            ? `रजिस्टर्ड ईमेल (${maskEmail(email)}) पर फॉरगेट पासवर्ड अनुरोध`
+            : `मोबाइल ${mob} रजिस्टर्ड है लेकिन ईमेल दर्ज नहीं — पासवर्ड सहायता अनुरोध`
+        });
+
+        resBox.classList.remove('hidden');
+        if (email) {
+          if (db.settings && db.settings.emailScriptUrl) {
+            sendAppsScriptEmail({
+              type: 'forgot',
+              email,
+              name: reg.name,
+              userId: reg.userId || reg.mobile,
+              pin: reg.pin,
+              companyName: db.settings.companySupportName
+            });
+          }
+          resBox.className = 'bn-alert-attended mt-12';
+          resBox.innerHTML =
+            `📧 <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) में आपका पासवर्ड भेज रहे हैं।</strong><br>` +
+            `<span class="muted-note" style="color:#166534;">कृपया कुछ देर में अपना ईमेल इनबॉक्स / स्पैम फ़ोल्डर जांचें या पासवर्ड मिलने पर लॉगिन करें। (संदेश एडमिन डैशबोर्ड पर भी दर्ज हो गया है)</span>`;
+        } else {
+          const supportName = (db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM';
+          const waNo = (db.settings && db.settings.whatsappNumber) || '919111999801';
+          const waTextLines = [
+            'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
+            'नाम: ' + ((reg && reg.name) || '-'),
+            'मोबाइल नंबर: ' + mob,
+            'शहर / पता: ' + ((reg && (reg.clientCity || reg.city)) || '-'),
+            'समस्या: ईमेल आईडी डेटाबेस में दर्ज नहीं है, कृपया ईमेल जोड़कर पासवर्ड बताएं।'
+          ];
+          const waMsg = encodeURIComponent(waTextLines.join('\n'));
+          resBox.className = 'bn-alert-absent mt-12';
+          resBox.innerHTML =
+            `<div class="bn-alert-title">⚠️ आपका ईमेल आईडी हमारे डेटाबेस में दर्ज नहीं है।</div>` +
+            `<div class="bn-alert-msg">कृपया अधिकृत व्यक्ति (Authorized Person) / कंपनी सपोर्ट से संपर्क करें और अपना ईमेल आईडी दर्ज कराएं।</div>` +
+            `<div class="muted-note" style="margin-top:6px;color:#7f1d1d;">संपर्क: <strong>${esc(supportName)}</strong> (${esc(waNo)})</div>` +
+            `<div class="mt-8">` +
+            `<a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNo)}?text=${waMsg}">💬 कंपनी / अधिकृत व्यक्ति से WhatsApp संपर्क करें</a>` +
+            `</div>`;
+        }
+      });
+
+      // Party Detail Modal Actions (from Admin Dashboard Inbox)
+      $('pdSaveEmailBtn')?.addEventListener('click', () => {
+        const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+        const newEmail = ($('pdEditEmailInput')?.value || '').trim();
+        if (!newEmail) {
+          showToast('कृपया वैध ईमेल आईडी लिखें।');
+          return;
+        }
+        const party = h ? (findPartyByLookup(h.mobile) || findPartyByLookup(h.userId)) : null;
+        if (!party || !party.raw) {
+          showToast('डेटाबेस में संबंधित पार्टी रिकॉर्ड नहीं मिला।');
+          return;
+        }
+        askConfirm(`क्या आप ${party.name} के डेटाबेस में ईमेल "${newEmail}" सेव करना चाहते हैं?`, () => {
+          party.raw.email = newEmail;
+          if (h) h.email = newEmail;
+          saveDB();
+          openPartyDetailModal(activePartyHelpId);
+          renderAdminDashInbox();
+          flashScreen('edit');
+          showToast('✔ ईमेल आईडी डेटाबेस में सेव हो गई।');
+        });
+      });
+
+      $('pdSendWhatsappBtn')?.addEventListener('click', () => {
+        const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+        if (!h) return;
+        const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
+        let digits = String((party && party.mobile) || h.mobile || '').replace(/\D/g, '');
+        if (!digits) {
+          showToast('पार्टी का वैध मोबाइल नंबर उपलब्ध नहीं है।');
+          return;
+        }
+        if (digits.length === 10) digits = '91' + digits;
+        const msg = ($('pdReplyMessage')?.value || '').trim();
+        window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(msg), '_blank');
+      });
+
+      $('pdSendEmailBtn')?.addEventListener('click', () => {
+        const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+        if (!h) return;
+        const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
+        const toEmail = ($('pdEditEmailInput')?.value || (party && party.email) || h.email || '').trim();
+        if (!toEmail) {
+          showToast('पार्टी का ईमेल आईडी दर्ज नहीं है। ऊपर बॉक्स में ईमेल डालकर सेव करें।');
+          $('pdEditEmailInput')?.focus();
+          return;
+        }
+        const replyMsg = ($('pdReplyMessage')?.value || '').trim();
+        if (db.settings && db.settings.emailScriptUrl && party) {
+          sendAppsScriptEmail({
+            type: 'forgot',
+            email: toEmail,
+            name: party.name,
+            userId: party.userId,
+            pin: party.pin,
+            companyName: db.settings.companySupportName,
+            customMessage: replyMsg
+          });
+        } else {
+          window.open(
+            `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent('AI POWER ALBUM Portal सहायता / लॉगिन विवरण')}&body=${encodeURIComponent(replyMsg)}`,
+            '_blank'
+          );
+        }
+        h.status = 'Resolved';
+        saveDB();
+        renderAdminDashInbox();
+        openPartyDetailModal(activePartyHelpId);
+        flashScreen('edit');
+        showToast('✔ ईमेल भेजने की प्रक्रिया शुरू की गई (' + toEmail + ')।');
+      });
+
+      $('pdToggleStatusBtn')?.addEventListener('click', () => {
+        const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+        if (!h) return;
+        h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
+        saveDB();
+        renderAdminDashInbox();
+        renderHelpView();
+        openPartyDetailModal(activePartyHelpId);
+        flashScreen('edit');
+        showToast('✔ संदेश स्थिति बदली गई: ' + h.status);
+      });
+
+      $('pdDeleteMsgBtn')?.addEventListener('click', () => {
+        const id = activePartyHelpId;
+        if (!id) return;
+        askConfirm('⚠️ क्या आप वाकई इस संदेश को डिलीट करना चाहते हैं?', () => {
+          db.helpRequests = (db.helpRequests || []).filter(x => x.id !== id);
+          activePartyHelpId = null;
+          saveDB();
+          $('partyDetailModal')?.classList.add('hidden');
+          renderAdminDashInbox();
+          renderHelpView();
+          flashScreen('delete');
+          showToast('संदेश डिलीट किया गया।');
+        });
+      });
+
+      $('dupChangeMobileBtn')?.addEventListener('click', () => {
+        $('dupMobilePopupModal')?.classList.add('hidden');
+        _lastDupPopupMobile = '';
+        if ($('regMobile')) {
+          $('regMobile').value = '';
+          validateMobileLive();
+          $('regMobile').focus();
+        }
+      });
+
+      $('dupGoLoginBtn')?.addEventListener('click', () => {
+        $('dupMobilePopupModal')?.classList.add('hidden');
+        navigateTo('login');
+      });
+
+      // Book Now Modal Interactive Events
+      $('bnGateCheckBtn')?.addEventListener('click', checkRegistrationGateAndProceed);
+      $('bnGateMobile')?.addEventListener('keydown', e => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          checkRegistrationGateAndProceed();
+        }
+      });
+      $('bnGateNewRegBtn')?.addEventListener('click', () => {
+        const mob = String($('bnGateMobile')?.value || '').replace(/\D/g, '');
+        redirectToOnlineRegistrationWithMsg(mob);
+      });
+      $('bnBackToGateBtn')?.addEventListener('click', () => {
+        clearTimeout(_bnRedirectTimer);
+        $('bnRegRequiredBox')?.classList.add('hidden');
+        $('bookNowForm')?.classList.add('hidden');
+        $('bnRegGatePanel')?.classList.remove('hidden');
+        $('bnGateMobile')?.focus();
+      });
+      $('bnGoRegisterBtn')?.addEventListener('click', () => {
+        const mob = String($('bnGateMobile')?.value || $('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').replace(/\D/g, '');
+        redirectToOnlineRegistrationWithMsg(mob);
+      });
+      $('bnAdminRegSelect')?.addEventListener('change', () => {
+        const mob = $('bnAdminRegSelect')?.value || '';
+        if (mob && findRegByMobile(mob)) {
+          $('bnRegGatePanel')?.classList.add('hidden');
+          $('bookNowForm')?.classList.remove('hidden');
+          if ($('bnGateMobile')) $('bnGateMobile').value = mob;
+          if ($('bnLookupMobile')) $('bnLookupMobile').value = mob;
+          evaluateBookNowAttendance();
+        }
+      });
+      ['bnAllowInst', 'bnInstCount', 'bnInstDuration'].forEach(id => {
+        $(id)?.addEventListener('input', syncBookNowPriceAndUpi);
+        $(id)?.addEventListener('change', syncBookNowPriceAndUpi);
+      });
+      $('bnCheckAttendanceBtn')?.addEventListener('click', evaluateBookNowAttendance);
+      $('bnLookupMobile')?.addEventListener('input', () => {
+        const val = String($('bnLookupMobile').value || '').trim();
+        if (val.length === 10 || val.length === 0) evaluateBookNowAttendance();
+      });
+      $('bnGoAttendanceBtn')?.addEventListener('click', () => {
+        const mob = String($('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').trim();
+        $('bookNowModal')?.classList.add('hidden');
+        navigateTo('attendance');
+        if ($('geoCheckinMobile') && mob) $('geoCheckinMobile').value = mob;
+        $('geoCheckinMobile')?.focus();
+      });
+      document.querySelectorAll('input[name="bnBonusChoice"]').forEach(r => {
+        r.addEventListener('change', syncBookNowPriceAndUpi);
+      });
+      $('bnTokenAmount')?.addEventListener('input', syncBookNowPriceAndUpi);
+      $('bnPayMode')?.addEventListener('change', syncBookNowPriceAndUpi);
+      document.querySelectorAll('[data-bn-amt]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if ($('bnTokenAmount')) $('bnTokenAmount').value = btn.getAttribute('data-bn-amt') || '1000';
+          syncBookNowPriceAndUpi();
+        });
+      });
+      $('bnFullAmtBtn')?.addEventListener('click', () => {
+        const calc = _bnContext.calc || getPricingCalc();
+        const payableTotal = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
+        if ($('bnTokenAmount')) $('bnTokenAmount').value = payableTotal;
+        syncBookNowPriceAndUpi();
+      });
+      $('bnCopyUpiBtn')?.addEventListener('click', () => {
+        const upiId = (db.settings && db.settings.upiId) || '9111999801@ybl';
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(upiId).then(() => showToast('✔ UPI ID कॉपी हो गई: ' + upiId)).catch(() => showToast('UPI ID: ' + upiId));
+        } else {
+          showToast('UPI ID: ' + upiId);
+        }
+      });
+      $('bookNowForm')?.addEventListener('submit', e => {
+        e.preventDefault();
+        if (!_bnContext.registered || !_bnContext.reg) {
+          showToast('⚠️ बुकिंग करने के लिए पहले ऑनलाइन रजिस्ट्रेशन होना आवश्यक है!');
+          $('bnRegRequiredBox')?.classList.remove('hidden');
+          return;
+        }
+        const reg = _bnContext.reg;
+        const name = reg.name || ($('bnClientName')?.value || '').trim();
+        const mobile = reg.mobile || ($('bnClientMobile')?.value || '').trim();
+        const city = reg.clientCity || reg.city || ($('bnClientCity')?.value || '').trim();
+        const payMode = $('bnPayMode')?.value || 'UPI';
+        const allowInst = !!$('bnAllowInst')?.checked;
+        const instCnt = Number($('bnInstCount')?.value) || 2;
+        const instDur = Number($('bnInstDuration')?.value) || 30;
+        const utrNo = ($('bnUtrNo')?.value || '').trim();
+
+        const calc = _bnContext.calc || getPricingCalc();
+        const totalRate = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
+        const rawTok = allowInst ? Math.round(Number($('bnTokenAmount')?.value) || 0) : totalRate;
+
+        if (rawTok <= 0) {
+          showToast('कृपया मान्य टोकन मनी / भुगतान राशि भरें।');
+          return;
+        }
+        if ((payMode === 'UPI' || payMode === 'RTGS') && !utrNo) {
+          showToast(`कृपया ${payMode} पेमेंट का UTR / Transaction रेफरेंस नंबर दर्ज करें।`);
+          $('bnUtrNo')?.focus();
+          return;
+        }
+
+        const schedInfo = computeInstallmentSchedule(totalRate, rawTok, allowInst, instCnt, instDur, getTodayIsoLocal());
+
+        askConfirm(
+          `क्या आप ${name} (${mobile}) की ${fmtMoney(schedInfo.upfront)} (${payMode}) बुकिंग कन्फर्म करना चाहते हैं? (कुल दर: ${fmtMoney(totalRate)}, शेष बकाया: ${fmtMoney(schedInfo.balance)}${schedInfo.schedule.length ? ', किस्तें: ' + schedInfo.schedule.length : ''})`,
+          () => {
+            const tbId = nextId('TB', db.tokenBookings || []);
+            const rec = {
+              id: tbId,
+              date: getTodayIsoLocal(),
+              name,
+              mobile,
+              city,
+              regId: reg.id,
+              workshopId: reg.workshopId,
+              attendanceVerified: !!_bnContext.offerWindowOk,
+              appliedRate: totalRate,
+              tokenAmount: schedInfo.upfront,
+              balanceAmount: schedInfo.balance,
+              allowInstallment: schedInfo.allowInst,
+              installmentCount: schedInfo.count,
+              installmentDurationDays: schedInfo.durationDays,
+              installmentSchedule: schedInfo.schedule,
+              payMode,
+              utrNo: utrNo || '-',
+              status: schedInfo.balance === 0 ? 'Full Paid' : 'Token Paid',
+              createdAt: new Date().toISOString()
+            };
+            if (!Array.isArray(db.tokenBookings)) db.tokenBookings = [];
+            db.tokenBookings.push(rec);
+
+            reg.tokenPaid = true;
+            reg.tokenAmount = (Number(reg.tokenAmount) || 0) + schedInfo.upfront;
+            reg.tokenUtr = utrNo || reg.tokenUtr;
+            reg.bookingRate = totalRate;
+            reg.purchased = true;
+            reg.finalAmount = totalRate;
+            reg.paidAmount = (Number(reg.paidAmount) || 0) + schedInfo.upfront;
+            reg.balanceAmount = Math.max(0, totalRate - reg.paidAmount);
+            reg.allowInstallment = schedInfo.allowInst;
+            reg.installmentCount = schedInfo.count;
+            reg.installmentDurationDays = schedInfo.durationDays;
+            reg.installmentSchedule = schedInfo.schedule;
+            reg.payMode = payMode;
+            if (!reg.licenseKey) {
+              reg.licenseKey = 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
+            }
+
+            db.ledger.push({
+              id: nextId('LED', db.ledger),
+              category: 'Booking Token',
+              partyId: reg.id,
+              partyName: `${name} (${mobile})`,
+              type: 'Received',
+              amount: schedInfo.upfront,
+              date: getTodayIsoLocal(),
+              mode: payMode,
+              note: `${tbId} टोकन / 1st इंस्टॉलमेंट${utrNo ? ' · UTR: ' + utrNo : ''}`
+            });
+
+            saveDB();
+            flashScreen('edit');
+            renderCurrentView();
+
+            $('bookNowForm')?.classList.add('hidden');
+            const rcpt = $('bnReceiptPanel');
+            if (rcpt) {
+              const schedRows = schedInfo.schedule
+                .map(it => `<li>${esc(it.label)} INSTALMENT (${it.daysOffset} DAYS · ${esc(fmtDateIN(it.dueDate))}): <strong>${fmtMoney(it.amount)}</strong></li>`)
+                .join('');
+              rcpt.classList.remove('hidden');
+              rcpt.innerHTML = `
+                <h4 style="margin:0 0 8px;color:#166534;">✅ बुकिंग व टोकन मनी रसीद (${esc(tbId)})</h4>
+                <div style="font-size:13.5px;line-height:1.6;">
+                  <strong>ग्राहक:</strong> ${esc(name)} (${esc(mobile)}) — ${esc(city)}<br>
+                  <strong>लाइसेंस की:</strong> <code>${esc(reg.licenseKey)}</code><br>
+                  <strong>ऑफर स्थिति:</strong> ${_bnContext.offerWindowOk ? '✔ वर्कशॉप दिन (रात 12 बजे से पहले) स्पेशल ऑफर लागू' : 'सामान्य 30% लॉन्चिंग ऑफर रेट लागू'}<br>
+                  <strong>कुल सॉफ्टवेयर रेट:</strong> ${fmtMoney(totalRate)}<br>
+                  <strong>1st INSTALMENT / प्राप्त टोकन (${esc(payMode)}):</strong> <strong style="color:#15803d;">${fmtMoney(schedInfo.upfront)}</strong><br>
+                  ${utrNo ? `<strong>UTR / Transaction No:</strong> <code>${esc(utrNo)}</code><br>` : ''}
+                  <strong>शेष बकाया राशि:</strong> <strong>${fmtMoney(schedInfo.balance)}</strong>
+                  ${schedRows ? `<ul style="margin:6px 0 0 18px;color:#b91c1c;font-weight:700;">${schedRows}</ul>` : ''}
+                  <div class="muted-note" style="margin-top:8px;color:#991b1b;font-weight:700;">IMPORTANT NOTICE: तय समय में भुगतान नहीं होने पर सॉफ्टवेयर स्वतः बंद हो जाएगा, भुगतान होने पर पुनः चालू हो जाएगा।</div>
+                </div>
+                <div class="table-actions mt-12">
+                  <button type="button" class="btn btn-outline-dark btn-sm" onclick="window.print()">🖨️ रसीद प्रिंट करें</button>
+                  <button type="button" class="btn btn-primary btn-sm" data-close-modal="bookNowModal">✔ ठीक है / बंद करें</button>
+                </div>
+              `;
+            }
+            showToast(`✔ ${tbId}: ₹${schedInfo.upfront} बुकिंग सफलतापूर्वक दर्ज हो गई।`);
+          }
+        );
+      });
+
+      window.addEventListener('storage', e => {
+        if (e.key === STORAGE_KEY || e.key === SESSION_KEY) {
+          db = loadDB();
+          session = loadSession();
+          applyThemeAndPermissions();
+          renderCurrentView();
+        }
+      });
+
+      $('wsOfferInactiveWorkshopsBtn')?.addEventListener('click', () => {
+        $('wsOfferInactiveModal')?.classList.add('hidden');
+        navigateTo('workshops');
+      });
+
+      window.addEventListener('hashchange', () => {
+        const h = (window.location.hash || '').replace(/^#/, '');
+        if (h && h !== currentView) navigateTo(h, true);
+      });
+    }
+
+    function init() {
+      try {
+        bindEvents();
+      } catch (e) {
+        console.error('bindEvents error:', e);
+      }
+      try {
+        applyThemeAndPermissions();
+        startCarouselTimer();
+        const initialHash = (window.location.hash || '').replace(/^#/, '');
+        navigateTo(initialHash || 'dashboard', true);
+      } catch (e) {
+        console.error('init render error:', e);
+      }
+      document.body.setAttribute('data-js-ready', '1');
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', init);
+    } else {
+      init();
+    }
+  })();

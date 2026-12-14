@@ -1,0 +1,86 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Admin signed in via Firebase Email/Password (created by you in Firebase Console -> Authentication -> Users)
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // Check valid 10-digit Indian mobile & non-empty string helper
+    function hasValidMobile(data) {
+      return data.mobile is string && data.mobile.matches('^[0-9]{10}$');
+    }
+
+    // 1. PUBLIC PORTAL CONFIG & CATALOG (Visible to everyone; only Admin can edit)
+    match /portal_public/{docId} {
+      // Stores: settings, pricing, workshopPricing, rolePermissions
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /categories/{catId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    match /workshops/{wsId} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // 2. WORKSHOP REGISTRATIONS
+    // - Anyone can register (create) with valid name & 10-digit mobile
+    // - Public/User can look up status / mark self attendance / update PIN
+    // - Only Admin can delete records
+    match /registrations/{regId} {
+      allow read: if true;
+      allow create: if request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && hasValidMobile(request.resource.data);
+      allow update: if isAdmin() || (
+        // Self-service limited to attendance check-in, PIN change, or token payment status update
+        request.resource.data.mobile == resource.data.mobile
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['status', 'attendanceMethod', 'checkinAt', 'pin', 'tokenPaid', 'tokenAmount', 'tokenUtr', 'purchased', 'finalAmount', 'paidAmount', 'balanceAmount', 'allowInstallment', 'installmentCount', 'installmentDurationDays', 'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate'])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 3. SUPPORT / REQUEST / FORGOT PASSWORD INBOX
+    // - Public users can submit help/forgot-password requests
+    // - Only Admin can read inbox, mark Resolved, or delete
+    match /helpRequests/{helpId} {
+      allow create: if request.resource.data.name is string
+        && request.resource.data.message is string;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // 4. TOKEN BOOKING TRANSACTIONS
+    // - Public/Registered user can create booking confirmation after registering
+    // - Only Admin can modify/delete financial bookings
+    match /tokenBookings/{tbId} {
+      allow create: if hasValidMobile(request.resource.data)
+        && request.resource.data.tokenAmount is number
+        && request.resource.data.tokenAmount > 0;
+      allow read, update, delete: if isAdmin();
+    }
+
+    // 5. ADMIN-ONLY PRIVATE BUSINESS, DEALER, PROMOTER & FINANCIAL COLLECTIONS
+    match /dealers/{docId}       { allow read, write: if isAdmin(); }
+    match /developers/{docId}    { allow read, write: if isAdmin(); }
+    match /partners/{docId}      { allow read, write: if isAdmin(); }
+    match /staff/{docId}         { allow read, write: if isAdmin(); }
+    match /expenseHeads/{docId}  { allow read, write: if isAdmin(); }
+    match /expenses/{docId}      { allow read, write: if isAdmin(); }
+    match /staffPayments/{docId} { allow read, write: if isAdmin(); }
+    match /ledger/{docId}        { allow read, write: if isAdmin(); }
+    match /admins/{docId}        { allow read, write: if isAdmin(); }
+
+    // Default deny everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

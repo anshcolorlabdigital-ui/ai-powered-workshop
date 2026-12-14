@@ -1,0 +1,2572 @@
+<!DOCTYPE html>
+<html lang="hi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI POWER ALBUM — Designing Software &amp; Workshop Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css?v=20261214l" />
+</head>
+
+<body class="theme-guest">
+  <!-- Mobile Top Bar -->
+  <div class="mobile-topbar">
+    <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Menu">☰ मेनू</button>
+    <span class="mobile-brand">AI POWER ALBUM</span>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <span id="mobileSessionBadge" class="role-badge-pill">पब्लिक</span>
+      <button id="mobileTopAuthBtn" class="mobile-auth-pill hidden" type="button" data-trigger="headerAuthBtn">🔐 लॉगिन करें</button>
+    </div>
+  </div>
+
+  <!-- Fixed Left Sidebar (Always stays fixed even on long reports) -->
+  <aside id="sidebar" class="sidebar" aria-label="मुख्य नेविगेशन">
+    <!-- Top Login Status Box matching Image 1 -->
+    <div id="sidebarLoginBox" class="sidebar-login-card">
+      <div class="slc-top">लॉगिन स्थिति</div>
+      <div id="sidebarRoleTitle" class="slc-role">पब्लिक मोड</div>
+      <div id="sidebarUserWelcome" class="slc-welcome">पब्लिक एक्सेस (बिना लॉगिन)</div>
+      <button id="sidebarTopAuthBtn" class="slc-btn" type="button">🔐 लॉगिन करें</button>
+    </div>
+
+    <!-- Top Bar Mirror Small Icons (Visible in Public & End User Modes) -->
+    <div id="sidebarTopMirrorIcons" class="sidebar-top-icons hidden">
+      <button type="button" class="mini-ico-btn" data-trigger="copyClientLinkBtn" title="क्लाइंट लिंक कॉपी करें">
+        <i class="sb-ico" aria-hidden="true">🔗</i>
+        <span class="mini-lbl">लिंक कॉपी</span>
+      </button>
+      <button type="button" class="mini-ico-btn mini-ico-wa" data-trigger="shareClientWhatsappBtn" title="WhatsApp पर शेयर करें">
+        <i class="sb-ico" aria-hidden="true">💬</i>
+        <span class="mini-lbl">WhatsApp</span>
+      </button>
+      <button type="button" id="sidebarMirrorAuthBtn" class="mini-ico-btn" data-trigger="headerAuthBtn" title="लॉगिन / लॉगआउट">
+        <i class="sb-ico" aria-hidden="true">🔐</i>
+        <span class="mini-lbl">लॉगिन</span>
+      </button>
+    </div>
+
+    <!-- Primary Menu Items -->
+    <nav class="sidebar-nav">
+      <button class="side-btn side-btn-yellow active" data-view="dashboard" type="button" title="डैशबोर्ड (Dashboard)">
+        <i class="sb-ico" aria-hidden="true">🏠</i>
+        <em class="sb-mini-lbl">डैशबोर्ड</em>
+        <span>डैशबोर्ड</span>
+        <small>DASHBOARD</small>
+      </button>
+
+      <button class="side-btn side-btn-reg-red" data-view="registration" type="button" title="ऑनलाइन रजिस्ट्रेशन / साइन इन">
+        <i class="sb-ico" aria-hidden="true">📝</i>
+        <em class="sb-mini-lbl">रजिस्ट्रेशन</em>
+        <span>ऑनलाइन रजिस्ट्रेशन / साइन इन</span>
+        <small>ONLINE REGISTRATION / SIGN IN</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="software" type="button" title="सॉफ्टवेयर एवं कीमत">
+        <i class="sb-ico" aria-hidden="true">💰</i>
+        <em class="sb-mini-lbl">कीमत व ऑफर</em>
+        <span>सॉफ्टवेयर एवं कीमत</span>
+        <small>SOFTWARE &amp; PRICE</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="workshops" type="button" title="वर्कशॉप व मास्टर क्लास">
+        <i class="sb-ico" aria-hidden="true">📅</i>
+        <em class="sb-mini-lbl">वर्कशॉप/क्लास</em>
+        <span>वर्कशॉप व मास्टर क्लास</span>
+        <small>WORKSHOP &amp; MASTER CLASS</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="add-user" type="button" title="नए सदस्य जोड़ें">
+        <i class="sb-ico" aria-hidden="true">➕</i>
+        <em class="sb-mini-lbl">नए सदस्य</em>
+        <span>नए सदस्य जोड़ें</span>
+        <small>ADD USER</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="help" type="button" title="सहायता / अनुरोध / सुझाव">
+        <i class="sb-ico" aria-hidden="true">❓</i>
+        <em class="sb-mini-lbl">सहायता/सुझाव</em>
+        <span>सहायता / अनुरोध / सुझाव</span>
+        <small>HELP / REQUEST</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="attendance" type="button" title="उपस्थिति (लोकेशन सहित)">
+        <i class="sb-ico" aria-hidden="true">📍</i>
+        <em class="sb-mini-lbl">उपस्थिति</em>
+        <span>उपस्थिति (लोकेशन सहित)</span>
+        <small>ATTENDANCE</small>
+      </button>
+
+      <!-- Collapsible Group: TRANSACTION -->
+      <div class="nav-group collapsed" data-group="transaction">
+        <div class="nav-group-split">
+          <button class="side-btn side-btn-sky group-open-btn" data-open-group="transaction" type="button" title="ट्रांज़ैक्शन खोलें (पहली स्क्रीन व ऊपर सब-मेनू)">
+            <span>ट्रांज़ैक्शन</span>
+          </button>
+          <button class="side-btn side-btn-sky group-arrow-btn" data-toggle-group="transaction" type="button" title="नीचे सूची खोलें / बंद करें" aria-label="ट्रांज़ैक्शन सूची खोलें या बंद करें">
+            <span class="group-arrow">▾</span>
+          </button>
+        </div>
+        <div class="group-items" id="group-transaction">
+          <button class="sub-side-btn" data-view="tx-sale" type="button">सॉफ्टवेयर सेल (SALE)</button>
+          <button class="sub-side-btn" data-view="tx-received" type="button">पेमेंट प्राप्त (RECEIVED)</button>
+          <button class="sub-side-btn" data-view="tx-expense" type="button">खर्चा एंट्री (EXPENSE)</button>
+          <button class="sub-side-btn" data-view="tx-staff" type="button">स्टाफ पेमेंट (STAFF PAY)</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Group: MASTER -->
+      <div class="nav-group collapsed" data-group="master">
+        <div class="nav-group-split">
+          <button class="side-btn side-btn-sky group-open-btn" data-open-group="master" type="button" title="मास्टर सेटअप खोलें (पहली स्क्रीन व ऊपर सब-मेनू)">
+            <span>मास्टर सेटअप</span>
+          </button>
+          <button class="side-btn side-btn-sky group-arrow-btn" data-toggle-group="master" type="button" title="नीचे सूची खोलें / बंद करें" aria-label="मास्टर सेटअप सूची खोलें या बंद करें">
+            <span class="group-arrow">▾</span>
+          </button>
+        </div>
+        <div class="group-items" id="group-master">
+          <button class="sub-side-btn" data-view="m-category" type="button">वर्कशॉप कैटेगरी (ऑन/ऑफ)</button>
+          <button class="sub-side-btn" data-view="m-workshop" type="button">वर्कशॉप मास्टर / मास्टर क्लास</button>
+          <button class="sub-side-btn" data-view="m-exphead" type="button">एक्सपेंस हेड मास्टर</button>
+          <button class="sub-side-btn" data-view="m-price" type="button">प्राइस व ऑफर मास्टर</button>
+          <button class="sub-side-btn" data-view="m-dealer" type="button">डीलर मास्टर</button>
+          <button class="sub-side-btn" data-view="m-developer" type="button">डेवलपर मास्टर</button>
+          <button class="sub-side-btn" data-view="m-partner" type="button">प्रमोटर मास्टर (शेयर %)</button>
+          <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
+          <button class="sub-side-btn" data-view="m-admin" type="button">एडमिन मास्टर</button>
+          <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
+        </div>
+      </div>
+
+      <!-- Collapsible Group: REPORT -->
+      <div class="nav-group collapsed" data-group="report">
+        <div class="nav-group-split">
+          <button class="side-btn side-btn-sky group-open-btn" data-open-group="report" type="button" title="रिपोर्ट खोलें (पहली स्क्रीन व ऊपर सब-मेनू)">
+            <span>रिपोर्ट</span>
+          </button>
+          <button class="side-btn side-btn-sky group-arrow-btn" data-toggle-group="report" type="button" title="नीचे सूची खोलें / बंद करें" aria-label="रिपोर्ट सूची खोलें या बंद करें">
+            <span class="group-arrow">▾</span>
+          </button>
+        </div>
+        <div class="group-items" id="group-report">
+          <button class="sub-side-btn" data-view="r-workshop" type="button">वर्कशॉप व क्लास रिपोर्ट</button>
+          <button class="sub-side-btn" data-view="r-staff" type="button">स्टाफ व पेमेंट रिपोर्ट</button>
+          <button class="sub-side-btn" data-view="r-financial" type="button">फाइनेंशियल पोजीशन रिपोर्ट</button>
+          <button class="sub-side-btn" data-view="r-ledger" type="button">डीलर व प्रमोटर हिसाब</button>
+          <button class="sub-side-btn" data-view="r-credentials" type="button">यूज़र ID व पासवर्ड लिस्ट</button>
+        </div>
+      </div>
+
+      <button class="side-btn side-btn-sky" data-view="user" type="button" title="मेरा यूज़र (My Portal)">
+        <i class="sb-ico" aria-hidden="true">👤</i>
+        <em class="sb-mini-lbl">मेरा यूज़र</em>
+        <span>मेरा यूज़र</span>
+        <small>MY PORTAL</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="backup" type="button" title="बैकअप व सेटिंग्स">
+        <i class="sb-ico" aria-hidden="true">⚙️</i>
+        <em class="sb-mini-lbl">बैकअप/सेटिंग</em>
+        <span>बैकअप व सेटिंग्स</span>
+        <small>BACKUP &amp; LINKS</small>
+      </button>
+    </nav>
+
+    <div class="sidebar-bottom-pad">
+      <button id="sidebarBottomLogoutBtn" class="side-btn side-btn-sky hidden" type="button" title="लॉगआउट">
+        <i class="sb-ico" aria-hidden="true">🚪</i>
+        <em class="sb-mini-lbl">लॉगआउट</em>
+        <span>🚪 लॉगआउट</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebarBackdrop" class="sidebar-backdrop hidden"></div>
+
+  <!-- Right Main Content Shell (offset by fixed sidebar on desktop) -->
+  <div class="main-shell">
+    <!-- Compact Top Status & Login Strip -->
+    <header class="hero-banner slim-topbar">
+      <div class="hero-topbar">
+        <div class="hero-login-strip">
+          <span class="hero-status-chip" id="headerModeChip">🌐 पब्लिक मोड (बिना लॉगिन)</span>
+          <button id="headerAuthBtn" class="hero-auth-prominent" type="button">🔐 लॉगिन करें</button>
+          <span id="headerLoggedUserPill" class="logged-user-pill hidden"></span>
+        </div>
+
+        <div class="hero-center-share">
+          <button id="copyClientLinkBtn" class="hero-link-btn" type="button">🔗 क्लाइंट लिंक कॉपी करें</button>
+          <button id="shareClientWhatsappBtn" class="hero-link-btn hero-link-wa" type="button">💬 WhatsApp शेयर</button>
+        </div>
+
+        <div class="hero-topbar-spacer" aria-hidden="true"></div>
+      </div>
+      <!-- Top Horizontal Navigation Menu for Public Mode & End User Mode -->
+      <nav id="topRoleNavBar" class="top-role-nav hidden" aria-label="पब्लिक व यूज़र नेविगेशन"></nav>
+    </header>
+
+    <main class="content-area">
+      <!-- Top Horizontal Sub-Category Title Bar when Transaction / Master Setup / Report is active -->
+      <nav id="groupTopSubNavBar" class="group-top-subnav hidden" aria-label="चयनित कैटेगरी सब-मेनू"></nav>
+
+      <!-- ==================== 1. DASHBOARD ==================== -->
+      <section id="view-dashboard" class="view-section active">
+        <!-- Uploaded Promotional Banner with 3D Rotating Logo & Animated Brand Side Panels -->
+        <div class="dashboard-banner-card">
+          <div class="banner-side-stage">
+            <div class="ansh-logo-orbit" title="अंश कलर लैब, बिलासपुर">
+              <img src="ansh-logo.png" alt="अंश कलर लैब 3D लोगो" class="ansh-logo-3d" />
+            </div>
+          </div>
+
+          <img src="banner.jpg"
+            alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio, Ansh Color Lab Bilaspur"
+            class="dashboard-banner-img" />
+
+          <div class="banner-side-stage ansh-brand-stage">
+            <div class="ansh-title-tilted">
+              <div class="ansh-kicker">★ POWERED BY ★</div>
+              <div class="ansh-title-main">अंश कलर लैब</div>
+              <div class="ansh-city-glow">बिलासपुर</div>
+              <div class="ansh-sub-pill">SD ALBUM · 9111999801</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Auto-Sliding Showcase: खास विशेषताएँ + सॉफ्टवेयर के फायदे + प्राइसिंग -->
+        <div id="dashCarouselHiddenBar" class="dash-slide-restore-bar mt-16 hidden">
+          <span>📑 डैशबोर्ड स्लाइड (खास विशेषताएँ · फायदे · MRP व लॉन्चिंग ऑफर · वर्कशॉप डे स्पेशल ऑफर) अभी हाइड है।</span>
+          <button id="showDashCarouselBtn" class="btn btn-primary btn-sm" type="button">👁️ स्लाइड शो करें (Show)</button>
+        </div>
+        <div id="dashCarouselBox" class="carousel-wrapper theme-card mt-16">
+          <div class="carousel-header">
+            <div class="carousel-tabs" id="dashSlideTabs">
+              <button class="slide-tab-btn active" data-slide="0" type="button">✨ खास विशेषताएँ</button>
+              <button class="slide-tab-btn" data-slide="1" type="button">💡 सॉफ्टवेयर के फायदे</button>
+              <button class="slide-tab-btn" data-slide="2" type="button">💰 MRP व सॉफ्टवेयर लॉन्चिंग ऑफर</button>
+              <button class="slide-tab-btn" data-slide="3" type="button">🎁 वर्कशॉप डे स्पेशल ऑफर</button>
+            </div>
+            <div class="carousel-controls">
+              <button id="slidePrevBtn" class="btn btn-outline-dark btn-sm" type="button"
+                title="पिछला स्लाइड">◀</button>
+              <button id="slidePlayPauseBtn" class="btn btn-outline-blue btn-sm" type="button">⏸ रोकें</button>
+              <button id="slideNextBtn" class="btn btn-outline-dark btn-sm" type="button" title="अगला स्लाइड">▶</button>
+              <button id="hideDashCarouselBtn" class="btn btn-outline-dark btn-sm hidden" type="button" title="स्लाइड कंटेंट को हाइड करें">🙈 हाइड करें</button>
+            </div>
+          </div>
+
+          <div class="carousel-viewport">
+            <!-- Slide 0: खास विशेषताएँ -->
+            <div class="carousel-slide active" data-slide-panel="0">
+              <div class="features-stack compact">
+                <div class="feature-row">
+                  <div class="feature-label-box">फोटो सिलेक्शन</div>
+                  <div class="feature-desc-box">हज़ारों फ़ोटो में से डुप्लीकेट, आंख बंद और ब्लर इमेज को कुछ ही मिनटों में AI फ़िल्टर करता है।</div>
+                </div>
+                <div class="feature-row">
+                  <div class="feature-label-box">फोटो फिनिशिंग</div>
+                  <div class="feature-desc-box">फोटो Re-Touch व स्किन फिनिशिंग बेहद आसान — सिर्फ One Click में सैकड़ों इमेज तैयार।</div>
+                </div>
+                <div class="feature-row">
+                  <div class="feature-label-box">कलर करेक्शन</div>
+                  <div class="feature-desc-box">Photoshop व Lightroom जैसे कलर कंट्रोल — One Click में ही सैकड़ों फ़ोटो का कलर करेक्शन।</div>
+                </div>
+                <div class="feature-row">
+                  <div class="feature-label-box">एल्बम डिज़ाइन</div>
+                  <div class="feature-desc-box">AI स्मार्ट ऑटो लेआउट, वेडिंग टेम्पलेट्स और PSD एक्सपोर्ट से कुछ मिनटों में पूरा एल्बम तैयार।</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slide 1: सॉफ्टवेयर के फायदे -->
+            <div class="carousel-slide" data-slide-panel="1">
+              <div class="features-stack compact">
+                <div class="feature-row">
+                  <div class="feature-label-box feature-label-sm">नवशिक्षु (शुरुआती)</div>
+                  <div class="feature-desc-box">बिना मल्टीमीडिया ज्ञान के भी प्रोफेशनल एल्बम डिज़ाइन करें — परिवार के सदस्य भी अतिरिक्त आय कमा सकते हैं।</div>
+                </div>
+                <div class="feature-row">
+                  <div class="feature-label-box">स्टूडियो</div>
+                  <div class="feature-desc-box">अब एल्बम बाहर से बनवाने की ज़रूरत नहीं — कम समय में अपना वेडिंग एल्बम खुद डिज़ाइन करें।</div>
+                </div>
+                <div class="feature-row">
+                  <div class="feature-label-box">एल्बम डिज़ाइनर</div>
+                  <div class="feature-desc-box">इस सॉफ्टवेयर के AI व मैनुअल टूल्स से कम समय में अधिक शीट डिज़ाइन कर अपनी कमाई बढ़ाएं।</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slide 2: MRP व सॉफ्टवेयर लॉन्चिंग ऑफर -->
+            <div class="carousel-slide" data-slide-panel="2">
+              <div id="dashSlidePricingBody" class="pricing-showcase-body compact-pricing"></div>
+              <div class="card-actions-row mt-8" style="justify-content:center;">
+                <button class="btn btn-book-now" data-open-booknow="1" type="button">🛒 बुक नाउ (Book Now)</button>
+              </div>
+            </div>
+
+            <!-- Slide 3: वर्कशॉप डे स्पेशल ऑफर -->
+            <div class="carousel-slide" data-slide-panel="3">
+              <div id="dashSlideSpecialOfferBody" class="ws-offer-slide-wrap"></div>
+              <div class="card-actions-row mt-8" style="justify-content:center;">
+                <button id="dashWsOfferBookBtn" class="btn btn-book-now" data-open-ws-offer-booknow="1" type="button">🛒 अभी बुक करें (Book Now)</button>
+                <button class="btn btn-outline-blue btn-sm" data-jump="workshops" type="button">📅 आगामी वर्कशॉप चुनें</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin Panel Dashboard Compact Round Counter Circles -->
+        <div id="adminDashInboxSection" class="theme-card dash-circles-card mt-16 hidden"></div>
+
+        <!-- Dynamic Category Schedule Sections (mirrors Category Master ON/OFF & Names/Mediums) -->
+        <div id="dashCategorySections"></div>
+      </section>
+
+      <!-- ==================== 2. SOFTWARE & PRICE ==================== -->
+      <section id="view-software" class="view-section">
+        <h2 class="section-red-heading left-align">सॉफ्टवेयर जानकारी एवं कीमत (Software &amp; Price)</h2>
+        <div class="sw-stack-grid">
+          <div id="swPricingCard" class="theme-card">
+            <div class="card-header-bar">
+              <h3>लाइव सॉफ्टवेयर प्राइस व वर्कशॉप स्पेशल ऑफर</h3>
+              <span id="swOfferBadge" class="badge badge-offer">ऑफर सक्रिय</span>
+            </div>
+            <div class="form-group mb-10">
+              <label for="swPricingWsSelect">वर्कशॉप / क्लास के अनुसार प्राइस देखें:</label>
+              <select id="swPricingWsSelect"></select>
+            </div>
+            <div id="swPricingBody"></div>
+            <div class="card-actions-row">
+              <button class="btn btn-book-now" data-open-booknow="1" type="button">🛒 बुक नाउ (Book Now)</button>
+              <button class="btn btn-outline-blue" data-jump="registration" type="button">ऑनलाइन रजिस्ट्रेशन
+                करें</button>
+            </div>
+          </div>
+
+          <div id="swMainModulesCard" class="theme-card">
+            <div class="card-header-bar">
+              <h3>मुख्य मॉड्यूल्स</h3>
+            </div>
+            <ul class="clean-bullet-list">
+              <li><strong>ऑटो फोटो सिलेक्शन:</strong> डुप्लीकेट, ब्लर और बंद आँखों वाली फोटो कुछ मिनटों में फिल्टर।</li>
+              <li><strong>वन-क्लिक फिनिशिंग:</strong> स्किन स्मूदिंग और लाइट बैलेंस एक क्लिक में।</li>
+              <li><strong>कलर करेक्शन:</strong> Photoshop व Lightroom स्तर के प्रीसेट और कलर ग्रेडिंग।</li>
+              <li><strong>AI एल्बम डिज़ाइन:</strong> PSD एक्सपोर्ट के साथ ऑटोमैटिक वेडिंग एल्बम शीट मेकिंग।</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 3. WORKSHOP & MASTER CLASS LIST (FULL-WIDTH STRIPS) ==================== -->
+      <section id="view-workshops" class="view-section">
+        <div class="view-header-bar">
+          <div>
+            <h2 class="section-red-heading left-align">वर्कशॉप व मास्टर क्लास (दिनांक के अनुसार सूची)</h2>
+            <p class="muted-text">नीचे आगामी एवं पूर्ण हो चुके <strong>वर्कशॉप</strong> और <strong>मास्टर क्लास</strong> दिए गए हैं — किसी भी आगामी बैच पर क्लिक करके रजिस्ट्रेशन करें।</p>
+          </div>
+          <div class="filter-pills">
+            <div id="wsTimelineFilterPills" class="filter-pills" style="gap:6px;">
+              <button class="pill-btn active" data-ws-timeline="upcoming" type="button">📅 आगामी / चालू (<span id="wsCountUpcoming">0</span>)</button>
+              <button class="pill-btn" data-ws-timeline="past" type="button">✅ पूर्ण / पुराने वर्कशॉप (<span id="wsCountPast">0</span>)</button>
+              <button class="pill-btn" data-ws-timeline="all" type="button">📋 सभी (<span id="wsCountAll">0</span>)</button>
+            </div>
+            <div id="wsCategoryFilterPills" class="filter-pills" style="gap:6px;"></div>
+            <select id="wsOrganizerFilter" class="compact-select" aria-label="आयोजक चुनें">
+              <option value="all">सभी आयोजक (डेवलपर व डीलर)</option>
+              <option value="Developer">डेवलपर द्वारा</option>
+              <option value="Dealer">डीलर द्वारा</option>
+            </select>
+            <select id="wsCityFilter" class="compact-select" aria-label="शहर चुनें">
+              <option value="all">सभी शहर / बैच</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="workshopsGrid" class="workshops-strip-list"></div>
+      </section>
+
+      <!-- ==================== 3B. DEDICATED ONLINE REGISTRATION VIEW ==================== -->
+      <section id="view-registration" class="view-section">
+        <div class="view-header-bar">
+          <div>
+            <h2 class="section-red-heading left-align">ऑनलाइन रजिस्ट्रेशन फॉर्म (Online Registration)</h2>
+            <p class="muted-text">अपनी सुविधा के अनुसार कैटेगरी (वर्कशॉप / मास्टर क्लास), शहर, दिनांक और समय चुनकर तुरंत
+              सीट बुक करें।</p>
+          </div>
+          <button class="btn btn-outline-blue" data-jump="workshops" type="button">📅 वर्कशॉप व मास्टर क्लास सूची
+            देखें</button>
+        </div>
+
+        <div id="regBookNoticeBanner" class="bn-alert-absent mb-12 hidden">
+          <div class="bn-alert-title">⚠️ आपका रजिस्ट्रेशन नहीं हुआ है, कृपया रजिस्ट्रेशन करें!</div>
+          <div class="bn-alert-msg">नीचे दिया गया ऑनलाइन रजिस्ट्रेशन फॉर्म भरकर तुरंत अपना निःशुल्क रजिस्ट्रेशन पूरा करें, उसके बाद आप सॉफ्टवेयर बुक कर सकेंगे।</div>
+        </div>
+
+        <div class="theme-card registration-panel" style="max-width:740px;">
+          <div class="card-header-bar">
+            <h3>ऑनलाइन रजिस्ट्रेशन फॉर्म</h3>
+            <span class="badge badge-blue">निःशुल्क सीट बुकिंग</span>
+          </div>
+
+          <form id="clientRegistrationForm" class="styled-form">
+            <div class="reg-inline-row">
+              <label for="regMobile">मोबाइल नंबर *</label>
+              <div class="reg-inline-ctrl">
+                <input id="regMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
+                  placeholder="10 अंकों का नंबर" />
+                <div id="regMobileDupWarn" class="inline-dup-warn hidden"></div>
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regName">पूरा नाम *</label>
+              <div class="reg-inline-ctrl">
+                <input id="regName" type="text" required placeholder="जैसे: राहुल शर्मा" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regStudio">स्टूडियो का नाम</label>
+              <div class="reg-inline-ctrl">
+                <input id="regStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो (वैकल्पिक)" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regAddress">पता *</label>
+              <div class="reg-inline-ctrl">
+                <input id="regAddress" type="text" required
+                  placeholder="मकान नं. / गली / मोहल्ला / तहसील / पिनकोड सहित पूरा पता" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regClientCity">शहर *</label>
+              <div class="reg-inline-ctrl">
+                <input id="regClientCity" type="text" required placeholder="जैसे: बिलासपुर / मुंगेली" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regEmail">ईमेल आईडी</label>
+              <div class="reg-inline-ctrl">
+                <input id="regEmail" type="email" placeholder="जैसे: rahul@gmail.com (वैकल्पिक)" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row reg-inline-top">
+              <label>Business Type</label>
+              <div class="reg-inline-ctrl">
+                <div id="regBizTypeGroup" class="biz-check-row">
+                  <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="Studio" /> <span>Studio</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="Freelancer" /> <span>Freelancer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="Album Designer" /> <span>Album Designer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="Video Editor" /> <span>Video Editor</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="CSC / Online Job" /> <span>CSC / Online Job</span></label>
+                  <label class="biz-chip"><input type="checkbox" id="regBizOtherChk" class="reg-biz-chk" value="Other" /> <span>Other</span></label>
+                </div>
+                <div id="regBizOtherWrap" class="hidden mt-8">
+                  <input id="regBizOtherText" type="text" placeholder="Please type your business type..." />
+                </div>
+              </div>
+            </div>
+
+            <div class="credentials-create-box">
+              <div class="cred-box-title center-title">🔐 यूज़र आईडी एवं पासवर्ड</div>
+              <div class="cred-box-subtitle">आपका पोर्टल लॉगिन — डिफ़ॉल्ट पासवर्ड चाहें तो बदलें</div>
+              <div class="reg-inline-row">
+                <label for="regUserIdDisplay">यूज़र आईडी</label>
+                <div class="reg-inline-ctrl">
+                  <input id="regUserIdDisplay" type="text" readonly placeholder="मोबाइल नंबर डालें..."
+                    class="readonly-input" />
+                </div>
+              </div>
+              <div class="reg-inline-row">
+                <label for="regAutoPinPreview">पासवर्ड (4-अंक PIN)</label>
+                <div class="reg-inline-ctrl pin-input-wrap">
+                  <input id="regAutoPinPreview" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                    required />
+                  <button id="regenPinBtn" class="btn-eye" type="button" title="नया ऑटो पासवर्ड बनाएं">🎲</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="ws-select-box">
+              <div class="ws-box-title">📅 प्रोग्राम / वर्कशॉप</div>
+              <div class="reg-inline-row">
+                <label for="regSysDateDisplay">रजिस्ट्रेशन दिनांक (सिस्टम डेट)</label>
+                <div class="reg-inline-ctrl">
+                  <input id="regSysDateDisplay" type="text" readonly tabindex="-1" class="readonly-input" />
+                </div>
+              </div>
+              <div class="reg-inline-row">
+                <label for="regWorkshopCity">शहर / बैच चयन *</label>
+                <div class="reg-inline-ctrl">
+                  <select id="regWorkshopCity" required>
+                    <option value="">-- शहर / बैच चुनें --</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="reg-inline-row">
+                <label for="regMode">कैटेगरी चुनें *</label>
+                <div class="reg-inline-ctrl">
+                  <select id="regMode" required>
+                    <option value="">-- कैटेगरी चुनें --</option>
+                    <option value="Offline">वर्कशॉप (ऑफलाइन हॉल)</option>
+                    <option value="Online">मास्टर क्लास (ऑनलाइन)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="reg-inline-row">
+                <label for="regDate">डेट *</label>
+                <div class="reg-inline-ctrl">
+                  <select id="regDate" required>
+                    <option value="">-- दिनांक चुनें --</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="reg-inline-row">
+                <label for="regTime">समय *</label>
+                <div class="reg-inline-ctrl">
+                  <select id="regTime" required>
+                    <option value="">-- समय चुनें --</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div id="selectedWorkshopSummary" class="selected-ws-box hidden"></div>
+
+            <button id="regSubmitBtn" type="submit" class="btn btn-primary btn-block">✅ रजिस्ट्रेशन कन्फर्म करें</button>
+          </form>
+
+          <div id="regLastSuccessCreds" class="selected-ws-box mt-12 hidden"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 4. ADD USER (QUICK WALK-IN) ==================== -->
+      <section id="view-add-user" class="view-section">
+        <h2 class="section-red-heading left-align">नए सदस्य जोड़ें (Add User / Walk-in)</h2>
+        <div class="theme-card" style="max-width:680px;">
+          <div class="card-header-bar">
+            <h3>त्वरित सदस्य पंजीकरण</h3>
+            <span class="badge badge-blue">सीधे रजिस्ट्रेशन</span>
+          </div>
+          <p class="muted-text">हॉल में आए नए क्लाइंट या फोन कॉल पर आने वाले सदस्य को तुरंत किसी भी वर्कशॉप या
+            मास्टर क्लास में जोड़ें।</p>
+          <button class="btn btn-primary" data-jump="registration" type="button">➕ ऑनलाइन रजिस्ट्रेशन फॉर्म
+            खोलें</button>
+        </div>
+      </section>
+
+      <!-- ==================== 5. HELP / REQUEST / SUGGESTION ==================== -->
+      <section id="view-help" class="view-section">
+        <h2 class="section-red-heading left-align">सहायता / अनुरोध / सुझाव (Help, Request &amp; Suggestion)</h2>
+        <!-- Full Admin / Dealer Inbox Card at TOP of Help Section -->
+        <div id="helpAdminInboxSection" class="theme-card admin-inbox-card mb-12 hidden"></div>
+        <div class="user-portal-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>📝 अपना अनुरोध या सुझाव भेजें</h3>
+            </div>
+            <form id="helpSuggestionForm" class="styled-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="helpName">आपका नाम *</label>
+                  <input id="helpName" type="text" required placeholder="पूरा नाम" />
+                </div>
+                <div class="form-group">
+                  <label for="helpMobile">मोबाइल नंबर *</label>
+                  <input id="helpMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
+                    placeholder="10 अंकों का नंबर" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="helpType">विषय चुनें *</label>
+                  <select id="helpType" required>
+                    <option value="सहायता">सहायता चाहिए (Help)</option>
+                    <option value="सॉफ्टवेयर खरीद अनुरोध">सॉफ्टवेयर खरीद / डेमो अनुरोध</option>
+                    <option value="वर्कशॉप शहर अनुरोध">नए शहर में वर्कशॉप अनुरोध</option>
+                    <option value="सुझाव">सुझाव (Suggestion)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="helpCity">शहर *</label>
+                  <input id="helpCity" type="text" required placeholder="आपका शहर" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="helpMessage">संदेश / विवरण *</label>
+                <input id="helpMessage" type="text" required placeholder="अपनी बात लिखें..." />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">📨 सबमिट करें</button>
+            </form>
+          </div>
+
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>📞 कंपनी सहायता व संपर्क</h3>
+            </div>
+            <div class="selected-ws-box">
+              <strong>कंपनी सपोर्ट:</strong> <span id="helpCompanyInfo"></span><br />
+              <button id="helpWhatsappBtn" class="btn btn-success btn-sm mt-12" type="button">💬 कंपनी को व्हाट्सएप
+                करें</button>
+            </div>
+            <div id="helpRequestsListWrap" class="table-responsive mt-12"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 6. ATTENDANCE (GEO-LOCATION + DESK) ==================== -->
+      <section id="view-attendance" class="view-section">
+        <h2 class="section-red-heading left-align">उपस्थिति — ऑनलाइन लोकेशन आधारित (Geo Attendance)</h2>
+
+        <!-- Client Self Check-In via GPS Lat/Lng -->
+        <div class="theme-card">
+          <div class="card-header-bar">
+            <h3>📍 हॉल / ऑनलाइन लोकेशन से उपस्थिति दर्ज करें</h3>
+            <span class="badge badge-green">GPS अक्षांश व देशांतर जाँच</span>
+          </div>
+          <p class="muted-text">
+            वर्कशॉप हॉल में पहुँचकर अपना रजिस्टर्ड मोबाइल नंबर डालें और <strong>"मेरी लोकेशन से उपस्थिति दर्ज
+              करें"</strong> दबाएँ। सॉफ्टवेयर हॉल के Google Latitude/Longitude से आपकी दूरी जांचकर उपस्थिति दर्ज कर
+            देगा।
+          </p>
+          <div class="lookup-inline-form">
+            <input id="geoCheckinMobile" type="tel" maxlength="10"
+              placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर डालें" />
+            <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन से उपस्थिति दर्ज करें</button>
+            <button id="geoSimulateBtn" class="btn btn-outline-blue hidden" type="button"
+              title="एडमिन टेस्ट हेतु हॉल लोकेशन सिमुलेट करें">🧪 हॉल लोकेशन टेस्ट (एडमिन)</button>
+          </div>
+          <div id="geoCheckinResult" class="hidden mt-12"></div>
+        </div>
+
+        <!-- Admin / Staff Attendance Desk -->
+        <div id="attendanceAdminDeskCard" class="theme-card mt-16 hidden">
+          <div class="card-header-bar">
+            <h3>📋 एडमिन / स्टाफ उपस्थिति एवं रिशेड्यूल डेस्क</h3>
+            <div class="inline-controls">
+              <select id="attWorkshopSelect" class="compact-select"></select>
+              <input id="attSearchInput" type="text" class="compact-input" placeholder="नाम या मोबाइल खोजें..." />
+            </div>
+          </div>
+          <div id="adminAttendanceTableWrap" class="table-responsive mt-12"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 7. TRANSACTIONS ==================== -->
+      <!-- 7A: SALE -->
+      <section id="view-tx-sale" class="view-section">
+        <h2 class="section-red-heading left-align">सॉफ्टवेयर सेल एंट्री (Software Sale)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="saleFormHeading">💳 नई सॉफ्टवेयर सेल दर्ज करें</h3>
+              <button id="resetDirectSaleBtn" type="button" class="btn btn-sm btn-outline-dark hidden">✖ नई सेल</button>
+            </div>
+            <form id="directSaleForm" class="styled-form">
+              <input id="editSaleRegId" type="hidden" value="" />
+              <div class="form-group">
+                <label for="dsRegId">रजिस्टर्ड क्लाइंट चुनें *</label>
+                <select id="dsRegId" required></select>
+              </div>
+              <div class="form-group checkbox-inline">
+                <input id="dsApplyOffer" type="checkbox" checked />
+                <label for="dsApplyOffer"><strong>ऑफर 2: वर्कशॉप डे स्पेशल ऑफर लागू करें (% / ₹)</strong></label>
+              </div>
+              <div id="dsAutoEligNote" class="rule-alert-note hidden"></div>
+              <div class="form-group">
+                <label>अतिरिक्त बोनस (ऑफर 3 व 4 में से केवल एक चुनें)</label>
+                <div id="dsBonusGroup" class="bonus-radio-group">
+                  <label class="bonus-radio-option"><input type="radio" name="dsBonusChoice" value="none" checked /> कोई अतिरिक्त बोनस नहीं</label>
+                  <label class="bonus-radio-option"><input type="radio" name="dsBonusChoice" value="early_entry" /> <span id="dsEarlyLabel">ऑफर 3: फर्स्ट हॉल एंट्री बोनस</span></label>
+                  <label class="bonus-radio-option"><input type="radio" name="dsBonusChoice" value="first_booking" /> <span id="dsFirstBookLabel">ऑफर 4: फर्स्ट बुकिंग बोनस</span></label>
+                </div>
+              </div>
+              <div id="dsPriceBreakdown" class="mini-pricing-strip"></div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dsDealerId">डीलर / डेवलपर माध्यम</label>
+                  <select id="dsDealerId"></select>
+                </div>
+                <div class="form-group">
+                  <label for="dsAmount">अंतिम सेल मूल्य / 1st भुगतान (₹) *</label>
+                  <input id="dsAmount" type="number" min="0" required />
+                </div>
+              </div>
+              <div id="dsInstallmentCtrlBox" class="offer-tier-box" style="margin-top:6px;">
+                <div class="form-row-3">
+                  <div class="form-group checkbox-inline" style="align-self:end;">
+                    <input id="dsAllowInst" type="checkbox" />
+                    <label for="dsAllowInst"><strong>ALLOW INSTALMENT</strong></label>
+                  </div>
+                  <div class="form-group">
+                    <label for="dsInstCount">NO OF INSTALMENT</label>
+                    <input id="dsInstCount" type="number" min="1" max="12" value="2" />
+                  </div>
+                  <div class="form-group">
+                    <label for="dsInstDuration">DURATION (दिन)</label>
+                    <input id="dsInstDuration" type="number" min="1" max="365" value="30" />
+                  </div>
+                </div>
+                <div class="form-group mt-8">
+                  <label for="dsFirstPayAmount">1st INSTALMENT / टोकन प्राप्त राशि (₹)</label>
+                  <input id="dsFirstPayAmount" type="number" min="0" value="1000" />
+                </div>
+                <div id="dsSchedulePreview" class="muted-note" style="margin-top:6px;"></div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dsPayMode">पेमेंट मोड *</label>
+                  <select id="dsPayMode">
+                    <option value="UPI">यूपीआई (UPI)</option>
+                    <option value="Cash">नकद (Cash)</option>
+                    <option value="Bank Transfer">बैंक ट्रांसफर</option>
+                    <option value="Card">कार्ड</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="dsLicenseKey">लाइसेंस की *</label>
+                  <input id="dsLicenseKey" type="text" required />
+                </div>
+              </div>
+              <button id="directSaleSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 सेल सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>हाल की सॉफ्टवेयर सेल्स</h3>
+            </div>
+            <div id="directSaleTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7B: MONEY RECEIVED -->
+      <section id="view-tx-received" class="view-section">
+        <h2 class="section-red-heading left-align">पेमेंट प्राप्त / लेनदेन (Money Received &amp; Payouts)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="moneyTxFormHeading">💰 डीलर / प्रमोटर लेनदेन एंट्री</h3>
+              <button id="resetMoneyTxFormBtn" type="button" class="btn btn-sm btn-outline-dark hidden">✖ नया लेनदेन</button>
+            </div>
+            <form id="moneyTxForm" class="styled-form">
+              <input id="editMoneyTxId" type="hidden" value="" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="mtxCategory">खाता श्रेणी *</label>
+                  <select id="mtxCategory" required>
+                    <option value="Dealer">डीलर लेनदेन</option>
+                    <option value="Partner">प्रमोटर लेनदेन</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="mtxPartyId">पार्टी चुनें *</label>
+                  <select id="mtxPartyId" required></select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="mtxType">लेनदेन प्रकार *</label>
+                  <select id="mtxType" required>
+                    <option value="Received">राशि प्राप्त (Received)</option>
+                    <option value="Paid">राशि भुगतान (Paid)</option>
+                    <option value="Money Received">राशि प्राप्त (Money Received)</option>
+                    <option value="Commission Payout">कमीशन भुगतान</option>
+                    <option value="Payout">प्रॉफिट पेआउट</option>
+                    <option value="Capital">पूंजी जमा</option>
+                    <option value="Advance">एडवांस</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="mtxAmount">राशि (₹) *</label>
+                  <input id="mtxAmount" type="number" min="1" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="mtxDate">दिनांक *</label>
+                  <input id="mtxDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="mtxMode">मोड</label>
+                  <select id="mtxMode">
+                    <option value="UPI">यूपीआई</option>
+                    <option value="Bank Transfer">बैंक ट्रांसफर</option>
+                    <option value="Cash">नकद</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="mtxNote">विवरण</label>
+                <input id="mtxNote" type="text" placeholder="नोट / रेफरेंस" />
+              </div>
+              <button id="moneyTxSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 लेनदेन सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>डीलर एवं प्रमोटर लेनदेन रजिस्टर</h3>
+            </div>
+            <div id="moneyTxTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+        <div class="theme-card mt-16">
+          <div class="card-header-bar">
+            <h3>📅 देय सॉफ्टवेयर इंस्टॉलमेंट संग्रह (Installment Collection)</h3>
+          </div>
+          <div id="dueInstallmentsWrap" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- 7C: EXPENSE ENTRY -->
+      <section id="view-tx-expense" class="view-section">
+        <h2 class="section-red-heading left-align">खर्चा एंट्री (Expense Entry)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="expFormHeading">🧾 नया खर्चा दर्ज करें</h3>
+              <button id="resetExpFormBtn" type="button" class="btn btn-sm btn-outline-dark hidden">✖ नया खर्चा</button>
+            </div>
+            <form id="adminExpenseEntryForm" class="styled-form">
+              <input id="editExpenseId" type="hidden" value="" />
+              <div class="form-group">
+                <label for="expWorkshopId">वर्कशॉप / मास्टर क्लास चुनें *</label>
+                <select id="expWorkshopId" required></select>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="expHeadId">मास्टर एक्सपेंस हेड *</label>
+                  <select id="expHeadId" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="expAmount">खर्च राशि (₹) *</label>
+                  <input id="expAmount" type="number" min="1" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="expDate">दिनांक *</label>
+                  <input id="expDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="expPaidBy">भुगतानकर्ता</label>
+                  <input id="expPaidBy" type="text" value="कंपनी कैश/बैंक" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="expNote">विवरण / बिल नोट</label>
+                <input id="expNote" type="text" placeholder="जैसे: हॉल बुकिंग / नाश्ता / ट्रैवल" />
+              </div>
+              <button id="expSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 खर्चा दर्ज करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>सभी दर्ज खर्चे</h3>
+              <span id="adminTotalExpBadge" class="badge badge-pink">कुल खर्च: ₹0</span>
+            </div>
+            <div id="adminExpensesTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7D: STAFF PAYMENT -->
+      <section id="view-tx-staff" class="view-section">
+        <h2 class="section-red-heading left-align">स्टाफ पेमेंट (Staff Payment)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="spFormHeading">💵 स्टाफ भुगतान एंट्री</h3>
+              <button id="resetStaffPayFormBtn" type="button" class="btn btn-sm btn-outline-dark hidden">✖ नया भुगतान</button>
+            </div>
+            <form id="staffPaymentForm" class="styled-form">
+              <input id="editStaffPayId" type="hidden" value="" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="spStaffId">स्टाफ चुनें *</label>
+                  <select id="spStaffId" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="spType">भुगतान प्रकार *</label>
+                  <select id="spType" required>
+                    <option value="वेतन (Salary)">वेतन (Salary)</option>
+                    <option value="वर्कशॉप इंसेंटिव">वर्कशॉप इंसेंटिव</option>
+                    <option value="TA / DA ट्रैवल">TA / DA ट्रैवल</option>
+                    <option value="एडवांस">एडवांस</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="spAmount">राशि (₹) *</label>
+                  <input id="spAmount" type="number" min="1" required />
+                </div>
+                <div class="form-group">
+                  <label for="spDate">दिनांक *</label>
+                  <input id="spDate" type="date" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="spMode">मोड</label>
+                  <select id="spMode">
+                    <option value="UPI">यूपीआई</option>
+                    <option value="Bank Transfer">बैंक ट्रांसफर</option>
+                    <option value="Cash">नकद</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="spNote">विवरण</label>
+                  <input id="spNote" type="text" placeholder="महीना / वर्कशॉप नाम" />
+                </div>
+              </div>
+              <button id="spSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 स्टाफ पेमेंट सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>स्टाफ पेमेंट रजिस्टर</h3>
+            </div>
+            <div id="staffPaymentsTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 8. MASTERS ==================== -->
+      <!-- 8.0: WORKSHOP CATEGORY MASTER (ON/OFF + DEVELOPER/DEALER RULES) -->
+      <section id="view-m-category" class="view-section">
+        <h2 class="section-red-heading left-align">वर्कशॉप कैटेगरी मास्टर (ऑन / ऑफ व आयोजक नियंत्रण)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="catFormHeading">नई वर्कशॉप / ऑनलाइन क्लास कैटेगरी जोड़ें</h3>
+              <button id="resetCatFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminCategoryForm" class="styled-form">
+              <input type="hidden" id="editCatId" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="catName">कैटेगरी का नाम *</label>
+                  <input id="catName" type="text" required placeholder="जैसे: आगामी वर्कशॉप / मास्टर क्लास" />
+                </div>
+                <div class="form-group">
+                  <label for="catTypeLabel">वर्कशॉप का माध्यम (वैकल्पिक)</label>
+                  <input id="catTypeLabel" type="text" placeholder="जैसे: ऑनलाइन / ऑफलाइन हॉल प्रोग्राम (खाली छोड़ सकते हैं)" />
+                </div>
+              </div>
+              <div class="form-row-3">
+                <div class="form-group checkbox-inline">
+                  <input id="catEnabled" type="checkbox" checked />
+                  <label for="catEnabled"><strong>कैटेगरी चालू (ON) रखें</strong></label>
+                </div>
+                <div class="form-group checkbox-inline">
+                  <input id="catAllowDev" type="checkbox" checked />
+                  <label for="catAllowDev"><strong>डेवलपर द्वारा आयोजित</strong></label>
+                </div>
+                <div class="form-group checkbox-inline">
+                  <input id="catAllowDealer" type="checkbox" checked />
+                  <label for="catAllowDealer"><strong>डीलर द्वारा आयोजित</strong></label>
+                </div>
+              </div>
+              <button id="catSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 कैटेगरी सेव करें</button>
+            </form>
+          </div>
+
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>सभी कैटेगरी सूची (यहाँ से ऑन / ऑफ करें)</h3>
+            </div>
+            <div id="catStatusSummary" class="cat-status-summary"></div>
+            <div id="adminCategoriesTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8A: WORKSHOP / CLASS MASTER (With Organizer Type & Google Lat/Lng) -->
+      <section id="view-m-workshop" class="view-section">
+        <h2 class="section-red-heading left-align">वर्कशॉप मास्टर / मास्टर क्लास (Organizer व Google Location सहित)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="wsFormHeading">नया वर्कशॉप / मास्टर क्लास जोड़ें</h3>
+              <button id="resetWsFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminWorkshopForm" class="styled-form" novalidate>
+              <input type="hidden" id="editWsId" />
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="wsCategoryId">वर्कशॉप कैटेगरी *</label>
+                  <select id="wsCategoryId" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="wsTypeLabelDisplay">वर्कशॉप का माध्यम</label>
+                  <input id="wsTypeLabelDisplay" type="text" readonly class="readonly-input" placeholder="कैटेगरी से ऑटो-सेट" />
+                </div>
+                <div class="form-group">
+                  <label for="wsOrganizerType">आयोजक कौन है? (डेवलपर / डीलर) *</label>
+                  <select id="wsOrganizerType" required>
+                    <option value="Developer">डेवलपर द्वारा (Developer)</option>
+                    <option value="Dealer">डीलर द्वारा (Dealer)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="wsCategoryCompatHint" class="muted-note"></div>
+              <div id="wsCategoryOffWarnBox" class="forgot-box hidden"></div>
+              <div id="wsDeveloperInfoGroup" class="form-group">
+                <label for="wsOrganizerDeveloperId">कौन से डेवलपर का वर्कशॉप / क्लास है? *</label>
+                <select id="wsOrganizerDeveloperId"></select>
+              </div>
+              <div id="wsDealerSelectGroup" class="form-group hidden">
+                <label for="wsOrganizerDealerId">कौन से डीलर का वर्कशॉप / क्लास है? *</label>
+                <select id="wsOrganizerDealerId"></select>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="wsOrganizerName">आयोजक / डीलर / इंचार्ज नाम *</label>
+                  <input id="wsOrganizerName" type="text" required placeholder="जैसे: ANSH COLOR LAB / अमित" />
+                </div>
+                <div class="form-group">
+                  <label for="wsContactNo">संपर्क नंबर *</label>
+                  <input id="wsContactNo" type="tel" required placeholder="जैसे: 9111999801" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="wsTitle">शीर्षक *</label>
+                <input id="wsTitle" type="text" required placeholder="जैसे: AI Power Album Live Workshop" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="wsCity">शहर / प्लेटफॉर्म *</label>
+                  <input id="wsCity" type="text" required placeholder="जैसे: मुंगेली (छ.ग.) या ऑनलाइन ज़ूम" />
+                </div>
+                <div class="form-group">
+                  <label for="wsDuration">अवधि (Duration)</label>
+                  <input id="wsDuration" type="text" placeholder="जैसे: 1 घंटा या 4 घंटे" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="wsVenue">हॉल का पता / मीटिंग लिंक *</label>
+                <input id="wsVenue" type="text" required placeholder="जैसे: होटल पुनीत, वैष्णव होटल चौक" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="wsDate">दिनांक *</label>
+                  <input id="wsDate" type="date" required />
+                </div>
+                <div class="form-group">
+                  <label for="wsTime">समय *</label>
+                  <input id="wsTime" type="text" required placeholder="जैसे: 11:00 AM - 03:00 PM" />
+                </div>
+              </div>
+
+              <!-- Google Location Latitude & Longitude -->
+              <div class="credentials-create-box">
+                <div class="cred-box-title">📍 हॉल का गूगल लोकेशन (Geo-Attendance हेतु Latitude &amp; Longitude)</div>
+                <div class="form-group">
+                  <label for="wsLatLngPaste">Google Maps से "Lat, Lng" पेस्ट करें (या नीचे अलग भरें)</label>
+                  <div class="pin-input-wrap">
+                    <input id="wsLatLngPaste" type="text" placeholder="जैसे: 22.0695, 81.6865" />
+                    <button id="wsFillMyLocationBtn" class="btn btn-outline-blue btn-sm" type="button">📍 मेरी लोकेशन
+                      भरें</button>
+                  </div>
+                </div>
+                <div class="form-row-2 mt-12">
+                  <div class="form-group">
+                    <label for="wsLat">अक्षांश (Latitude)</label>
+                    <input id="wsLat" type="number" step="any" placeholder="22.0695" />
+                  </div>
+                  <div class="form-group">
+                    <label for="wsLng">देशांतर (Longitude)</label>
+                    <input id="wsLng" type="number" step="any" placeholder="81.6865" />
+                  </div>
+                </div>
+                <div class="form-group mt-12">
+                  <label for="wsRadius">अनुमत उपस्थिति दायरा (मीटर में)</label>
+                  <input id="wsRadius" type="number" min="50" value="300" />
+                </div>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="wsCapacity">सीट क्षमता *</label>
+                  <input id="wsCapacity" type="number" min="1" value="60" required />
+                </div>
+                <div class="form-group">
+                  <label for="wsStatus">स्थिति</label>
+                  <select id="wsStatus">
+                    <option value="Open">बुकिंग चालू</option>
+                    <option value="Full">सीट फुल</option>
+                    <option value="Completed">पूर्ण</option>
+                    <option value="Expired">समाप्त (तिथि समाप्त)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="wsFormErrorBanner" class="error-banner hidden" role="alert"></div>
+              <button type="submit" class="btn btn-primary btn-block">💾 वर्कशॉप / मास्टर क्लास सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>सभी वर्कशॉप व मास्टर क्लास</h3>
+            </div>
+            <div id="wsTableNoticeBanner" class="success-banner hidden"></div>
+            <div id="adminWorkshopsTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8B: EXPENSE HEAD MASTER -->
+      <section id="view-m-exphead" class="view-section">
+        <h2 class="section-red-heading left-align">एक्सपेंस हेड मास्टर (Expense Head Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="expHeadFormHeading">नया एक्सपेंस हेड जोड़ें</h3>
+              <button id="resetExpHeadBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminExpenseHeadForm" class="lookup-inline-form">
+              <input type="hidden" id="editExpHeadId" />
+              <input id="newExpHeadName" type="text" required
+                placeholder="जैसे: भवन किराया, नाश्ता-पानी, ट्रैवलिंग..." />
+              <button id="expHeadSubmitBtn" type="submit" class="btn btn-primary">💾 सेव करें</button>
+            </form>
+            <div id="adminExpenseHeadsList" class="heads-chip-list"></div>
+            <div id="expHeadDeleteBlockedBox" class="blocked-delete-panel hidden"></div>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>हेड-वाइज़ कुल खर्च सारांश</h3>
+            </div>
+            <div id="adminExpenseHeadSummaryWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8C: PRICE MASTER -->
+      <section id="view-m-price" class="view-section">
+        <h2 class="section-red-heading left-align">प्राइस एवं ऑफर मास्टर (Price &amp; Offer Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>MRP, % डिस्काउंट और वर्कशॉप डे स्पेशल ऑफर</h3>
+            </div>
+            <form id="adminPricingForm" class="styled-form">
+              <div class="offer-tier-box" style="background:#eff6ff; border-color:#93c5fd;">
+                <div class="form-group">
+                  <label for="priceTargetWsId"><strong>🎯 किसके लिए प्राइस व ऑफर सेट करना है?</strong></label>
+                  <select id="priceTargetWsId"></select>
+                </div>
+                <div id="priceTargetBanner" class="muted-note" style="margin-top:4px; font-weight:700; color:#1e40af;"></div>
+                <div id="priceTargetResetWrap" class="mt-8 hidden">
+                  <button type="button" id="resetWsPriceBtn" class="btn btn-sm btn-red">🗑️ इस वर्कशॉप की कस्टम प्राइसिंग डिलीट करें (ग्लोबल पर लौटें)</button>
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="priceMrp"><strong>सॉफ्टवेयर MRP (₹) *</strong></label>
+                <input id="priceMrp" type="number" min="0" required />
+              </div>
+
+              <div class="offer-tier-box">
+                <h4>1. ऑफर 1: सॉफ्टवेयर लॉन्चिंग / सामान्य डिस्काउंट (नाम बदल सकते हैं)</h4>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="priceDiscountName">ऑफर 1 नाम (बदल सकते हैं) *</label>
+                    <input id="priceDiscountName" type="text" required placeholder="जैसे: सॉफ्टवेयर लॉन्चिंग ऑफर" />
+                  </div>
+                  <div class="form-group">
+                    <label for="priceDiscountPct">डिस्काउंट (%) *</label>
+                    <input id="priceDiscountPct" type="number" min="0" max="95" step="0.5" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="priceDiscountBadge">लाल टैग (वैकल्पिक)</label>
+                    <input id="priceDiscountBadge" type="text" placeholder="जैसे: (Limited Time)" />
+                  </div>
+                </div>
+              </div>
+
+              <hr class="form-divider" />
+              <div class="form-group checkbox-inline">
+                <input id="offerEnabled" type="checkbox" />
+                <label for="offerEnabled"><strong>ऑफर 2 (वर्कशॉप डे स्पेशल ऑफर) चालू करें</strong></label>
+              </div>
+
+              <div class="offer-tier-box">
+                <h4>2. ऑफर 2: वर्कशॉप डे स्पेशल छूट (सभी पात्र उपस्थित प्रतिभागियों के लिए)</h4>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="offerTitle">ऑफर 2 का नाम</label>
+                    <input id="offerTitle" type="text" placeholder="वर्कशॉप डे स्पेशल ऑफर" />
+                  </div>
+                  <div class="form-group">
+                    <label for="offerExtraType">छूट प्रकार</label>
+                    <select id="offerExtraType">
+                      <option value="percent">प्रतिशत छूट (% में)</option>
+                      <option value="flat">फ्लैट छूट (₹ में)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="offerExtraValue">छूट मान</label>
+                    <input id="offerExtraValue" type="number" min="0" step="0.5" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="offer-tier-box">
+                <div class="form-group checkbox-inline">
+                  <input id="offerEarlyEnabled" type="checkbox" />
+                  <label for="offerEarlyEnabled"><strong>3. ऑफर 3: फर्स्ट हॉल एंट्री / अर्ली अटेंडेंस ऑफर</strong></label>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="offerEarlyTitle">ऑफर 3 नाम</label>
+                    <input id="offerEarlyTitle" type="text" placeholder="फर्स्ट हॉल एंट्री ऑफर" />
+                  </div>
+                  <div class="form-group">
+                    <label for="offerEarlyCount">शुरुआती कितने सदस्य (फर्स्ट एंट्री)</label>
+                    <input id="offerEarlyCount" type="number" min="1" value="1" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="offerEarlyType">बोनस प्रकार (% या ₹)</label>
+                    <select id="offerEarlyType">
+                      <option value="flat">रुपये में छूट (₹)</option>
+                      <option value="percent">प्रतिशत में छूट (%)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="offerEarlyValue">छूट मान (X₹ या X%)</label>
+                    <input id="offerEarlyValue" type="number" min="0" step="0.5" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="offer-tier-box">
+                <div class="form-group checkbox-inline">
+                  <input id="offerFirstBookEnabled" type="checkbox" />
+                  <label for="offerFirstBookEnabled"><strong>4. ऑफर 4: फर्स्ट बुकिंग ऑफर (पहली 1, 2, 3, 4, 5 बुकिंग के लिए)</strong></label>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="offerFirstBookTitle">ऑफर 4 नाम</label>
+                    <input id="offerFirstBookTitle" type="text" placeholder="फर्स्ट बुकिंग स्पेशल ऑफर" />
+                  </div>
+                  <div class="form-group">
+                    <label for="offerFirstBookCount">कितनी शुरुआती बुकिंग (जैसे 1 से 5)</label>
+                    <input id="offerFirstBookCount" type="number" min="1" value="5" />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="offerFirstBookType">बोनस प्रकार (% या ₹)</label>
+                    <select id="offerFirstBookType">
+                      <option value="percent">प्रतिशत में छूट (%)</option>
+                      <option value="flat">रुपये में छूट (₹)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="offerFirstBookValue">छूट मान (X₹ या X%)</label>
+                    <input id="offerFirstBookValue" type="number" min="0" step="0.5" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="rule-alert-note">
+                ⚠️ महत्वपूर्ण नियम: ऑफर 3 (फर्स्ट एंट्री) और ऑफर 4 (फर्स्ट बुकिंग) में से किसी एक ग्राहक को केवल एक ही बोनस दिया जाएगा, दोनों एक साथ नहीं। ऑफर 1 (लॉन्चिंग छूट) व ऑफर 2 (वर्कशॉप डे स्पेशल छूट) नियमानुसार अलग से लागू होंगे।
+              </div>
+
+              <div class="offer-tier-box">
+                <div class="form-group checkbox-inline">
+                  <input id="offer4Enabled" type="checkbox" />
+                  <label for="offer4Enabled"><strong>5. ऑफर 5: वर्कशॉप / मास्टर क्लास दिन विशेष लाभ (टिक ऑन/ऑफ)</strong></label>
+                </div>
+                <div class="form-group">
+                  <label for="offer4Title">ऑफर 5 टेक्स्ट (टाइप करें / बदलें)</label>
+                  <input id="offer4Title" type="text" placeholder="केवल वर्कशॉप और मास्टर क्लास के दिन बुक करने पर अतिरिक्त छूट + 1 साल की फ्री एआई अपडेट" />
+                </div>
+              </div>
+
+              <div class="offer-tier-box">
+                <div class="form-group checkbox-inline">
+                  <input id="offer5Enabled" type="checkbox" />
+                  <label for="offer5Enabled"><strong>6. ऑफर 6: ब्लैंक / समय अनुसार कस्टम ऑफर</strong></label>
+                </div>
+                <div class="form-row-3">
+                  <div class="form-group">
+                    <label for="offer5Title">ऑफर 6 विवरण / नाम (समय अनुसार भरें)</label>
+                    <input id="offer5Title" type="text" placeholder="ब्लैंक (समय के अनुसार कस्टम ऑफर लिखें)" />
+                  </div>
+                  <div class="form-group">
+                    <label for="offer5Type">छूट प्रकार (वैकल्पिक)</label>
+                    <select id="offer5Type">
+                      <option value="none">केवल विशेष लाभ / गिफ्ट (राशि नहीं)</option>
+                      <option value="flat">रुपये में छूट (₹)</option>
+                      <option value="percent">प्रतिशत में छूट (%)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="offer5Value">छूट मान (यदि हो)</label>
+                    <input id="offer5Value" type="number" min="0" step="0.5" placeholder="0" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="offer-tier-box" style="background:#eff6ff; border-color:#93c5fd;">
+                <h4>7. डिफ़ॉल्ट इंस्टॉलमेंट नीति (Installment Policy)</h4>
+                <div class="form-row-3">
+                  <div class="form-group checkbox-inline" style="align-self:end;">
+                    <input id="priceAllowInstallment" type="checkbox" checked />
+                    <label for="priceAllowInstallment"><strong>ALLOW INSTALMENT</strong></label>
+                  </div>
+                  <div class="form-group">
+                    <label for="priceInstallmentCount">NO OF INSTALMENT</label>
+                    <input id="priceInstallmentCount" type="number" min="1" max="12" value="2" />
+                  </div>
+                  <div class="form-group">
+                    <label for="priceInstallmentDuration">DURATION (दिनों में)</label>
+                    <input id="priceInstallmentDuration" type="number" min="1" max="365" value="30" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group mt-12">
+                <label for="offerNote">अतिरिक्त फुटर नोट (वैकल्पिक)</label>
+                <input id="offerNote" type="text" />
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">💾 प्राइसिंग व ऑफर अपडेट करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>लाइव प्राइस कैलकुलेशन प्रीव्यू</h3>
+            </div>
+            <div id="adminPricingPreview"></div>
+            <hr class="form-divider" />
+            <div class="card-header-bar">
+              <h3>वर्कशॉप-वार कस्टम प्राइस व ऑफर सूची</h3>
+            </div>
+            <div id="wsCustomPricingListWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8D: DEALER MASTER -->
+      <section id="view-m-dealer" class="view-section">
+        <h2 class="section-red-heading left-align">डीलर मास्टर (Dealer Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="dealerFormHeading">नया डीलर जोड़ें</h3>
+              <button id="resetDealerFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminDealerForm" class="styled-form">
+              <input type="hidden" id="editDealerId" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dealerName">डीलर / फर्म नाम *</label>
+                  <input id="dealerName" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="dealerCity">शहर *</label>
+                  <input id="dealerCity" type="text" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dealerMobile">मोबाइल *</label>
+                  <input id="dealerMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" />
+                </div>
+                <div class="form-group">
+                  <label for="dealerEmail">ईमेल (वैकल्पिक)</label>
+                  <input id="dealerEmail" type="email" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dealerUserId">डीलर यूज़र ID *</label>
+                  <input id="dealerUserId" type="text" required placeholder="जैसे: DLR103" />
+                </div>
+                <div class="form-group">
+                  <label for="dealerPassword">पासवर्ड (खाली=ऑटो)</label>
+                  <input id="dealerPassword" type="text" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dealerCommType">कमीशन प्रकार *</label>
+                  <select id="dealerCommType">
+                    <option value="percent">प्रतिशत (%)</option>
+                    <option value="flat">प्रति सेल फिक्स (₹)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="dealerCommValue">कमीशन मान *</label>
+                  <input id="dealerCommValue" type="number" min="0" step="0.5" value="15" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="dealerTarget">मासिक लाइसेंस टारगेट</label>
+                <input id="dealerTarget" type="number" min="0" value="10" />
+              </div>
+              <button id="dealerSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 डीलर सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>डीलर सूची व कमीशन हिसाब</h3>
+            </div>
+            <div id="adminDealersTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8D2: DEVELOPER MASTER -->
+      <section id="view-m-developer" class="view-section">
+        <h2 class="section-red-heading left-align">डेवलपर मास्टर (Developer Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="devFormHeading">नया डेवलपर जोड़ें</h3>
+              <button id="resetDevFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminDeveloperForm" class="styled-form">
+              <input type="hidden" id="editDevId" />
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="devName">डेवलपर / टीम नाम *</label>
+                  <input id="devName" type="text" required placeholder="जैसे: SD ALBUM / ANSH COLOR LAB" />
+                </div>
+                <div class="form-group">
+                  <label for="devCity">शहर *</label>
+                  <input id="devCity" type="text" required placeholder="जैसे: बिलासपुर" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="devMobile">मोबाइल *</label>
+                  <input id="devMobile" type="tel" required placeholder="जैसे: 9111999801" />
+                </div>
+                <div class="form-group">
+                  <label for="devEmail">ईमेल</label>
+                  <input id="devEmail" type="email" placeholder="developer@example.com" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="devRoleNote">भूमिका / विशेषज्ञता</label>
+                  <input id="devRoleNote" type="text" placeholder="जैसे: सॉफ्टवेयर डेवलपमेंट व मास्टर ट्रेनिंग" />
+                </div>
+                <div class="form-group">
+                  <label for="devStatus">स्थिति (Status)</label>
+                  <select id="devStatus">
+                    <option value="Active">सक्रिय (Active)</option>
+                    <option value="Inactive">निष्क्रिय (Inactive)</option>
+                  </select>
+                </div>
+              </div>
+              <button id="devSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 डेवलपर सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>डेवलपर सूची व आयोजित प्रोग्राम</h3>
+            </div>
+            <div id="adminDevelopersTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8E: PROMOTER MASTER -->
+      <section id="view-m-partner" class="view-section">
+        <h2 class="section-red-heading left-align">प्रमोटर मास्टर व प्रॉफिट शेयर (Promoter Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="partnerFormHeading">प्रमोटर जोड़ें</h3>
+              <span id="partnerShareTotalBadge" class="badge badge-blue">कुल शेयर: 100%</span>
+              <button id="resetPartnerFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminPartnerForm" class="styled-form">
+              <input type="hidden" id="editPartnerId" />
+              <div class="form-group">
+                <label for="partnerName">प्रमोटर का नाम *</label>
+                <input id="partnerName" type="text" required />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="partnerMobile">मोबाइल *</label>
+                  <input id="partnerMobile" type="tel" required />
+                </div>
+                <div class="form-group">
+                  <label for="partnerSharePct">प्रॉफिट शेयर (%) *</label>
+                  <input id="partnerSharePct" type="number" min="0" max="100" step="0.5" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="partnerRoleNote">भूमिका</label>
+                <input id="partnerRoleNote" type="text" />
+              </div>
+              <button id="partnerSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 प्रमोटर सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>प्रमोटर प्रॉफिट शेयर शीट</h3>
+            </div>
+            <div id="adminPartnersSummaryWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8F: STAFF MASTER -->
+      <section id="view-m-staff" class="view-section">
+        <h2 class="section-red-heading left-align">स्टाफ मास्टर (Staff Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="staffFormHeading">नया स्टाफ जोड़ें</h3>
+              <button id="resetStaffFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminStaffForm" class="styled-form">
+              <input type="hidden" id="editStaffId" />
+              <div class="form-group">
+                <label for="staffName">स्टाफ का नाम *</label>
+                <input id="staffName" type="text" required placeholder="जैसे: अमित बेगराई" />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="staffMobile">मोबाइल नंबर *</label>
+                  <input id="staffMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" />
+                </div>
+                <div class="form-group">
+                  <label for="staffRole">पद / कार्य *</label>
+                  <input id="staffRole" type="text" required placeholder="जैसे: वर्कशॉप इंचार्ज / ट्रेनर" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="staffSalary">मासिक वेतन (₹)</label>
+                  <input id="staffSalary" type="number" min="0" value="15000" />
+                </div>
+                <div class="form-group">
+                  <label for="staffCity">आवंटित शहर</label>
+                  <input id="staffCity" type="text" placeholder="जैसे: बिलासपुर" />
+                </div>
+              </div>
+              <button id="staffSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 स्टाफ सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>स्टाफ सूची</h3>
+            </div>
+            <div id="adminStaffTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8G: ADMIN MASTER -->
+      <section id="view-m-admin" class="view-section">
+        <h2 class="section-red-heading left-align">एडमिन मास्टर (Admin Master)</h2>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="adminFormHeading">नया एडमिन कैंडिडेट बनाएं</h3>
+              <button id="resetAdminFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminCreateUserForm" class="styled-form">
+              <input type="hidden" id="editAdminId" />
+              <div class="form-group">
+                <label for="newAdminName">नाम *</label>
+                <input id="newAdminName" type="text" required />
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="newAdminId">यूज़र ID *</label>
+                  <input id="newAdminId" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="newAdminPass">पासवर्ड *</label>
+                  <input id="newAdminPass" type="text" minlength="4" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="newAdminRole">रोल</label>
+                  <select id="newAdminRole">
+                    <option value="वर्कशॉप एडमिन">वर्कशॉप एडमिन</option>
+                    <option value="सुपर एडमिन">सुपर एडमिन</option>
+                    <option value="रिपोर्ट प्रमोटर">रिपोर्ट प्रमोटर</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="newAdminCity">शहर</label>
+                  <input id="newAdminCity" type="text" placeholder="सभी" />
+                </div>
+              </div>
+              <button id="adminSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 एडमिन सेव करें</button>
+            </form>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>एडमिन अकाउंट सूची</h3>
+            </div>
+            <div id="adminUsersTableWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 8H: USER MANAGEMENT & GRANULAR ROLE PERMISSIONS -->
+      <section id="view-m-permissions" class="view-section">
+        <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट एवं सूक्ष्म रोल परमिशन (Tick ON / OFF)</h2>
+        <div class="theme-card">
+          <div class="card-header-bar">
+            <h3>🛡️ हर पैनल व छोटे से छोटे कार्य को यूज़र-वाइज़ डिफाइन करें</h3>
+            <button id="saveRolePermissionsBtn" class="btn btn-primary" type="button">💾 परमिशन सेव करें</button>
+          </div>
+          <p class="muted-text">जिस यूज़र रोल (पब्लिक मोड, एंड यूज़र, प्रमोटर, डीलर, एडमिन) के लिए जो पैनल या काम चालू रखना हो उस पर टिक (✓)
+            लगाएं, बाकी को बंद करें।</p>
+          <div id="rolePermissionsMatrixWrap" class="table-responsive"></div>
+        </div>
+      </section>
+
+      <!-- ==================== 9. REPORTS ==================== -->
+      <!-- 9A: WORKSHOP & MASTER CLASS REPORT -->
+      <section id="view-r-workshop" class="view-section">
+        <div class="view-header-bar">
+          <div>
+            <h2 class="section-red-heading left-align">वर्कशॉप व मास्टर क्लास रिपोर्ट</h2>
+          </div>
+          <div class="report-export-actions">
+            <button class="btn btn-outline-blue" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
+            <button class="btn btn-outline-dark" data-print-page type="button">🖨️ प्रिंट</button>
+          </div>
+        </div>
+        <div id="reportKpiGrid" class="kpi-grid"></div>
+        <div class="subtabs-bar" id="wsReportSubtabs">
+          <button class="subtab-btn active" data-wrtab="all" type="button">👥 सभी रजिस्टर्ड</button>
+          <button class="subtab-btn" data-wrtab="present" type="button">✅ उपस्थित (लोकेशन सहित)</button>
+          <button class="subtab-btn" data-wrtab="absent" type="button">❌ अनुपस्थित</button>
+          <button class="subtab-btn" data-wrtab="rescheduled" type="button">🔄 रिशेड्यूल</button>
+          <button class="subtab-btn" data-wrtab="purchased" type="button">💳 सॉफ्टवेयर परचेज़</button>
+          <button class="subtab-btn" data-wrtab="leads" type="button">📞 फॉलो-अप लीड</button>
+        </div>
+        <div class="report-filter-bar">
+          <input id="repSearchInput" type="text" placeholder="नाम, मोबाइल, शहर या बुकिंग ID खोजें..." />
+          <select id="repModeFilter">
+            <option value="all">सभी कैटेगरी</option>
+            <option value="Offline">वर्कशॉप</option>
+            <option value="Online">मास्टर क्लास</option>
+          </select>
+          <select id="repWorkshopFilter">
+            <option value="all">सभी बैच</option>
+          </select>
+        </div>
+        <div id="wsReportBody"></div>
+      </section>
+
+      <!-- 9B: STAFF REPORT -->
+      <section id="view-r-staff" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">स्टाफ व पेमेंट रिपोर्ट</h2>
+          <button class="btn btn-outline-dark" data-print-page type="button">🖨️ प्रिंट</button>
+        </div>
+        <div id="staffReportBody"></div>
+      </section>
+
+      <!-- 9C: FINANCIAL POSITION REPORT -->
+      <section id="view-r-financial" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">प्रोजेक्ट फाइनेंशियल पोजीशन रिपोर्ट</h2>
+          <div class="report-export-actions">
+            <button class="btn btn-outline-blue" data-export-csv="financial" type="button">📥 एक्सेल / CSV</button>
+            <button class="btn btn-outline-dark" data-print-page type="button">🖨️ प्रिंट</button>
+          </div>
+        </div>
+        <div id="financialReportBody"></div>
+      </section>
+
+      <!-- 9D: DEALER & PARTNER LEDGER REPORT -->
+      <section id="view-r-ledger" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">डीलर एवं प्रमोटर लेनदेन रिपोर्ट</h2>
+          <button class="btn btn-outline-dark" data-print-page type="button">🖨️ प्रिंट</button>
+        </div>
+        <div id="ledgerReportBody"></div>
+      </section>
+
+      <!-- 9E: CREDENTIALS REPORT -->
+      <section id="view-r-credentials" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">सभी यूज़र ID व पासवर्ड लिस्ट रिपोर्ट</h2>
+          <input id="credSearchInput" type="text" class="compact-input" placeholder="नाम, मोबाइल या ID खोजें..." />
+        </div>
+        <div id="adminCredentialsTableWrap" class="table-responsive"></div>
+      </section>
+
+      <!-- ==================== 10. BACKUP, RESTORE, MAINTENANCE, DELETE & COMPANY PROFILE ==================== -->
+      <section id="view-backup" class="view-section">
+        <div class="bk-top-tabs-bar" id="backupModuleTabs" role="tablist">
+          <button type="button" class="bk-tab-btn" data-bktab="maintenance">🔧 मेंटेनेंस मोड (Maintenance Mode)</button>
+          <button type="button" class="bk-tab-btn active" data-bktab="backup" data-color="green">📥 Excel बैकअप (Excel Backup)</button>
+          <button type="button" class="bk-tab-btn" data-bktab="restore" data-color="indigo">📤 Excel रीस्टोर (Excel Restore)</button>
+          <button type="button" class="bk-tab-btn" data-bktab="delete" data-color="red">🗑️ सेलेक्टिव डिलीट (Selective Deletion)</button>
+          <button type="button" class="bk-tab-btn" data-bktab="profile" data-color="navy">🏢 कंपनी प्रोफाइल (Company Profile)</button>
+        </div>
+
+        <!-- TAB 1: MAINTENANCE & SANDBOX MODE -->
+        <div id="bkTab-maintenance" class="bk-panel hidden">
+          <div class="bk-main-card">
+            <div class="bk-maint-head">
+              <div>
+                <h2 class="bk-title-icon">🔧 Maintenance &amp; Sandbox Mode (मेंटेनेंस व सैंडबॉक्स मोड)</h2>
+                <p class="muted-note">अपने पूरे डेटाबेस का सुरक्षित स्नैपशॉट (Snapshot) बनाकर बेझिझक टेस्टिंग या डेटा साफ करें, और काम पूरा होते ही सारा मूल डेटा वापस पाएं।</p>
+              </div>
+              <span id="maintStatusBadge" class="maint-pill-badge">● NORMAL LIVE MODE</span>
+            </div>
+
+            <div class="bk-sub-box mt-12">
+              <strong style="font-size:13.5px;color:#0f172a;">🗄️ मेंटेनेंस मोड कैसे काम करता है (How Maintenance Mode Works):</strong>
+              <div class="bk-maint-steps mt-10">
+                <div class="bk-maint-step-card">
+                  <strong>1. Turn ON (स्नैपशॉट व बैकअप)</strong>
+                  <p>सभी ट्रांज़ैक्शन, मास्टर्स, रजिस्ट्रेशन, खर्च, पेमेंट, बुकिंग और सेटिंग्स का पूरा स्नैपशॉट सुरक्षित बैकअप में सेव होता है।</p>
+                </div>
+                <div class="bk-maint-step-card">
+                  <strong>2. Test / Clear / Modify</strong>
+                  <p>आप बेझिझक नए रजिस्ट्रेशन, सेल, इम्पोर्ट या डिलीट टेस्ट कर सकते हैं। लाइव वेबसाइट सामान्य रूप से बदलाव दिखाती है।</p>
+                </div>
+                <div class="bk-maint-step-card">
+                  <strong>3. Turn OFF (Exact Revert &amp; Restore)</strong>
+                  <p>ऑफ करते ही सिस्टम स्वचालित रूप से स्नैपशॉट वापस लोड करता है। सभी अस्थायी टेस्ट डेटा हटकर मूल रिकॉर्ड लौट आते हैं।</p>
+                </div>
+              </div>
+            </div>
+
+            <div id="maintReadyBox" class="bk-maint-ready-box mt-14">
+              <div class="bk-maint-ready-head">
+                <strong id="maintReadyTitle">✔ Live System Ready for Maintenance Mode</strong>
+                <span id="maintLastSnapLabel" class="muted-note"></span>
+              </div>
+              <div id="maintKpiGrid" class="bk-maint-kpi-grid mt-10"></div>
+
+              <div id="maintActionBanner" class="bk-maint-cta-box mt-12">
+                <div id="maintCtaDesc"></div>
+                <div class="table-actions mt-10" id="maintCtaButtons"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: EXCEL BACKUP -->
+        <div id="bkTab-backup" class="bk-panel">
+          <div class="bk-main-card">
+            <div class="bk-filter-box">
+              <div class="bk-pill-row" id="bkRangePills">
+                <button type="button" class="bk-range-pill active" data-bkrange="all">All Time (सभी डेटा)</button>
+                <button type="button" class="bk-range-pill" data-bkrange="fy">Financial Year (<span id="bkFyLabel">FY 2026-27</span>)</button>
+                <button type="button" class="bk-range-pill" data-bkrange="this_month">This Month (<span id="bkMonthLabel"></span>)</button>
+                <button type="button" class="bk-range-pill" data-bkrange="last_month">Last Month</button>
+                <button type="button" class="bk-range-pill" data-bkrange="custom">Custom Date Range</button>
+              </div>
+              <div id="bkCustomDateWrap" class="bk-custom-date-row hidden mt-8">
+                <div class="form-group">
+                  <label for="bkDateFrom">दिनांक से (From)</label>
+                  <input id="bkDateFrom" type="date" />
+                </div>
+                <div class="form-group">
+                  <label for="bkDateTo">दिनांक तक (To)</label>
+                  <input id="bkDateTo" type="date" />
+                </div>
+              </div>
+              <div class="bk-pill-row mt-8" id="bkPresetPills">
+                <button type="button" class="bk-preset-pill" data-bkpreset="all">Select All</button>
+                <button type="button" class="bk-preset-pill" data-bkpreset="tx">Transactions Only</button>
+                <button type="button" class="bk-preset-pill" data-bkpreset="master">Masters Only</button>
+                <button type="button" class="bk-preset-pill" data-bkpreset="report">Report Only</button>
+                <button type="button" class="bk-preset-pill" data-bkpreset="tx_master">Tx + Masters</button>
+                <button type="button" class="bk-preset-pill danger" data-bkpreset="none">Deselect All</button>
+              </div>
+            </div>
+
+            <div class="bk-section-wrap mt-14">
+              <span class="bk-section-badge">TRANSACTIONS / OPERATIONS (ट्रांज़ैक्शन)</span>
+              <div id="bkCheckTxGrid" class="bk-check-grid mt-8"></div>
+            </div>
+
+            <div class="bk-section-wrap mt-14">
+              <span class="bk-section-badge">MASTERS &amp; SUPPORT (मास्टर सेटअप)</span>
+              <div id="bkCheckMasterGrid" class="bk-check-grid mt-8"></div>
+            </div>
+
+            <div class="bk-section-wrap mt-14">
+              <span class="bk-section-badge">REPORTS (रिपोर्ट्स)</span>
+              <div id="bkCheckReportGrid" class="bk-check-grid mt-8"></div>
+            </div>
+
+            <div class="bk-bottom-actions mt-16">
+              <button id="exportSelectedExcelBtn" class="bk-cta-btn green" type="button">📗 Download Multi-Sheet Excel Backup (.xlsx)</button>
+              <button id="downloadSampleTemplateBtn" class="bk-cta-btn outline-blue" type="button">📥 Download Sample Restore Template (.xlsx)</button>
+              <button id="exportJsonBackupBtn" class="bk-cta-btn outline-dark" type="button">💾 JSON Backup (.json)</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: EXCEL RESTORE -->
+        <div id="bkTab-restore" class="bk-panel hidden">
+          <div class="bk-main-card">
+            <div class="bk-template-banner">
+              <div>
+                <strong style="color:#1e3a8a;">📄 आधिकारिक मल्टी-शीट रीस्टोर फ़ॉर्मेट व सैंपल टेम्पलेट</strong>
+                <p class="muted-note" style="margin:3px 0 0;">सभी ट्रांज़ैक्शन, मास्टर्स, सेल, बुकिंग, खर्च, स्टाफ व सेटिंग्स के सैंपल डेटा वाला पूरा Excel टेम्पलेट डाउनलोड करें।</p>
+              </div>
+              <button id="restoreDownloadTemplateBtn" class="bk-cta-btn indigo-solid" type="button">📥 Download Sample Template (.xlsx)</button>
+            </div>
+
+            <div class="bk-filter-box mt-12">
+              <div class="bk-restore-opts-grid">
+                <div class="form-group">
+                  <label for="importBackupHeadSelect">रीस्टोर स्कोप (All या Individual Head)</label>
+                  <select id="importBackupHeadSelect">
+                    <option value="all">🌐 सभी हेड एक साथ (All Sheets / Complete Workbook)</option>
+                    <optgroup label="── ट्रांज़ैक्शन हेड्स (Transactions) ──">
+                      <option value="sales">💰 सॉफ्टवेयर सेल (Software Sales)</option>
+                      <option value="registrations">📝 क्लाइंट रजिस्ट्रेशन व उपस्थिति</option>
+                      <option value="tokenBookings">🎫 टोकन मनी बुकिंग</option>
+                      <option value="ledger">💵 पेमेंट प्राप्त / हिसाब लेनदेन</option>
+                      <option value="expenses">🧾 खर्चा एंट्री (Expenses)</option>
+                      <option value="staffPayments">👷‍♂️ स्टाफ पेमेंट</option>
+                    </optgroup>
+                    <optgroup label="── मास्टर सेटअप हेड्स (Masters) ──">
+                      <option value="workshops">📅 वर्कशॉप / मास्टर क्लास मास्टर</option>
+                      <option value="categories">📂 वर्कशॉप कैटेगरी</option>
+                      <option value="expenseHeads">🏷️ एक्सपेंस हेड मास्टर</option>
+                      <option value="pricing">💲 प्राइस व ऑफर मास्टर</option>
+                      <option value="dealers">🤝 डीलर मास्टर</option>
+                      <option value="developers">🛠️ डेवलपर मास्टर</option>
+                      <option value="partners">📊 प्रमोटर मास्टर %</option>
+                      <option value="staff">👥 स्टाफ मास्टर</option>
+                      <option value="admins">🛡️ एडमिन मास्टर</option>
+                      <option value="rolePermissions">🔐 यूज़र मैनेजमेंट परमिशन</option>
+                      <option value="helpRequests">❓ सहायता / अनुरोध / सुझाव</option>
+                      <option value="settings">⚙️ कंपनी व ईमेल सेटिंग्स</option>
+                    </optgroup>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="resDateRangeMode">📅 इम्पोर्ट डेट रेंज फ़िल्टर</label>
+                  <select id="resDateRangeMode">
+                    <option value="all">All Time (सभी दिनांक)</option>
+                    <option value="fy">Financial Year (वर्तमान FY)</option>
+                    <option value="this_month">This Month (इस माह)</option>
+                    <option value="last_month">Last Month (पिछला माह)</option>
+                    <option value="custom">Custom Date Range</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="importRestoreModeSelect">🔄 रीस्टोर तरीका</label>
+                  <select id="importRestoreModeSelect">
+                    <option value="merge">Smart Merge (मौजूदा डेटा में जोड़ें/अपडेट करें)</option>
+                    <option value="replace">Replace Scope (चयनित स्कोप/रेंज बदलें)</option>
+                  </select>
+                </div>
+              </div>
+              <div id="resCustomDateWrap" class="bk-custom-date-row hidden mt-8">
+                <div class="form-group"><label for="resDateFrom">दिनांक से</label><input id="resDateFrom" type="date" /></div>
+                <div class="form-group"><label for="resDateTo">दिनांक तक</label><input id="resDateTo" type="date" /></div>
+              </div>
+            </div>
+
+            <div id="restoreDropZone" class="bk-dropzone mt-14">
+              <div style="font-size:34px;line-height:1;">📄</div>
+              <h3>Choose or Drag &amp; Drop Backup Excel Workbook (.xlsx / .csv / .json)</h3>
+              <p class="muted-note">चयनित या सभी हेड्स (रजिस्ट्रेशन, सेल, बुकिंग, खर्च, स्टाफ, मास्टर्स व सेटिंग्स) को सीधे सिस्टम में रीस्टोर करता है।</p>
+              <label class="bk-cta-btn indigo-solid mt-10" style="cursor:pointer;">
+                📤 Browse Excel / JSON Backup File
+                <input id="importUniversalBackupInput" type="file" accept=".xlsx,.csv,.json" hidden />
+              </label>
+              <label class="bk-cta-btn outline-dark mt-10" style="cursor:pointer;margin-left:8px;">
+                📄 JSON Legacy Quick Restore
+                <input id="importJsonBackupInput" type="file" accept=".json" hidden />
+              </label>
+            </div>
+            <div id="backupLastImportStatus" class="muted-note mt-10" style="font-weight:700;color:#15803d;"></div>
+          </div>
+        </div>
+
+        <!-- TAB 4: SELECTIVE DELETION -->
+        <div id="bkTab-delete" class="bk-panel hidden">
+          <div class="bk-main-card">
+            <div class="bk-filter-box">
+              <div class="bk-pill-row" id="delRangePills">
+                <button type="button" class="bk-range-pill danger-active active" data-delrange="all">⚡ All Time (Complete History)</button>
+                <button type="button" class="bk-range-pill" data-delrange="fy">Financial Year (<span id="delFyLabel">FY 2026-27</span>)</button>
+                <button type="button" class="bk-range-pill" data-delrange="this_month">This Month (<span id="delMonthLabel"></span>)</button>
+                <button type="button" class="bk-range-pill" data-delrange="custom">Custom Date Range</button>
+              </div>
+              <div id="delCustomDateWrap" class="bk-custom-date-row hidden mt-8">
+                <div class="form-group"><label for="delDateFrom">दिनांक से</label><input id="delDateFrom" type="date" /></div>
+                <div class="form-group"><label for="delDateTo">दिनांक तक</label><input id="delDateTo" type="date" /></div>
+              </div>
+              <div class="bk-pill-row mt-8" id="delPresetPills">
+                <button type="button" class="bk-preset-pill danger" data-delpreset="all">Select All (Complete Cleanup)</button>
+                <button type="button" class="bk-preset-pill" data-delpreset="tx">Transactions Only</button>
+                <button type="button" class="bk-preset-pill" data-delpreset="master">Masters Only</button>
+                <button type="button" class="bk-preset-pill active-blue" data-delpreset="tx_help">Tx + Help Only</button>
+                <button type="button" class="bk-preset-pill" data-delpreset="none">Deselect All</button>
+              </div>
+            </div>
+
+            <div class="bk-rollover-banner mt-12">
+              <div style="font-size:18px;">✅</div>
+              <div>
+                <strong>Intelligent Balance Rollover Active:</strong>
+                <span>जब ट्रांज़ैक्शन डेटा (पेमेंट प्राप्त / लेजर, खर्च, सेल) डिलीट किया जाता है, तो मास्टर सेटअप (डीलर, प्रमोटर, डेवलपर, स्टाफ, प्राइस, वर्कशॉप) सुरक्षित रहते हैं; और यदि रोलओवर चालू है तो डीलर/पार्टी का क्लोज़िंग बैलेंस <em>Opening Balance Rollover</em> एंट्री के रूप में सुरक्षित रखा जाता है।</span>
+                <label class="checkbox-inline mt-6" style="font-size:12.5px;font-weight:700;color:#14532d;cursor:pointer;">
+                  <input id="delRolloverCheck" type="checkbox" checked />
+                  लेजर डिलीट पर डीलर/प्रमोटर का क्लोज़िंग बैलेंस Opening Balance में रोलओवर करें
+                </label>
+              </div>
+            </div>
+
+            <div class="bk-section-wrap mt-14">
+              <span class="bk-section-badge">TRANSACTIONS / OPERATIONS (ट्रांज़ैक्शन)</span>
+              <div id="delCheckTxGrid" class="bk-check-grid mt-8"></div>
+            </div>
+
+            <div class="bk-section-wrap mt-14">
+              <span class="bk-section-badge">MASTERS &amp; SUPPORT (मास्टर सेटअप)</span>
+              <div id="delCheckMasterGrid" class="bk-check-grid mt-8"></div>
+            </div>
+
+            <div class="bk-bottom-actions mt-16">
+              <button id="deleteSelectedDataBtn" class="bk-cta-btn red-solid" type="button">🗑️ Delete Selected Data (0 Records)</button>
+              <button id="clearDemoDataBtn" class="bk-cta-btn amber-soft" type="button">⚡ Clean &amp; Purge Test/Demo Transactions</button>
+              <button id="restoreSampleDataBtn" class="bk-cta-btn red-outline" type="button">🔄 Reset Entire Database to Default Sample Data</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: COMPANY PROFILE & SETTINGS -->
+        <div id="bkTab-profile" class="bk-panel hidden">
+          <div class="bk-main-card">
+            <div class="card-header-bar">
+              <h3>🏢 कंपनी प्रोफाइल, पेमेंट UPI व ईमेल सेटिंग्स</h3>
+            </div>
+            <form id="adminSettingsForm" class="styled-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="setCompanySupportName">कंपनी / ब्रांड नाम *</label>
+                  <input id="setCompanySupportName" type="text" required />
+                </div>
+                <div class="form-group">
+                  <label for="setWhatsappNumber">सहायता मोबाइल / WhatsApp नंबर (देश कोड सहित) *</label>
+                  <input id="setWhatsappNumber" type="text" required />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="setCompanyUpiId">कंपनी UPI ID (टोकन बुकिंग पेमेंट हेतु)</label>
+                  <input id="setCompanyUpiId" type="text" placeholder="9111999801@ybl" />
+                </div>
+                <div class="form-group">
+                  <label for="setCompanyCityAddress">शहर / कार्यालय पता</label>
+                  <input id="setCompanyCityAddress" type="text" placeholder="Bilaspur (C.G.)" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="setCompanyTagline">सॉफ्टवेयर व वर्कशॉप टैगलाइन</label>
+                <input id="setCompanyTagline" type="text" placeholder="अब घंटों का काम होगा सिर्फ One Click में!" />
+              </div>
+              <div class="form-group">
+                <label for="setEmailScriptUrl">फ्री ईमेल स्क्रिप्ट URL (Google Apps Script)</label>
+                <input id="setEmailScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+              </div>
+              <div class="form-group checkbox-inline">
+                <input id="setSendWelcomeEmail" type="checkbox" checked />
+                <label for="setSendWelcomeEmail">रजिस्ट्रेशन पर यूज़र को ईमेल पर पासवर्ड भेजें</label>
+              </div>
+              <div class="table-actions mt-12">
+                <button type="submit" class="bk-cta-btn navy-solid">💾 कंपनी प्रोफाइल व सेटिंग्स सेव करें</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 11. MY USER / DEALER PORTAL ==================== -->
+      <section id="view-user" class="view-section">
+        <h2 class="section-red-heading left-align">मेरा यूज़र (My Portal)</h2>
+        <div id="portalNotLoggedInBox" class="theme-card" style="max-width:480px;">
+          <p class="muted-text">अपना पास, उपस्थिति, कमीशन या पासवर्ड बदलने के लिए पहले लॉगिन करें।</p>
+          <button class="btn btn-primary" data-jump="login" type="button">🔐 लॉगिन पेज पर जाएं</button>
+        </div>
+
+        <div id="endUserPortalView" class="hidden">
+          <div class="view-header-bar">
+            <div>
+              <h3 class="portal-welcome-title">नमस्ते, <span id="euWelcomeName"></span>! (एंड यूज़र)</h3>
+              <p class="muted-text">यूज़र ID: <strong id="euUserIdLabel"></strong> | पासवर्ड (PIN): <strong
+                  id="euPinLabel"></strong></p>
+            </div>
+            <button id="euLogoutBtn" class="btn btn-outline-dark" type="button">🚪 लॉगआउट</button>
+          </div>
+          <div class="user-portal-grid">
+            <div class="theme-card" id="euPassModuleCard">
+              <div class="card-header-bar">
+                <h3>🎟️ मेरी बुकिंग व रिशेड्यूल</h3>
+              </div>
+              <div id="euBookingsList" class="lookup-results"></div>
+            </div>
+            <div class="theme-card" id="euSoftwareModuleCard">
+              <div class="card-header-bar">
+                <h3>🔑 अपना पासवर्ड बदलें</h3>
+              </div>
+              <form id="euChangePinForm" class="styled-form">
+                <div class="form-group"><label for="euOldPin">पुराना 4-अंक पासवर्ड *</label><input id="euOldPin"
+                    type="password" maxlength="4" required /></div>
+                <div class="form-group"><label for="euNewPin">नया 4-अंक पासवर्ड *</label><input id="euNewPin"
+                    type="password" pattern="[0-9]{4}" maxlength="4" required /></div>
+                <div class="form-group"><label for="euConfirmPin">पुष्टि करें *</label><input id="euConfirmPin"
+                    type="password" pattern="[0-9]{4}" maxlength="4" required /></div>
+                <button type="submit" class="btn btn-primary">💾 पासवर्ड बदलें</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div id="dealerPortalView" class="hidden">
+          <div class="view-header-bar">
+            <div>
+              <h3 class="portal-welcome-title">डीलर पोर्टल: <span id="dlrWelcomeName"></span></h3>
+              <p class="muted-text">डीलर ID: <strong id="dlrIdLabel"></strong> | शहर: <span id="dlrCityLabel"></span> |
+                कमीशन: <strong id="dlrCommLabel"></strong></p>
+            </div>
+            <button id="dlrLogoutBtn" class="btn btn-outline-dark" type="button">🚪 लॉगआउट</button>
+          </div>
+          <div id="dlrKpiGrid" class="kpi-grid"></div>
+          <div class="user-portal-grid">
+            <div class="theme-card" id="dlrSalesModuleCard">
+              <div class="card-header-bar">
+                <h3>💳 मेरी सॉफ्टवेयर सेल्स व कमीशन</h3>
+              </div>
+              <div id="dlrSalesTableWrap" class="table-responsive"></div>
+            </div>
+            <div class="theme-card" id="dlrLedgerModuleCard">
+              <div class="card-header-bar">
+                <h3>🔑 डीलर पासवर्ड बदलें</h3>
+              </div>
+              <form id="dlrChangePassForm" class="styled-form">
+                <div class="form-group"><label for="dlrOldPass">पुराना पासवर्ड *</label><input id="dlrOldPass"
+                    type="password" required /></div>
+                <div class="form-group"><label for="dlrNewPass">नया पासवर्ड *</label><input id="dlrNewPass"
+                    type="password" minlength="4" required /></div>
+                <div class="form-group"><label for="dlrConfirmPass">पुष्टि करें *</label><input id="dlrConfirmPass"
+                    type="password" minlength="4" required /></div>
+                <button type="submit" class="btn btn-primary">💾 पासवर्ड बदलें</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 12. UNIFIED LOGIN VIEW ==================== -->
+      <section id="view-login" class="view-section">
+        <div class="admin-login-wrapper" style="max-width:540px;">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>🔐 पोर्टल लॉगिन (एडमिन / डीलर / एंड यूज़र)</h3>
+              <span class="badge badge-blue">रोल के अनुसार थीम</span>
+            </div>
+            <div class="subtabs-bar" id="loginModeTabs">
+              <button class="subtab-btn active" data-ltab="portal" type="button">👤 एंड यूज़र / डीलर लॉगिन</button>
+              <button class="subtab-btn" data-ltab="admin" type="button">🛡️ एडमिन लॉगिन</button>
+            </div>
+
+            <!-- Tab A: End User / Dealer -->
+            <form id="userPortalLoginForm" class="styled-form">
+              <div class="form-group">
+                <label for="portalUserId">यूज़र आईडी (मोबाइल नंबर / डीलर ID) *</label>
+                <input id="portalUserId" type="text" required placeholder="जैसे: 9876543212 या DLR101" />
+              </div>
+              <div class="form-group">
+                <label for="portalPassword">पासवर्ड *</label>
+                <input id="portalPassword" type="password" required placeholder="4-अंक पिन या डीलर पासवर्ड" />
+              </div>
+              <div id="portalLoginError" class="error-banner hidden"></div>
+              <div class="card-actions-row">
+                <button type="submit" class="btn btn-primary">लॉगिन करें</button>
+                <button id="forgotPasswordBtn" class="btn btn-outline-dark" type="button">❓ पासवर्ड भूल गए?</button>
+              </div>
+
+              <div id="forgotPasswordBox" class="forgot-box hidden">
+                <strong>📧 पासवर्ड सहायता (ईमेल / WhatsApp / एडमिन संदेश):</strong>
+                <div class="lookup-inline-form mt-12">
+                  <input id="forgotLookupInput" type="text" placeholder="रजिस्टर्ड मोबाइल नंबर / User ID या ईमेल" />
+                </div>
+                <div class="form-row-2 mt-8">
+                  <div class="form-group">
+                    <label for="forgotGuestName">नाम (यदि स्वतः न दिखे)</label>
+                    <input id="forgotGuestName" type="text" placeholder="आपका पूरा नाम" />
+                  </div>
+                  <div class="form-group">
+                    <label for="forgotGuestCity">पता / शहर</label>
+                    <input id="forgotGuestCity" type="text" placeholder="शहर / पता" />
+                  </div>
+                </div>
+                <div class="form-group mt-8">
+                  <label for="forgotGuestEmail">ईमेल आईडी (यदि खाली हो या दर्ज न हो तो यहाँ टाइप करें)</label>
+                  <input id="forgotGuestEmail" type="email" placeholder="जैसे: rahul@gmail.com (एडमिन / WhatsApp पर भेजने हेतु)" />
+                </div>
+                <div class="table-actions mt-8">
+                  <button id="forgotSendEmailBtn" class="btn btn-primary btn-sm" type="button">📧 ईमेल भेजें</button>
+                  <button id="forgotWhatsappBtn" class="btn btn-success btn-sm" type="button">💬 कंपनी को WhatsApp करें</button>
+                  <button id="forgotAdminMsgBtn" class="btn btn-outline-blue btn-sm" type="button">📩 एडमिन डैशबोर्ड पर भेजें</button>
+                </div>
+                <div id="forgotEmailStatus" class="hidden mt-8"></div>
+                <p id="forgotCompanyContactText" class="mt-8 muted-note"></p>
+              </div>
+
+              <div class="setup-hint-box">
+                <strong>डेमो:</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | डीलर <code>DLR101</code>
+                / <code>dealer123</code>
+              </div>
+            </form>
+
+            <!-- Tab B: Admin -->
+            <form id="adminLoginForm" class="styled-form hidden">
+              <div class="form-group">
+                <label for="loginUserId">एडमिन यूज़र आईडी *</label>
+                <input id="loginUserId" type="text" required placeholder="जैसे: admin" />
+              </div>
+              <div class="form-group">
+                <label for="loginPassword">एडमिन पासवर्ड *</label>
+                <input id="loginPassword" type="password" required placeholder="पासवर्ड दर्ज करें" />
+              </div>
+              <div id="loginErrorMsg" class="error-banner hidden"></div>
+              <button type="submit" class="btn btn-primary btn-block">🛡️ एडमिन लॉगिन करें</button>
+              <div class="setup-hint-box">
+                <strong>डिफ़ॉल्ट सुपर एडमिन:</strong> ID <code>admin</code> | पासवर्ड <code>admin123</code>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ==================== MODALS ==================== -->
+  <div id="passModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🎟️ रजिस्ट्रेशन पास (E-Ticket)</h3>
+        <button class="modal-close" data-close-modal="passModal" type="button">✕</button>
+      </div>
+      <div id="passModalBody" class="modal-body"></div>
+      <div class="modal-footer">
+        <button id="passWhatsappBtn" class="btn btn-success" type="button">💬 व्हाट्सएप शेयर</button>
+        <button id="passPrintBtn" class="btn btn-primary" type="button">🖨️ प्रिंट करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="rescheduleModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>🔄 दूसरे वर्कशॉप / मास्टर क्लास में रिशेड्यूल</h3>
+        <button class="modal-close" data-close-modal="rescheduleModal" type="button">✕</button>
+      </div>
+      <form id="rescheduleForm" class="modal-body styled-form">
+        <input type="hidden" id="reschedRegId" />
+        <div id="reschedClientInfo" class="selected-ws-box"></div>
+        <div class="form-group">
+          <label for="reschedTargetWs">नया आगामी बैच चुनें *</label>
+          <select id="reschedTargetWs" required></select>
+        </div>
+        <div class="form-group">
+          <label for="reschedNote">कारण / नोट</label>
+          <input id="reschedNote" type="text" placeholder="वैकल्पिक नोट" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-dark" data-close-modal="rescheduleModal">रद्द करें</button>
+          <button type="submit" class="btn btn-primary">✅ कन्फर्म करें</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="purchaseModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>💳 सॉफ्टवेयर परचेज़ / लाइसेंस एंट्री</h3>
+        <button class="modal-close" data-close-modal="purchaseModal" type="button">✕</button>
+      </div>
+      <form id="purchaseForm" class="modal-body styled-form">
+        <input type="hidden" id="purchRegId" />
+        <div id="purchClientInfo" class="selected-ws-box"></div>
+        <div class="form-group checkbox-inline">
+          <input id="purchApplyWorkshopOffer" type="checkbox" checked />
+          <label for="purchApplyWorkshopOffer"><strong>ऑफर 2: वर्कशॉप डे स्पेशल ऑफर लागू करें</strong></label>
+        </div>
+        <div id="purchAutoEligNote" class="rule-alert-note hidden"></div>
+        <div class="form-group">
+          <label>अतिरिक्त बोनस (ऑफर 3 व 4 में से केवल एक ही लागू होगा)</label>
+          <div id="purchBonusGroup" class="bonus-radio-group">
+            <label class="bonus-radio-option"><input type="radio" name="purchBonusChoice" value="none" checked /> कोई अतिरिक्त बोनस नहीं</label>
+            <label class="bonus-radio-option"><input type="radio" name="purchBonusChoice" value="early_entry" /> <span id="purchEarlyLabel">ऑफर 3: फर्स्ट हॉल एंट्री बोनस</span></label>
+            <label class="bonus-radio-option"><input type="radio" name="purchBonusChoice" value="first_booking" /> <span id="purchFirstBookLabel">ऑफर 4: फर्स्ट बुकिंग बोनस</span></label>
+          </div>
+        </div>
+        <div id="purchPriceSummary" class="mini-pricing-strip"></div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="purchDealerId">डीलर / माध्यम चुनें</label>
+            <select id="purchDealerId"></select>
+          </div>
+          <div class="form-group">
+            <label for="purchDealerCommPreview">डीलर कमीशन (₹)</label>
+            <input id="purchDealerCommPreview" type="number" readonly class="readonly-input" />
+          </div>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label for="purchFinalAmount">कुल सेल मूल्य (₹) *</label>
+            <input id="purchFinalAmount" type="number" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="purchPayMode">पेमेंट मोड *</label>
+            <select id="purchPayMode">
+              <option value="UPI">यूपीआई (UPI)</option>
+              <option value="Cash">नकद (Cash)</option>
+              <option value="RTGS">RTGS / बैंक ट्रांसफर</option>
+              <option value="Card">कार्ड</option>
+            </select>
+          </div>
+        </div>
+        <div id="purchInstallmentCtrlBox" class="offer-tier-box" style="margin-top:4px;">
+          <div class="form-row-3">
+            <div class="form-group checkbox-inline" style="align-self:end;">
+              <input id="purchAllowInst" type="checkbox" />
+              <label for="purchAllowInst"><strong>ALLOW INSTALMENT</strong></label>
+            </div>
+            <div class="form-group">
+              <label for="purchInstCount">NO OF INSTALMENT</label>
+              <input id="purchInstCount" type="number" min="1" max="12" value="2" />
+            </div>
+            <div class="form-group">
+              <label for="purchInstDuration">DURATION (दिन)</label>
+              <input id="purchInstDuration" type="number" min="1" max="365" value="30" />
+            </div>
+          </div>
+          <div class="form-group mt-8">
+            <label for="purchFirstPayAmount">1st INSTALMENT / प्राप्त राशि (₹)</label>
+            <input id="purchFirstPayAmount" type="number" min="0" value="1000" />
+          </div>
+          <div id="purchSchedulePreview" class="muted-note" style="margin-top:6px;"></div>
+        </div>
+        <div class="form-group">
+          <label for="purchLicenseKey">लाइसेंस की *</label>
+          <input id="purchLicenseKey" type="text" required />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-dark" data-close-modal="purchaseModal">बंद करें</button>
+          <button type="submit" class="btn btn-primary">✅ परचेज़ सेव करें</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="bookNowModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:740px;">
+      <div class="modal-header">
+        <h3>🛒 सॉफ्टवेयर बुकिंग व टोकन मनी पेमेंट (Book Now)</h3>
+        <button type="button" class="modal-close" data-close-modal="bookNowModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <!-- Admin/Dealer Quick Registered Member Selector -->
+        <div id="bnAdminRegPickerWrap" class="form-group mb-10 hidden">
+          <label for="bnAdminRegSelect"><strong>📋 रजिस्टर्ड सदस्य चुनें (एडमिन / डीलर त्वरित चयन):</strong></label>
+          <select id="bnAdminRegSelect"></select>
+        </div>
+
+        <!-- Step 1: Registration Check Gate -->
+        <div id="bnRegGatePanel" class="bn-lookup-bar">
+          <div style="font-size:15px;font-weight:800;color:#1e3a8a;margin-bottom:4px;">🔍 रजिस्ट्रेशन जांचें (Registration Verification)</div>
+          <div class="muted-note">सॉफ्टवेयर बुक करने के लिए आपका ऑनलाइन रजिस्ट्रेशन होना आवश्यक है। कृपया अपना मोबाइल नंबर डालकर रजिस्ट्रेशन जांचें।</div>
+          <div class="bn-lookup-row mt-8">
+            <input id="bnGateMobile" type="tel" maxlength="10" placeholder="रजिस्टर्ड 10-अंक मोबाइल नंबर डालें" />
+            <button id="bnGateCheckBtn" type="button" class="btn btn-primary">🔍 रजिस्ट्रेशन जांचें</button>
+          </div>
+          <div id="bnRegRequiredBox" class="bn-alert-absent mt-12 hidden">
+            <div class="bn-alert-title">⚠️ आपका रजिस्ट्रेशन नहीं हुआ है, कृपया रजिस्ट्रेशन करें!</div>
+            <div class="bn-alert-msg">ऑनलाइन रजिस्ट्रेशन फॉर्म खुल रहा है — कृपया अपनी जानकारी भरकर पहले रजिस्ट्रेशन पूरा करें।</div>
+            <div class="mt-8">
+              <button id="bnGoRegisterBtn" type="button" class="btn btn-primary btn-sm">📝 अभी ऑनलाइन रजिस्ट्रेशन खोलें →</button>
+            </div>
+          </div>
+          <div class="mt-8">
+            <button id="bnGateNewRegBtn" type="button" class="btn-link">नया सदस्य हैं? सीधे ऑनलाइन रजिस्ट्रेशन फॉर्म खोलें →</button>
+          </div>
+        </div>
+
+        <form id="bookNowForm" class="styled-form hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="badge badge-green">✔ रजिस्ट्रेशन सत्यापित</span>
+            <button id="bnBackToGateBtn" type="button" class="btn-link">🔁 दूसरा मोबाइल नंबर जांचें</button>
+          </div>
+          <!-- Top Row matching mockup: Name, City, Mobile -->
+          <div class="form-row-3">
+            <div class="form-group">
+              <label for="bnClientName">ग्राहक का नाम *</label>
+              <input id="bnClientName" type="text" required readonly class="readonly-input" placeholder="रजिस्ट्रेशन से स्वतः आएगा" />
+            </div>
+            <div class="form-group">
+              <label for="bnClientCity">शहर *</label>
+              <input id="bnClientCity" type="text" required readonly class="readonly-input" placeholder="शहर" />
+            </div>
+            <div class="form-group">
+              <label for="bnClientMobile">मोबाइल नंबर *</label>
+              <input id="bnClientMobile" type="tel" required readonly class="readonly-input" placeholder="10 अंक मोबाइल" />
+            </div>
+          </div>
+
+          <!-- Red Bordered Price Summary Card matching Uploaded Mockup -->
+          <div id="bnPriceSummaryCard" class="bn-red-price-box mt-8"></div>
+
+          <!-- Workshop Day Bonus Choice (only shown when Attended + within Workshop Day Midnight window) -->
+          <div id="bnBonusSelectGroup" class="form-group mt-8 hidden">
+            <label><strong>वर्कशॉप डे स्पेशल बोनस चुनें (ऑफर 3 व 4 में से केवल एक):</strong></label>
+            <div class="bonus-radio-group">
+              <label class="bonus-radio-option">
+                <input type="radio" name="bnBonusChoice" value="early_entry" />
+                <span id="bnEarlyLabel">ऑफर 3 — फर्स्ट हॉल एंट्री ऑफर</span>
+              </label>
+              <label class="bonus-radio-option">
+                <input type="radio" name="bnBonusChoice" value="first_booking" />
+                <span id="bnFirstBookLabel">ऑफर 4 — फर्स्ट बुकिंग ऑफर</span>
+              </label>
+              <label class="bonus-radio-option">
+                <input type="radio" name="bnBonusChoice" value="none" checked />
+                <span>केवल ऑफर 2 छूट (बिना बोनस 3/4 के)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 3-Column Payment Mode + Installment Controls + Due Installment Schedule (matching Mockup!) -->
+          <div class="bn-3col-grid mt-10">
+            <!-- Left Col: Payment Mode (CASH / RTGS / UPI + UTR) -->
+            <div class="bn-pay-box">
+              <div class="form-group">
+                <label for="bnPayMode"><strong>पेमेंट का प्रकार *</strong></label>
+                <select id="bnPayMode">
+                  <option value="UPI">UPI</option>
+                  <option value="CASH">CASH</option>
+                  <option value="RTGS">RTGS</option>
+                </select>
+              </div>
+              <div id="bnUpiPaymentBox" class="mt-8">
+                <div class="form-group">
+                  <label for="bnUtrNo">UTR / TRANSACTION NO *</label>
+                  <input id="bnUtrNo" type="text" placeholder="UTR / रेफरेंस नंबर" />
+                </div>
+                <div id="bnUpiMetaBlock" class="muted-note" style="margin-top:6px;line-height:1.4;">
+                  नाम: <strong>ANSH COLOR LAB / SD ALBUM</strong><br>
+                  UPI ID: <code id="bnUpiIdCode">9111999801@ybl</code><br>
+                  <div class="table-actions" style="margin-top:4px;">
+                    <button id="bnCopyUpiBtn" type="button" class="btn btn-sm btn-outline-blue">📋 कॉपी</button>
+                    <a id="bnUpiPayLink" href="#" class="btn btn-sm btn-primary">📲 UPI पे</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Middle Col: ALLOW INSTALMENT / NO OF INSTALMENT / DURATION + Short Due Schedule -->
+            <div class="bn-inst-ctrl-box">
+              <div class="bn-ctrl-row">
+                <label for="bnAllowInst"><strong>ALLOW INSTALMENT</strong></label>
+                <input id="bnAllowInst" type="checkbox" style="width:18px;height:18px;" />
+              </div>
+              <div class="bn-ctrl-row mt-8">
+                <label for="bnInstCount">NO OF INSTALMENT</label>
+                <input id="bnInstCount" type="number" min="1" max="12" value="2" style="width:60px;text-align:center;" />
+              </div>
+              <div class="bn-ctrl-row mt-8">
+                <label for="bnInstDuration">DURATION (DAYS)</label>
+                <input id="bnInstDuration" type="number" min="1" max="365" value="30" style="width:60px;text-align:center;" />
+              </div>
+              <div id="bnInstallmentDueLines" class="bn-due-lines mt-8"></div>
+              <div id="bnInstPermNote" class="muted-note" style="margin-top:6px;font-size:11px;"></div>
+            </div>
+
+            <!-- Right Col: 1st INSTALMENT + Remaining Balance -->
+            <div class="bn-inst-sched-box">
+              <div class="bn-sched-row">
+                <label for="bnTokenAmount"><strong>1st INSTALMENT टोकन मनी (₹) *</strong></label>
+                <input id="bnTokenAmount" type="number" min="100" required value="1000" style="width:92px;text-align:right;font-weight:800;" />
+              </div>
+              <div class="bn-quick-amt-row" style="justify-content:flex-end;">
+                <button type="button" class="btn btn-sm btn-outline-dark" data-bn-amt="500">₹500</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-bn-amt="1000">₹1000</button>
+                <button type="button" class="btn btn-sm btn-outline-dark" data-bn-amt="2000">₹2000</button>
+                <button type="button" class="btn btn-sm btn-outline-blue" id="bnFullAmtBtn">फुल</button>
+              </div>
+              <div class="ps-dash-line" style="width:100%;margin:6px 0;"></div>
+              <div class="bn-sched-row">
+                <span><strong>शेष बकाया राशि (₹)</strong></span>
+                <strong id="bnBalanceDisplay" style="font-size:14.5px;">₹6,000/-</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Centered IMPORTANT NOTICE Box matching Mockup -->
+          <div class="bn-important-notice mt-10">
+            <div class="bn-notice-head">IMPORTANT NOTICE</div>
+            <div class="bn-notice-body">
+              तय समय में भुगतान नहीं होने पर सॉफ्टवेयर स्वतः बंद हो जाने की जिम्मेदारी स्वयं यूज़र की होगी।<br />
+              INSTALMENT का भुगतान होने पर सॉफ्टवेयर फिर से स्वमेव चालू हो जाएगा।
+            </div>
+          </div>
+
+          <!-- Bottom Attendance Lookup / Verification Strip matching Mockup -->
+          <div id="bnAttendedAlertBox" class="bn-alert-attended mt-10 hidden">
+            <div id="bnAttendedInfoText"></div>
+          </div>
+          <div id="bnAbsentAlertBox" class="bn-bottom-att-bar mt-10">
+            <div id="bnOfferStatusHeadline" class="bn-bottom-red-msg">वर्कशॉप डे स्पेशल ऑफर प्राप्त करने के लिए कृपया अपनी उपस्थिति दर्ज करें।</div>
+            <div class="bn-lookup-row" style="justify-content:center;margin-top:6px;">
+              <input id="bnLookupMobile" type="tel" maxlength="10" placeholder="रजिस्टर्ड 10-अंक मोबाइल नंबर डालें" style="max-width:220px;" />
+              <button id="bnCheckAttendanceBtn" type="button" class="btn btn-primary btn-sm">🔍 उपस्थिति जांचें</button>
+              <button id="bnGoAttendanceBtn" type="button" class="btn btn-outline-blue btn-sm hidden">📍 उपस्थिति दर्ज करें</button>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-outline-dark" data-close-modal="bookNowModal">रद्द करें</button>
+            <button id="bnConfirmSubmitBtn" type="submit" class="btn btn-book-now">✅ टोकन मनी जमा करके बुकिंग कन्फर्म करें</button>
+          </div>
+        </form>
+
+        <!-- Receipt Panel (Shown after confirmation) -->
+        <div id="bnReceiptPanel" class="bn-receipt-box hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="dupMobilePopupModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:490px; border:2px solid #dc2626;">
+      <div class="modal-header" style="background:#fef2f2; border-bottom:1px solid #fecaca;">
+        <h3 style="color:#b91c1c;">⚠️ आपका मोबाइल नंबर ऑलरेडी रजिस्टर्ड है!</h3>
+        <button type="button" class="modal-close" data-close-modal="dupMobilePopupModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="bn-alert-absent">
+          <div class="bn-alert-title">मोबाइल नंबर <span id="dupMobileNumText"></span> हमारे डेटाबेस में पहले से ही (Already) रजिस्टर्ड है।</div>
+          <div class="bn-alert-msg">कृपया एक ही मोबाइल नंबर से दोबारा रजिस्ट्रेशन न करें।</div>
+        </div>
+
+        <div class="dup-forgot-prompt mt-12">
+          <p style="font-size:14px; font-weight:700; color:#1e293b; margin:0 0 10px;">
+            🔐 क्या आप अपना पासवर्ड भूल गए हैं?
+          </p>
+          <div class="table-actions">
+            <button id="dupForgotBtn" type="button" class="btn btn-primary">🔑 फॉरगेट पासवर्ड (Forgot Password)</button>
+            <button id="dupChangeMobileBtn" type="button" class="btn btn-outline-dark">✏️ दूसरा नंबर डालें</button>
+          </div>
+        </div>
+
+        <div id="dupForgotResultBox" class="hidden mt-12"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="dupGoLoginBtn" type="button" class="btn btn-outline-blue btn-sm">🔐 लॉगिन पेज पर जाएं</button>
+        <button type="button" class="btn btn-outline-dark btn-sm" data-close-modal="dupMobilePopupModal">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="partyDetailModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:680px;">
+      <div class="modal-header">
+        <h3>👤 संदेश एवं पार्टी का पूरा डेटाबेस विवरण</h3>
+        <button type="button" class="modal-close" data-close-modal="partyDetailModal">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="pdMessageCard" class="selected-ws-box"></div>
+        <div id="pdDbDetailsCard" class="pd-db-card mt-12"></div>
+
+        <div id="pdEmailUpdateRow" class="offer-tier-box mt-12">
+          <label for="pdEditEmailInput"><strong>📧 डेटाबेस में ईमेल आईडी जोड़ें / अपडेट करें:</strong></label>
+          <div class="bn-lookup-row">
+            <input id="pdEditEmailInput" type="email" placeholder="पार्टी का ईमेल आईडी लिखें (जैसे: party@gmail.com)" />
+            <button id="pdSaveEmailBtn" type="button" class="btn btn-outline-blue btn-sm">💾 ईमेल सेव करें</button>
+          </div>
+        </div>
+
+        <div class="form-group mt-12">
+          <label for="pdReplyMessage"><strong>💬 पार्टी को भेजने के लिए संदेश (WhatsApp / ईमेल टेक्स्ट):</strong></label>
+          <textarea id="pdReplyMessage" rows="3" style="width:100%;padding:8px 10px;border:1px solid #94a3b8;border-radius:6px;font-family:inherit;font-size:13px;"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button id="pdSendWhatsappBtn" type="button" class="btn btn-success btn-sm">💬 पार्टी को WhatsApp करें</button>
+          <button id="pdSendEmailBtn" type="button" class="btn btn-primary btn-sm">📧 पार्टी को ईमेल भेजें</button>
+          <button id="pdToggleStatusBtn" type="button" class="btn btn-outline-blue btn-sm">✅ स्थिति बदलें</button>
+          <button id="pdDeleteMsgBtn" type="button" class="btn btn-red btn-sm">🗑️ डिलीट</button>
+          <button type="button" class="btn btn-outline-dark btn-sm" data-close-modal="partyDetailModal">बंद करें</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="confirmActionModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:440px;">
+      <div class="modal-header">
+        <h3>⚠️ कार्य कन्फर्मेशन (Confirmation)</h3>
+        <button id="confirmActionCloseBtn" class="modal-close" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirmActionMessage" style="font-size:14.5px; font-weight:600; margin:6px 0 12px;"></p>
+      </div>
+      <div class="modal-footer">
+        <button id="confirmActionCancelBtn" type="button" class="btn btn-outline-dark">❌ रद्द करें</button>
+        <button id="confirmActionOkBtn" type="button" class="btn btn-primary">✅ हाँ, कन्फर्म करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="wsOfferInactiveModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card ws-inactive-modal-card">
+      <div class="modal-header">
+        <h3>ℹ️ वर्कशॉप डे स्पेशल ऑफर सूचना</h3>
+        <button class="modal-close" data-close-modal="wsOfferInactiveModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="ws-inactive-lead">अभी वर्तमान समय में यह ऑफर लागू नहीं होता।</p>
+        <p class="ws-inactive-sub">आप आगामी वर्कशॉप में अटेंड करके यह ऑफर प्राप्त कर सकते हैं।</p>
+        <div id="wsOfferInactiveNextHint" class="ws-inactive-next-box hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="wsOfferInactiveWorkshopsBtn" type="button" class="btn btn-primary btn-sm">📅 आगामी वर्कशॉप देखें</button>
+        <button type="button" class="btn btn-outline-dark btn-sm" data-close-modal="wsOfferInactiveModal">बंद करें</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="portal.js?v=20261214m"></script>
+</body>
+
+</html>
