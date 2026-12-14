@@ -1129,29 +1129,39 @@
     out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
 
-    // One-time cleanup of old hardcoded dummy future workshops so fresh/mobile browsers match real data
-    if (!parsed || !parsed.settings || !parsed.settings.sampleFutureClearedV1) {
-      const dummyTitles = new Set([
-        'मुंगेली लाइव वेडिंग एल्बम वर्कशॉप',
-        'AI Color Correction & PSD Sheet Automation',
-        'रायगढ़ मेगा एल्बम डिजाइनिंग सेमिनार',
-        'रायपुर AI पावर एल्बम मास्टरक्लास',
-        'डीलर विशेष ऑनलाइन AI एल्बम ट्रेनिंग क्लास'
-      ]);
-      out.workshops = out.workshops.filter(
-        w => !dummyTitles.has(String(w.title || '').trim())
-      );
-      out.registrations = out.registrations.filter(r => !(
-        (r.id === 'REG-1001' && r.name === 'राजेश वर्मा') ||
-        (r.id === 'REG-1002' && r.name === 'संदीप साहू') ||
-        (r.id === 'REG-1003' && r.name === 'पंकज देवांगन')
-      ));
-      out.expenses = (out.expenses || []).filter(ex => !(
-        (ex.id === 'EXP-1' && ex.note === 'होटल पुनीत हॉल एडवांस बुकिंग') ||
-        (ex.id === 'EXP-2' && ex.note === 'चाय-नाश्ता व पानी एडवांस')
-      ));
-      out.settings.sampleFutureClearedV1 = true;
-    }
+    // Never auto-delete workshops in existing user DBs; auto-recover any missing workshop referenced by existing registrations!
+    const existingWsIds = new Set(out.workshops.map(w => w.id));
+    const missingWsMap = {};
+    out.registrations.forEach(r => {
+      const wid = String((r && r.workshopId) || '').trim();
+      if (!wid || existingWsIds.has(wid)) return;
+      if (!missingWsMap[wid]) {
+        const isMungeliDec15 = String(r.date || '') === '2026-12-15' && /mungeli|मुंगेली|bilaspur/i.test(String(r.city || '') + ' ' + String(r.clientCity || ''));
+        missingWsMap[wid] = {
+          id: wid,
+          categoryId: r.categoryId || (r.mode === 'Online' ? 'CAT-ONLINE' : 'CAT-OFFLINE'),
+          mode: r.mode || 'Offline',
+          organizerType: 'Developer',
+          organizerName: 'ANSH COLOR LAB',
+          contactNo: out.settings.whatsappNumber || '9111999801',
+          title: isMungeliDec15 ? 'मुंगेली लाइव वेडिंग एल्बम वर्कशॉप' : `${r.city || 'वर्कशॉप'} (${r.date || ''})`,
+          city: r.city || (isMungeliDec15 ? 'MUNGELI (C.G.)' : r.clientCity || 'BILASPUR'),
+          duration: r.mode === 'Online' ? 'एक घंटा' : '4 घंटे',
+          venue: isMungeliDec15 ? 'HOTEL PUNIT, NEAR VAISHNAV HOTEL CHOWK' : (r.city || 'Workshop Hall'),
+          date: r.date || getTodayIsoLocal(),
+          time: r.time || '11:00 AM - 03:00 PM',
+          lat: 22.0652,
+          lng: 81.6869,
+          radiusMeters: 300,
+          capacity: 150,
+          status: 'Open'
+        };
+      }
+    });
+    Object.values(missingWsMap).forEach(recWs => {
+      out.workshops.push(recWs);
+    });
+    out.settings.sampleFutureClearedV1 = true;
     if (!out.settings.upiId) out.settings.upiId = '9111999801@ybl';
     out.admins = Array.isArray(out.admins) && out.admins.length
       ? out.admins.filter(Boolean).map(a => Object.assign({}, a, {
@@ -10132,6 +10142,11 @@
         const delWsBtn = target.closest('[data-del-ws]');
         if (delWsBtn) {
           const id = delWsBtn.getAttribute('data-del-ws');
+          const regCount = getBookedCount(id);
+          if (regCount > 0) {
+            showToast(`⛔ इस वर्कशॉप में ${regCount} सदस्य रजिस्टर्ड हैं — सुरक्षा के लिए इसे सीधे डिलीट नहीं किया जा सकता!`, 5000);
+            return;
+          }
           askConfirm('⚠️ क्या आप वाकई इस वर्कशॉप / मास्टर क्लास को डिलीट करना चाहते हैं?', () => {
             db.workshops = db.workshops.filter(w => w.id !== id);
             if (db.workshopPricing) delete db.workshopPricing[id];
