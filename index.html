@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215j" />
+  <link rel="stylesheet" href="styles.css?v=20261215k" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1917,14 +1917,12 @@
             <h2 class="section-red-heading left-align">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
           </div>
           <div class="report-export-actions">
-            <input id="repSearchInput" type="text" class="compact-input"
-              placeholder="नाम, मोबाइल या स्टूडियो खोजें..." />
             <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल /
               CSV</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
         </div>
-        <div class="ws-rep-filter-bar">
+        <div class="ws-rep-filter-bar" style="grid-template-columns:1.6fr 0.9fr 0.9fr 1fr 1fr;">
           <select id="repWorkshopFilter" aria-label="वर्कशॉप, क्लास व सीधा रजिस्ट्रेशन">
             <option value="all">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</option>
           </select>
@@ -1934,25 +1932,21 @@
           <select id="repStateFilter" aria-label="राज्य">
             <option value="all">राज्य (सभी)</option>
           </select>
+          <select id="repVisitFilter" aria-label="मेंबर प्रकार">
+            <option value="all">सदस्य (सभी)</option>
+            <option value="repeat">🔁 रिपीट मेंबर (1+)</option>
+            <option value="first_visit">🆕 नए (1st टाइम)</option>
+            <option value="rescheduled">🔄 रिशेड्यूल</option>
+          </select>
           <select id="repModeFilter" aria-label="वर्कशॉप कैटेगरी">
             <option value="all">वर्कशॉप कैटेगरी (सभी)</option>
           </select>
         </div>
         <div id="reportKpiGrid" class="ws-rep-kpi-grid"></div>
         <div id="wsReportUnpurchasedBanner" class="ws-unpurchased-wrap"></div>
-        <div class="subtabs-bar" id="wsReportSubtabs">
-          <button class="subtab-btn active" data-wrtab="all" type="button">👥 सभी</button>
-          <button class="subtab-btn" data-wrtab="present" type="button">✅ उपस्थित</button>
-          <button class="subtab-btn" data-wrtab="absent" type="button">❌ अनुपस्थित</button>
-          <button class="subtab-btn" data-wrtab="purchased" type="button">💳 कुल बुकिंग</button>
-          <button class="subtab-btn" data-wrtab="emi" type="button">🗓️ किश्त पेमेंट</button>
-          <button class="subtab-btn" data-wrtab="fullpaid" type="button">💰 फुल पेमेंट</button>
-          <button class="subtab-btn" data-wrtab="installed" type="button">💻 इंस्टॉल सॉफ्टवेयर</button>
-          <button class="subtab-btn" data-wrtab="not_installed" type="button">⏳ बिना इंस्टॉल</button>
-          <button class="subtab-btn" data-wrtab="present_not_bought" type="button">📞 उपस्थित (नहीं खरीदा)</button>
-          <button class="subtab-btn" data-wrtab="repeat" type="button">🔁 रिपीट मेंबर (1+)</button>
-          <button class="subtab-btn" data-wrtab="first_visit" type="button">🆕 नए (1st टाइम)</button>
-          <button class="subtab-btn" data-wrtab="rescheduled" type="button">🔄 रिशेड्यूल</button>
+        <div class="ws-table-search-bar">
+          <input id="repSearchInput" type="search" class="compact-input"
+            placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
         </div>
         <div id="wsReportBody"></div>
       </section>
@@ -3035,7 +3029,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215j"></script>
+  <script src="portal.js?v=20261215k"></script>
 </body>
 
 </html>

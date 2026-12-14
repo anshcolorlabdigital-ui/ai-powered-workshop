@@ -6759,6 +6759,8 @@
     const cityFilter = $('repCityFilter')?.value || 'all';
     const stateFilter = $('repStateFilter')?.value || 'all';
     const modeFilter = $('repModeFilter')?.value || 'all';
+    const visitFilter = $('repVisitFilter')?.value || 'all';
+    const visitStats = visitFilter !== 'all' ? getMemberVisitStatsMap() : null;
 
     return (db.registrations || []).filter(r => {
       const ws = getWorkshopById(r.workshopId);
@@ -6773,6 +6775,13 @@
       if (modeFilter !== 'all') {
         const rCat = getWorkshopCategory(ws || r);
         if (!rCat || rCat.id !== modeFilter) return false;
+      }
+      if (visitFilter !== 'all' && visitStats) {
+        const mk = getMemberKeyForReg(r);
+        const vCnt = visitStats.countByKey[mk] || 1;
+        if (visitFilter === 'repeat' && vCnt <= 1) return false;
+        if (visitFilter === 'first_visit' && vCnt !== 1) return false;
+        if (visitFilter === 'rescheduled' && !(r.status === 'Rescheduled' || !!r.rescheduledFrom)) return false;
       }
       if (q) {
         const stName = extractStateFromRecord(r, ws).toLowerCase();
@@ -6896,13 +6905,8 @@
 
     const bannerEl = $('wsReportUnpurchasedBanner');
     if (bannerEl) {
-      bannerEl.classList.toggle('active', wrSubTab === 'present_not_bought');
-      bannerEl.innerHTML = `<span class="ws-unpurchased-lbl">उपस्थित किन्तु सॉफ्टवेयर नहीं खरीदा</span><span class="ws-unpurchased-num">${presentNotBought}</span>`;
+      bannerEl.innerHTML = `<div class="ws-unpurchased-banner${wrSubTab === 'present_not_bought' ? ' active' : ''}"><span class="ws-unpurchased-lbl">उपस्थित किन्तु खरीद बाकी</span><span class="ws-unpurchased-num">${presentNotBought}</span></div>`;
     }
-
-    document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-wrtab') === wrSubTab);
-    });
 
     const visitStats = getMemberVisitStatsMap();
     const fuCountByKey = {};
@@ -6927,13 +6931,11 @@
               <th style="min-width:170px;">Firm Name</th>
               <th style="min-width:130px;">Name</th>
               <th style="min-width:95px;">Mobile No.</th>
-              <th style="min-width:85px;">Type</th>
-              <th style="min-width:65px;">Attendance</th>
-              <th style="min-width:98px;">Software Purchase</th>
-              <th style="min-width:75px;">Booking Amount</th>
-              <th style="min-width:85px;">1st Instalment</th>
-              <th style="min-width:85px;">2nd Instalment</th>
-              <th style="min-width:72px;">Due Amt.</th>
+              <th style="min-width:85px;">Business Type</th>
+              <th style="min-width:72px;">Attendance</th>
+              <th style="min-width:76px;">Software Purchase</th>
+              <th style="min-width:82px;">Sale</th>
+              <th style="min-width:225px;">Sales</th>
               <th style="min-width:76px;">Software Install</th>
               <th style="min-width:82px;">फॉलोअप</th>
             </tr>
@@ -6947,24 +6949,53 @@
           const firmTitle = (r.studio && String(r.studio).trim()) || r.name || '-';
           const addrText = r.address && normalizeReportCityLabel({ clientCity: r.address }) !== cityNm ? String(r.address).trim() : '';
 
-          const attCode = r.status === 'Attended' ? 'P' : (r.status === 'Absent' ? 'A' : (r.status === 'Rescheduled' ? 'R*' : 'R'));
-          const attCls = r.status === 'Attended' ? 'is-p' : (r.status === 'Absent' ? 'is-a' : (r.status === 'Rescheduled' ? 'is-res' : 'is-r'));
-
           const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
           const isEmi = isInstallmentSaleRecord(r);
-          const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
+          const offerPrice = Math.round(Number(r.finalAmount) || 0);
+          const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? offerPrice : 0);
           const schedPaidSum = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
           const bookingAmt = r.purchased ? Math.max(0, totalPaid - schedPaidSum) : 0;
-          const balAmt = r.purchased ? Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : (Number(r.finalAmount) || 0) - totalPaid) : 0;
+          const balAmt = r.purchased ? Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : offerPrice - totalPaid) : 0;
 
-          const fmtInstCell = (inst, extraCount) => {
-            if (!r.purchased || !isEmi || !inst) return r.purchased ? '-' : '';
-            const stLabel = inst.paid
-              ? '<div class="ws-inst-paid">Paid</div>'
-              : '<div class="ws-inst-due">Due</div>';
-            const dtShow = fmtDateIN(inst.paid ? (inst.paidDate || inst.dueDate) : inst.dueDate);
-            return `<div style="font-weight:800;color:#0f172a;">${Math.round(Number(inst.amount) || 0)}</div>${stLabel}<div style="font-size:10.5px;color:#475569;">${esc(dtShow)}</div>${extraCount > 0 ? `<div style="font-size:10px;color:#1d4ed8;">+${extraCount} और</div>` : ''}`;
-          };
+          const attHtml = r.status === 'Attended'
+            ? `<button type="button" class="ws-att-btn-single is-p" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
+            : (r.status === 'Absent'
+              ? `<button type="button" class="ws-att-btn-single is-a" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
+              : `<div class="ws-att-pair">
+                  <button type="button" class="ws-att-pick-btn is-p" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
+                  <button type="button" class="ws-att-pick-btn is-a" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
+                </div>`);
+
+          let salesBoxHtml = '';
+          if (r.purchased) {
+            const remRounded = Math.round(balAmt);
+            if (isEmi && sched.length > 0) {
+              const emiLines = sched.map((inst, idx) => {
+                const n = idx + 1;
+                const ord = n === 1 ? '1st.' : (n === 2 ? '2nd.' : (n === 3 ? '3rd.' : `${n}th.`));
+                const dtShow = fmtDateIN(inst.paid ? (inst.paidDate || inst.dueDate) : inst.dueDate);
+                const stCls = inst.paid ? 'ws-inst-paid' : 'ws-inst-due';
+                const stTxt = inst.paid ? 'PAID' : 'DUE';
+                const amt = Math.round(Number(inst.amount) || 0);
+                return `<div class="ws-sales-emi"><span>${ord} Instalment (${esc(dtShow)})</span><span>${amt} <span class="${stCls}">${stTxt}</span></span></div>`;
+              }).join('');
+              salesBoxHtml = `<div class="ws-sales-box">
+                <div class="ws-sales-line"><span>OFFER PRICE</span><span>${offerPrice}</span></div>
+                <div class="ws-sales-line"><span>BOOKING AMT.</span><span>${Math.round(bookingAmt)}</span></div>
+                <div class="ws-sales-divider"></div>
+                <div class="ws-sales-line"><span>BALANCE AMT.</span><span style="color:${remRounded > 0 ? '#dc2626' : '#16a34a'};">${remRounded}</span></div>
+                ${emiLines}
+              </div>`;
+            } else {
+              salesBoxHtml = `<div class="ws-sales-box">
+                <div class="ws-sales-line"><span>OFFER PRICE</span><span>${offerPrice}</span></div>
+                <div class="ws-sales-line"><span>PAID AMT.</span><span style="color:#16a34a;">${Math.round(totalPaid)}</span></div>
+                ${remRounded > 0
+                  ? `<div class="ws-sales-divider"></div><div class="ws-sales-line"><span>BALANCE AMT.</span><span style="color:#dc2626;">${remRounded}</span></div>`
+                  : `<div class="ws-inst-paid" style="margin-top:2px;">✓ पूर्ण भुगतान (PAID)</div>`}
+              </div>`;
+            }
+          }
 
           const memberKey = getMemberKeyForReg(r);
           const fuCount = fuCountByKey[memberKey] || 0;
@@ -6983,22 +7014,18 @@
                   </td>
                   <td style="font-weight:700;color:#0f172a;">${esc(r.mobile || '-')}</td>
                   <td style="font-size:11.5px;font-weight:700;color:#1e293b;">${esc(String(r.businessType || '-').toUpperCase())}</td>
+                  <td>${attHtml}</td>
                   <td>
-                    <div class="ws-att-letter ${attCls}" title="${esc(r.status || 'Registered')}">${esc(attCode)}</div>
-                    <div style="margin-top:4px;display:flex;gap:3px;justify-content:center;">
-                      <button type="button" class="btn btn-sm btn-green" style="padding:1px 5px;font-size:10px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P)">P</button>
-                      <button type="button" class="btn btn-sm btn-red" style="padding:1px 5px;font-size:10px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A)">A</button>
-                    </div>
+                    ${r.purchased
+              ? '<div class="ws-yn-big is-yes">Yes</div>'
+              : '<div class="ws-yn-big is-no">NO</div>'}
                   </td>
                   <td>
                     ${r.purchased
-              ? `<div class="ws-yn-big is-yes">Yes</div><div class="badge ${isEmi ? 'badge-amber' : 'badge-green'}" style="margin-top:3px;font-size:10px;">${isEmi ? '✓ सॉफ्टवेयर खरीदा' : '✓ पूर्ण भुगतान'}</div>`
-              : `<div class="ws-yn-big is-no">NO</div><button type="button" class="btn btn-sm btn-primary" style="margin-top:3px;padding:2px 6px;font-size:10.5px;" data-open-purch="${esc(r.id)}">💳 सेल</button>`}
+              ? `<span class="badge ${isEmi ? 'badge-amber' : 'badge-green'}" style="font-size:10px;white-space:nowrap;">${isEmi ? '✓ किश्त सेल' : '✓ पूर्ण सेल'}</span>`
+              : `<button type="button" class="btn btn-sm btn-primary" style="padding:3px 9px;font-size:11px;white-space:nowrap;" data-open-purch="${esc(r.id)}">💳 सेल</button>`}
                   </td>
-                  <td style="font-weight:800;font-size:14px;color:#0f172a;">${r.purchased ? Math.round(bookingAmt) : ''}</td>
-                  <td>${fmtInstCell(sched[0], 0)}</td>
-                  <td>${fmtInstCell(sched[1], sched.length > 2 ? sched.length - 2 : 0)}</td>
-                  <td style="font-weight:800;font-size:13.5px;color:${balAmt > 0 ? '#dc2626' : '#0f172a'};">${r.purchased ? (balAmt > 0 ? Math.round(balAmt) : '-') : ''}</td>
+                  <td>${salesBoxHtml}</td>
                   <td>
                     ${r.purchased
               ? `<button type="button" data-toggle-sw-install="${esc(r.id)}" title="Software Install स्टेटस बदलें (क्लिक करें)" style="background:none;border:1px dashed #cbd5e1;border-radius:5px;padding:4px 8px;cursor:pointer;">
@@ -11218,18 +11245,12 @@
     });
 
     // Report Filters & Search
-    document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        wrSubTab = btn.getAttribute('data-wrtab') || 'all';
-        document.querySelectorAll('#wsReportSubtabs [data-wrtab]').forEach(b => b.classList.toggle('active', b === btn));
-        renderWorkshopReportView();
-      });
-    });
     $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
     $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
     $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
     $('repStateFilter')?.addEventListener('change', renderWorkshopReportView);
     $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repVisitFilter')?.addEventListener('change', renderWorkshopReportView);
     $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
 
     $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
@@ -11953,13 +11974,19 @@
         const [id, st] = (attBtn.getAttribute('data-mark-att') || '').split(':');
         const reg = db.registrations.find(r => r.id === id);
         if (reg && st) {
-          reg.status = st;
-          reg.attendanceMethod = 'Admin Desk';
-          reg.checkinAt = new Date().toISOString();
+          if (st === 'Registered') {
+            reg.status = 'Registered';
+            reg.attendanceMethod = '';
+            reg.checkinAt = '';
+          } else {
+            reg.status = st;
+            reg.attendanceMethod = 'Admin Desk';
+            reg.checkinAt = new Date().toISOString();
+          }
           saveDB();
           renderAttendanceTable();
           if (currentView === 'r-workshop') renderWorkshopReportView();
-          showToast('✔ उपस्थिति अपडेट हो गई: ' + st);
+          showToast(st === 'Registered' ? '↺ उपस्थिति रीसेट — अब P या A चुनें' : '✔ उपस्थिति अपडेट हो गई: ' + st);
         }
         return;
       }
