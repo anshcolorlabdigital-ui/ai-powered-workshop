@@ -1122,6 +1122,70 @@ body {
   box-shadow: 0 0 0 1.5px #ffffff;
 }
 
+/* Stacked Launching Offer Callout right below MRP in Unified Slide */
+.mrp-wing-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.mrp-launch-callout {
+  width: 100%;
+  background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+  border: 1.5px solid #93c5fd;
+  border-radius: 9px;
+  padding: 7px 10px;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(29, 78, 216, 0.08);
+}
+
+.mrp-launch-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e3a8a;
+  line-height: 1.3;
+}
+
+.mrp-launch-save-pill {
+  display: inline-block;
+  margin-top: 3px;
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.mrp-launch-price-line {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px dashed #bfdbfe;
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mrp-launch-price-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #334155;
+}
+
+.mrp-launch-price-amt {
+  font-size: 21px;
+  font-weight: 900;
+  font-style: italic;
+  color: #15803d;
+  letter-spacing: -0.3px;
+}
+
 .ps-total-big {
   background: #f8fafc;
   border: 1.5px solid #93c5fd;

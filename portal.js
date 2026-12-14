@@ -1946,8 +1946,7 @@
     return {
       0: allowFeat,
       1: allowBen,
-      2: allowMrp || allowLaunch,
-      3: allowWsOffer,
+      2: allowMrp || allowLaunch || allowWsOffer,
       allowMrp,
       allowLaunch,
       allowWsOffer
@@ -1960,12 +1959,12 @@
     const hideBtn = $('hideDashCarouselBtn');
     const isAdminOrDealer = !!(session && (session.role === 'Admin' || session.role === 'Dealer'));
     const map = getSlideAllowedMap();
-    const allowedIndices = [0, 1, 2, 3].filter(i => map[i]);
+    const allowedIndices = [0, 1, 2].filter(i => map[i]);
     const permAllows = allowedIndices.length > 0;
 
     if (hideBtn) hideBtn.classList.toggle('hidden', !isAdminOrDealer);
 
-    [0, 1, 2, 3].forEach(i => {
+    [0, 1, 2].forEach(i => {
       const tabBtn = document.querySelector(`#dashSlideTabs .slide-tab-btn[data-slide="${i}"]`);
       const panelEl = document.querySelector(`.carousel-slide[data-slide-panel="${i}"]`);
       const ok = !!map[i];
@@ -1973,12 +1972,21 @@
       if (panelEl) panelEl.classList.toggle('hidden', !ok);
     });
 
-    const mrpLaunchBtn = document.querySelector('#dashSlideTabs .slide-tab-btn[data-slide="2"]');
-    if (mrpLaunchBtn) {
-      if (map.allowMrp && map.allowLaunch) mrpLaunchBtn.textContent = '💰 MRP व सॉफ्टवेयर लॉन्चिंग ऑफर';
-      else if (map.allowMrp) mrpLaunchBtn.textContent = '🏷️ एमआरपी (MRP)';
-      else mrpLaunchBtn.textContent = '💰 सॉफ्टवेयर लॉन्चिंग ऑफर';
+    const unifiedBtn = document.querySelector('#dashSlideTabs .slide-tab-btn[data-slide="2"]');
+    if (unifiedBtn) {
+      if ((map.allowLaunch || map.allowMrp) && map.allowWsOffer) {
+        unifiedBtn.textContent = '🎁 सॉफ्टवेयर लॉन्चिंग ऑफर एवं वर्कशॉप डे स्पेशल ऑफर';
+      } else if (map.allowWsOffer) {
+        unifiedBtn.textContent = '🎁 वर्कशॉप डे स्पेशल ऑफर';
+      } else if (map.allowLaunch) {
+        unifiedBtn.textContent = '💰 सॉफ्टवेयर लॉन्चिंग ऑफर';
+      } else {
+        unifiedBtn.textContent = '🏷️ एमआरपी (MRP)';
+      }
     }
+
+    $('dashLaunchBookBtn')?.classList.toggle('hidden', !(map.allowLaunch || map.allowMrp));
+    $('dashWsOfferBookBtn')?.classList.toggle('hidden', !map.allowWsOffer);
 
     if (!permAllows) {
       box?.classList.add('hidden');
@@ -2278,7 +2286,7 @@
     const panels = document.querySelectorAll('.carousel-slide[data-slide-panel]');
     if (!panels.length) return;
     const map = getSlideAllowedMap();
-    const allowed = [0, 1, 2, 3].filter(i => map[i]);
+    const allowed = [0, 1, 2].filter(i => map[i]);
     if (!allowed.length) return;
     let target = ((idx % panels.length) + panels.length) % panels.length;
     if (!map[target]) {
@@ -2292,7 +2300,7 @@
     document.querySelectorAll('#dashSlideTabs .slide-tab-btn').forEach(btn => {
       btn.classList.toggle('active', Number(btn.getAttribute('data-slide')) === currentSlideIdx);
     });
-    if (currentSlideIdx === 3) syncWsOfferBookBtnState();
+    if (currentSlideIdx === 2) syncWsOfferBookBtnState();
   }
 
   function startCarouselTimer() {
@@ -2346,10 +2354,10 @@
     btn.classList.toggle('is-inactive', !st.active);
     btn.setAttribute('aria-disabled', st.active ? 'false' : 'true');
     if (st.active) {
-      btn.textContent = '🛒 अभी बुक करें (Book Now)';
+      btn.textContent = '🎁 अभी बुक करें (वर्कशॉप ऑफर)';
       btn.title = 'वर्कशॉप डे स्पेशल ऑफर अभी सक्रिय है (रात 12:00 बजे तक)';
     } else {
-      btn.textContent = '🛒 बुक नाउ (Book Now)';
+      btn.textContent = '🎁 वर्कशॉप डे स्पेशल बुक करें';
       btn.title = 'यह ऑफर केवल वर्कशॉप वाले दिन स्टार्टिंग टाइम से रात 12:00 बजे तक सक्रिय रहता है';
     }
   }
@@ -2572,50 +2580,46 @@
     `;
   }
 
-  function buildMrpLaunchingSlideHtml(calc) {
+  function buildMrpWithLaunchWingHtml(calc, showMrp, showLaunch) {
     const mrpVal = Math.round(calc.mrp);
     const launchVal = Math.round(calc.afterDisc);
-    const showMrp = hasPermission('dash_slide_mrp');
-    const showLaunch = hasPermission('dash_slide_launching');
-    if (!showMrp && !showLaunch) {
-      return '<p class="muted-note" style="text-align:center;">यह सेक्शन वर्तमान रोल के लिए बंद है।</p>';
-    }
+    const discVal = Math.round(calc.discAmt);
+    if (!showMrp && !showLaunch) return '<div></div>';
     return `
-      <div class="mrp-slide-trio">
-        ${showMrp ? buildMrpWingHtml(mrpVal) : '<div></div>'}
-
-        <div class="price-sheet-box" style="margin:0;width:100%;">
+      <div class="mrp-wing-stage mrp-wing-mrp">
+        <div class="mrp-wing-stack">
           ${showMrp ? `
-          <div class="ps-row">
-            <div class="ps-label-strong">SOFTWARE MRP</div>
-            <div class="ps-right-col">${mrpVal} Rs.</div>
+          <div class="mrp-cut-stamp" style="padding:2px 10px;">
+            <div class="mrp-cut-badge">✦ SOFTWARE MRP ✦</div>
+            <div class="mrp-cut-lbl">MRP</div>
+            <div class="mrp-cut-num">₹${mrpVal}</div>
           </div>` : ''}
           ${showLaunch ? `
-          <div class="ps-row">
-            <div class="ps-label-norm">
-              <strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%)
-              ${calc.discountBadge ? `<span class="ps-tag-red">${esc(calc.discountBadge)}</span>` : ''}
+          <div class="mrp-launch-callout">
+            <div class="mrp-launch-badge">★ ऑफर 1: ${esc(calc.discountName || 'लॉन्चिंग ऑफर')} ${calc.discPct}% ${esc(calc.discountBadge || 'लिमिटेड टाइम')}</div>
+            <div class="mrp-launch-save-pill">बचत: ₹${discVal}</div>
+            <div class="mrp-launch-price-line">
+              <span class="mrp-launch-price-lbl">सॉफ्टवेयर लॉन्चिंग कीमत</span>
+              <span class="mrp-launch-price-amt">₹${launchVal}/-</span>
             </div>
-            <div class="ps-right-col"><span class="ps-save-red">बचत</span> ${Math.round(calc.discAmt)} Rs.</div>
-          </div>
-          <div class="ps-dash-line"></div>
-          <div class="ps-row ps-total-big">
-            <div class="ps-label-strong">TOTAL PRICE (सॉफ्टवेयर लॉन्चिंग कीमत)</div>
-            <div class="ps-right-col">₹${launchVal} Rs.</div>
-          </div>
-          <div class="ps-words">(${esc(numberToEnglishWords(calc.afterDisc))})</div>` : ''}
+          </div>` : ''}
         </div>
-
-        ${showLaunch ? buildOfferWingHtml(`★ ${calc.discPct}% OFF · सीमित समय ★`, 'सॉफ्टवेयर लॉन्चिंग कीमत', launchVal) : '<div></div>'}
       </div>
     `;
   }
 
   function buildWorkshopSpecialOfferSlideHtml(calc) {
     const mrpVal = Math.round(calc.mrp);
+    const launchVal = Math.round(calc.afterDisc);
     const finalWsVal = Math.round(calc.offerEnabled ? calc.sheetNetWithOneBonus : calc.afterDisc);
     const totalSaving = Math.max(0, mrpVal - finalWsVal);
     const showMrp = hasPermission('dash_slide_mrp');
+    const showLaunch = hasPermission('dash_slide_launching');
+    const showWsOffer = hasPermission('dash_slide_ws_offer');
+    if (!showMrp && !showLaunch && !showWsOffer) {
+      return '<p class="muted-note" style="text-align:center;">यह सेक्शन वर्तमान रोल के लिए बंद है।</p>';
+    }
+
     const bonusLines = [];
     if (calc.offerEarlyEnabled) {
       bonusLines.push(`<div><strong>ऑफर 3 — ${esc(calc.offerEarlyTitle)} (प्रथम ${calc.offerEarlyCount} सदस्य):</strong> ${esc(formatOfferRate(calc.offerEarlyType, calc.offerEarlyValue))} छूट</div>`);
@@ -2628,22 +2632,31 @@
         ? `${calc.earlyAmt} Rs. / ${calc.firstBookAmt} Rs.`
         : `${calc.displayBonusAmt} Rs.`;
 
-    const customBadges = Object.entries(db.workshopPricing || {})
-      .map(([wsId, wp]) => {
-        const ws = getWorkshopById(wsId);
-        if (!ws || !isWsUpcoming(ws) || !isWorkshopAllowedByCategory(ws)) return '';
-        const wc = getPricingCalc(wp);
-        return `🎯 <strong>${esc(ws.city)} (${esc(fmtDateIN(ws.date))})</strong>: वर्कशॉप स्पेशल प्राइस <strong>${Math.round(wc.sheetNetWithOneBonus)} Rs.</strong>`;
-      })
-      .filter(Boolean);
+    const customBadges = showWsOffer
+      ? Object.entries(db.workshopPricing || {})
+        .map(([wsId, wp]) => {
+          const ws = getWorkshopById(wsId);
+          if (!ws || !isWsUpcoming(ws) || !isWorkshopAllowedByCategory(ws)) return '';
+          const wc = getPricingCalc(wp);
+          return `🎯 <strong>${esc(ws.city)} (${esc(fmtDateIN(ws.date))})</strong>: वर्कशॉप स्पेशल प्राइस <strong>${Math.round(wc.sheetNetWithOneBonus)} Rs.</strong>`;
+        })
+        .filter(Boolean)
+      : [];
+
+    const rightWingHtml = showWsOffer
+      ? buildOfferWingHtml(showMrp ? `★ कुल बचत ₹${totalSaving} ★` : '★ वर्कशॉप डे स्पेशल ★', 'वर्कशॉप डे स्पेशल प्राइस', finalWsVal)
+      : (showLaunch
+        ? buildOfferWingHtml(`★ ${calc.discPct}% OFF · सीमित समय ★`, 'सॉफ्टवेयर लॉन्चिंग कीमत', launchVal)
+        : '<div></div>');
 
     return `
       <div class="mrp-slide-trio">
-        ${showMrp ? buildMrpWingHtml(mrpVal) : '<div></div>'}
+        ${buildMrpWithLaunchWingHtml(calc, showMrp, showLaunch)}
 
         <div class="ws-offer-special-card" style="width:100%;">
-          <div class="ws-offer-card-head" style="text-align:center;">🎁 वर्कशॉप डे स्पेशल ऑफर (केवल उपस्थित सदस्यों हेतु)</div>
-          ${calc.offerEnabled ? `
+          <div class="ws-offer-card-head" style="text-align:center;">🎁 सॉफ्टवेयर लॉन्चिंग ऑफर एवं वर्कशॉप डे स्पेशल ऑफर</div>
+          ${showWsOffer ? (calc.offerEnabled ? `
+            <div style="text-align:center;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">वर्कशॉप डे ऑफर केवल उपस्थित सदस्यों हेतु</div>
             <div class="ws-offer-price-row">
               <span><strong>ऑफर - 02</strong> ${esc(calc.offerTitle)}${calc.offerExtraType === 'percent' ? ' (' + calc.offerExtraValue + '%)' : ''}:</span>
               <strong style="color:#b91c1c;">-${Math.round(calc.extraAmt)} Rs.</strong>
@@ -2668,10 +2681,15 @@
               <div class="ws-final-price-big">🏆 वर्कशॉप फाइनल प्राइस: ₹${finalWsVal} Rs.</div>
               ${showMrp ? `<div class="ws-total-saving-sub">✨ कुल बचत: ₹${totalSaving} Rs.</div>` : ''}
             </div>
-          ` : '<p class="muted-note" style="text-align:center;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — स्टैंडर्ड प्राइस लागू।</p>'}
+          ` : '<p class="muted-note" style="text-align:center;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — सॉफ्टवेयर लॉन्चिंग ऑफर ₹' + launchVal + ' लागू।</p>') : `
+            <div class="ws-offer-final-pill">
+              <div class="ws-final-price-big">💰 सॉफ्टवेयर लॉन्चिंग कीमत: ₹${launchVal} Rs.</div>
+              ${showMrp ? `<div class="ws-total-saving-sub">✨ कुल बचत: ₹${Math.round(calc.discAmt)} Rs. (${calc.discPct}% OFF)</div>` : ''}
+            </div>
+          `}
         </div>
 
-        ${buildOfferWingHtml(showMrp ? `★ कुल बचत ₹${totalSaving} ★` : '★ वर्कशॉप डे स्पेशल ★', 'वर्कशॉप डे स्पेशल प्राइस', finalWsVal)}
+        ${rightWingHtml}
       </div>
       ${customBadges.length ? `<div class="ws-custom-strip">${customBadges.join(' &nbsp;|&nbsp; ')}</div>` : ''}
     `;
@@ -2681,7 +2699,6 @@
     syncDashCarouselVisibility();
     renderAdminDashInbox();
     const calc = getPricingCalc();
-    if ($('dashSlidePricingBody')) $('dashSlidePricingBody').innerHTML = buildMrpLaunchingSlideHtml(calc);
     if ($('dashSlideSpecialOfferBody')) $('dashSlideSpecialOfferBody').innerHTML = buildWorkshopSpecialOfferSlideHtml(calc);
     syncWsOfferBookBtnState();
 
