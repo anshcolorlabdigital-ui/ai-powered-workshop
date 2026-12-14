@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215d" />
+  <link rel="stylesheet" href="styles.css?v=20261215e" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -442,6 +442,38 @@
               <label for="regClientCity">शहर *</label>
               <div class="reg-inline-ctrl">
                 <input id="regClientCity" type="text" required placeholder="जैसे: बिलासपुर / मुंगेली" />
+              </div>
+            </div>
+
+            <div class="reg-inline-row">
+              <label for="regClientState">स्टेट (राज्य) *</label>
+              <div class="reg-inline-ctrl">
+                <select id="regClientState" required>
+                  <option value="">-- स्टेट (राज्य) चुनें --</option>
+                  <option value="CHHATTISGARH">छत्तीसगढ़ (Chhattisgarh)</option>
+                  <option value="MADHYA PRADESH">मध्य प्रदेश (Madhya Pradesh)</option>
+                  <option value="MAHARASHTRA">महाराष्ट्र (Maharashtra)</option>
+                  <option value="ODISHA">ओडिशा (Odisha)</option>
+                  <option value="JHARKHAND">झारखंड (Jharkhand)</option>
+                  <option value="UTTAR PRADESH">उत्तर प्रदेश (Uttar Pradesh)</option>
+                  <option value="BIHAR">बिहार (Bihar)</option>
+                  <option value="DELHI">दिल्ली (Delhi)</option>
+                  <option value="RAJASTHAN">राजस्थान (Rajasthan)</option>
+                  <option value="GUJARAT">गुजरात (Gujarat)</option>
+                  <option value="WEST BENGAL">पश्चिम बंगाल (West Bengal)</option>
+                  <option value="HARYANA">हरियाणा (Haryana)</option>
+                  <option value="PUNJAB">पंजाब (Punjab)</option>
+                  <option value="UTTARAKHAND">उत्तराखंड (Uttarakhand)</option>
+                  <option value="HIMACHAL PRADESH">हिमाचल प्रदेश (Himachal Pradesh)</option>
+                  <option value="TELANGANA">तेलंगाना (Telangana)</option>
+                  <option value="ANDHRA PRADESH">आंध्र प्रदेश (Andhra Pradesh)</option>
+                  <option value="KARNATAKA">कर्नाटक (Karnataka)</option>
+                  <option value="TAMIL NADU">तमिलनाडु (Tamil Nadu)</option>
+                  <option value="KERALA">केरल (Kerala)</option>
+                  <option value="ASSAM">असम (Assam)</option>
+                  <option value="GOA">गोवा (Goa)</option>
+                  <option value="OTHER">अन्य (Other State)</option>
+                </select>
               </div>
             </div>
 
@@ -2602,7 +2634,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215d"></script>
+  <script src="portal.js?v=20261215e"></script>
 </body>
 
 </html>

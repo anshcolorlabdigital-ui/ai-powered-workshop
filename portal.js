@@ -3209,6 +3209,7 @@
       const name = ($('regName')?.value || '').trim();
       const mobile = ($('regMobile')?.value || '').replace(/\D/g, '');
       const clientCity = ($('regClientCity')?.value || '').trim();
+      const state = ($('regClientState')?.value || '').trim().toUpperCase();
       const address = ($('regAddress')?.value || '').trim();
       const email = ($('regEmail')?.value || '').trim();
       const studio = ($('regStudio')?.value || '').trim();
@@ -3224,8 +3225,8 @@
       const pinRaw = ($('regAutoPinPreview')?.value || '').replace(/\D/g, '');
       const wsId = $('regTime')?.value;
 
-      if (!name || mobile.length !== 10 || !clientCity || !address) {
-        showToast('कृपया नाम, 10 अंकों का मोबाइल नंबर, शहर और पूरा पता सही से भरें।');
+      if (!name || mobile.length !== 10 || !clientCity || !state || !address) {
+        showToast('कृपया नाम, 10 अंकों का मोबाइल नंबर, शहर, स्टेट (राज्य) और पूरा पता सही से भरें।');
         return;
       }
 
@@ -3258,6 +3259,7 @@
         name,
         mobile,
         clientCity,
+        state,
         address,
         email,
         studio,
@@ -3719,7 +3721,7 @@
       drawRow('सदस्य नाम:', reg.name + (reg.studio ? ' (' + reg.studio + ')' : ''), true, '#113b94');
       drawRow('मोबाइल नंबर:', reg.mobile, true);
       if (reg.businessType) drawRow('व्यवसाय टाइप:', reg.businessType, false);
-      drawRow('शहर / पता:', (reg.address ? reg.address + ', ' : '') + (reg.clientCity || ''), false);
+      drawRow('शहर / पता:', (reg.address ? reg.address + ', ' : '') + (reg.clientCity || '') + (reg.state ? ' (' + reg.state + ')' : ''), false);
       drawRow('प्रोग्राम श्रेणी:', modeHindi(ws || reg), true, '#b91c1c');
       drawRow('शीर्षक:', ws ? ws.title : reg.city, true);
       drawRow('स्थान / शहर:', (reg.city || '') + (ws && ws.venue ? ' — ' + ws.venue : ''), false);
@@ -3880,7 +3882,7 @@
             <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
             <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
             <div><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</div>
-            ${reg.address ? `<div><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</div>` : ''}
+            ${reg.address ? `<div><strong>पता / शहर / स्टेट:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')}${reg.state ? ', ' + esc(reg.state) : ''})</div>` : ''}
             ${reg.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</div>` : ''}
           </div>
         </div>
@@ -3915,7 +3917,7 @@
               <p><strong>पास ID:</strong> ${esc(reg.id)} | <strong>स्थिति:</strong> ${statusBadge(reg)}</p>
               <p><strong>क्लाइंट नाम:</strong> ${esc(reg.name)} ${reg.studio ? '(' + esc(reg.studio) + ')' : ''}</p>
               ${reg.businessType ? `<p><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</p>` : ''}
-              ${reg.address ? `<p><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</p>` : ''}
+              ${reg.address ? `<p><strong>पता / शहर / स्टेट:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')}${reg.state ? ', ' + esc(reg.state) : ''})</p>` : ''}
               <p><strong>यूज़र ID:</strong> <code>${esc(reg.userId)}</code> &nbsp; | &nbsp; <strong>PIN:</strong> <code>${esc(reg.pin)}</code></p>
               <p><strong>श्रेणी:</strong> ${esc(modeHindi(ws || reg))} — ${esc(ws ? ws.title : '')}</p>
               <p><strong>शहर / स्थान:</strong> ${esc(reg.city)} — ${esc(ws ? ws.venue : '')}</p>
@@ -7479,11 +7481,11 @@
         dated: true,
         getRows(bounds) {
           const list = filterListByBounds('registrations', db.registrations, bounds);
-          const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
+          const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'State', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
           const rows = list.map(r => {
             const ws = getWorkshopById(r.workshopId);
             return [
-              r.id || '', normalizeExcelDate(r.regDate || r.createdAt), r.name || '', r.mobile || '', r.clientCity || '', r.address || '', r.email || '', r.studio || '', r.businessType || '',
+              r.id || '', normalizeExcelDate(r.regDate || r.createdAt), r.name || '', r.mobile || '', r.clientCity || '', r.state || extractStateFromRecord(r, ws), r.address || '', r.email || '', r.studio || '', r.businessType || '',
               r.workshopId || '', ws ? ws.title : '', r.mode || '', r.city || '', r.date || '', r.time || '',
               r.userId || r.mobile || '', r.pin || '', r.status || 'Registered', r.attendanceMethod || '',
               r.checkinAt || '', !!r.purchased, !!r.softwareInstalled, Number(r.finalAmount) || 0,
@@ -7508,6 +7510,7 @@
             const purchased = toBoolVal(rec.Purchased);
             const finalAmount = toNumVal(rec.FinalAmount, 0);
             const cityVal = String(rec.ClientCity || rec['Your City / Village'] || rec.CITY || rec.City || '').trim();
+            const stateVal = String(rec.State || rec.STATE || '').trim().toUpperCase();
             const addrVal = String(rec.Address || rec.ADDRESS || cityVal || '').trim();
             const bizVal = String(rec.BusinessType || rec['BUSSINESS TYPE'] || rec['bussinass type'] || rec['Business Type'] || '').trim();
             return {
@@ -7516,6 +7519,7 @@
               name: String(rec.Name || rec.NAME || rec['Full Name'] || '').trim(),
               mobile,
               clientCity: cityVal,
+              state: stateVal,
               address: addrVal,
               email: String(rec.Email || '').trim(),
               studio: String(rec.Studio || '').trim(),
