@@ -1710,9 +1710,10 @@
   function applyThemeAndPermissions() {
     document.body.classList.remove(...ROLE_THEME_CLASSES);
     let themeCls = 'theme-guest';
-    let roleTitle = 'पब्लिक मोड (Public Mode)';
+    let roleTitle = '🌐 पब्लिक मोड';
     let welcomeLine = 'पब्लिक एक्सेस (खुला क्लाइंट)';
-    let headerPill = 'मोड: पब्लिक मोड';
+    let headerPill = '';
+    let showHeaderPill = false;
     let mobBadge = 'पब्लिक';
 
     if (session) {
@@ -1724,22 +1725,25 @@
         roleTitle = 'एडमिन (Admin)';
         welcomeLine = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
         headerPill = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
+        showHeaderPill = true;
         mobBadge = 'Admin';
       } else if (session.role === 'Dealer') {
         const liveDlr = (db.dealers || []).find(d => d.id === session.id || String(d.userId || '').toLowerCase() === String(session.userId || '').toLowerCase());
         const dlrName = (liveDlr && liveDlr.name) || session.name || session.userId;
         themeCls = 'theme-dealer';
-        roleTitle = 'डीलर (Dealer)';
+        roleTitle = `DEALER : ${dlrName}`;
         welcomeLine = `👤 ${dlrName}`;
-        headerPill = `डीलर: ${dlrName}`;
+        headerPill = '';
+        showHeaderPill = false;
         mobBadge = 'Dealer';
       } else {
         const liveEu = (db.registrations || []).find(r => r.id === session.id || r.mobile === session.mobile);
         const euName = (liveEu && liveEu.name) || session.name || session.userId;
         themeCls = 'theme-enduser';
-        roleTitle = 'मेंबर (End User)';
+        roleTitle = `USER : ${String(euName || '').toUpperCase()}`;
         welcomeLine = `👤 ${euName}`;
-        headerPill = `यूज़र: ${euName}`;
+        headerPill = '';
+        showHeaderPill = false;
         mobBadge = 'User';
       }
     }
@@ -1750,7 +1754,7 @@
     if ($('headerModeChip')) $('headerModeChip').textContent = roleTitle;
     if ($('headerLoggedUserPill')) {
       $('headerLoggedUserPill').textContent = headerPill;
-      $('headerLoggedUserPill').classList.toggle('hidden', !session);
+      $('headerLoggedUserPill').classList.toggle('hidden', !showHeaderPill);
     }
     if ($('mobileSessionBadge')) $('mobileSessionBadge').textContent = mobBadge;
 
@@ -1877,29 +1881,39 @@
       return;
     }
 
-    const items = [
-      { view: 'dashboard', ico: '🏠', label: 'डैशबोर्ड', cls: 'top-nav-yellow' },
-      { view: 'registration', ico: '📝', label: 'ऑनलाइन रजिस्ट्रेशन / साइन इन', cls: 'top-nav-red' },
+    const primaryItems = [
+      { view: 'dashboard', ico: '🏠', htmlLabel: 'डैशबोर्ड', cls: 'top-nav-yellow top-nav-dash-lg' },
+      { view: 'registration', ico: '📝', htmlLabel: 'ऑनलाइन रजिस्ट्रेशन<span class="hide-xs-txt"> / साइन इन</span>', cls: 'top-nav-red top-nav-reg-pair' }
+    ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
+
+    const restItems = [
       { view: 'software', ico: '💰', label: 'सॉफ्टवेयर एवं कीमत', cls: '' },
       { view: 'workshops', ico: '📅', label: 'वर्कशॉप व मास्टर क्लास', cls: '' },
       { view: 'add-user', ico: '➕', label: 'नए सदस्य जोड़ें', cls: '' },
       { view: 'help', ico: '❓', label: 'सहायता / अनुरोध / सुझाव', cls: '' },
       { view: 'attendance', ico: '📍', label: 'उपस्थिति (लोकेशन सहित)', cls: '' },
       { view: 'user', ico: '👤', label: 'मेरा यूज़र', cls: '' }
-    ];
+    ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
-    const htmlParts = items
-      .filter(it => hasPermission(VIEW_PERM_MAP[it.view]))
-      .map(
-        it =>
-          `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
-      );
+    const primaryHtml = primaryItems.length
+      ? `<div class="top-nav-primary-row">${primaryItems
+          .map(
+            it =>
+              `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${it.htmlLabel}</button>`
+          )
+          .join('')}</div>`
+      : '';
 
-    if (session && session.role === 'End User') {
-      htmlParts.push(`<button type="button" class="top-nav-btn" data-trigger="headerAuthBtn">🚪 लॉगआउट</button>`);
-    }
+    const restHtml = restItems.length
+      ? `<div class="top-nav-rest-row">${restItems
+          .map(
+            it =>
+              `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
+          )
+          .join('')}</div>`
+      : '';
 
-    topNav.innerHTML = htmlParts.join('');
+    topNav.innerHTML = primaryHtml + restHtml;
   }
 
   function getSlideAllowedMap() {

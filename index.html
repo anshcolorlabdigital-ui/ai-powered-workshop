@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261214s" />
+  <link rel="stylesheet" href="styles.css?v=20261214t" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -199,9 +199,11 @@
     <header class="hero-banner slim-topbar">
       <div class="hero-topbar">
         <div class="hero-login-strip">
-          <span class="hero-status-chip" id="headerModeChip">🌐 पब्लिक मोड (बिना लॉगिन)</span>
+          <div class="hero-user-badges">
+            <span class="hero-status-chip" id="headerModeChip">🌐 पब्लिक मोड</span>
+            <span id="headerLoggedUserPill" class="logged-user-pill hidden"></span>
+          </div>
           <button id="headerAuthBtn" class="hero-auth-prominent" type="button">🔐 लॉगिन करें</button>
-          <span id="headerLoggedUserPill" class="logged-user-pill hidden"></span>
         </div>
       </div>
       <!-- Top Horizontal Navigation Menu for Public Mode & End User Mode -->
@@ -2572,7 +2574,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261214s"></script>
+  <script src="portal.js?v=20261214t"></script>
 </body>
 
 </html>
