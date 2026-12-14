@@ -3263,16 +3263,43 @@
     }
 
     function sendAppsScriptEmail(payload) {
-      const url = (db.settings && db.settings.emailScriptUrl || '').trim();
-      if (!url || !payload.email) return Promise.resolve({ sent: false, reason: 'no_url_or_email' });
-      return fetch(url, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      })
-        .then(() => ({ sent: true }))
-        .catch(() => ({ sent: false, reason: 'network_error' }));
+      const toEmail = String((payload && (payload.email || payload.to)) || '').trim();
+      if (!toEmail) return Promise.resolve({ sent: false, reason: 'no_email' });
+
+      const customUrl = ((db.settings && db.settings.emailScriptUrl) || '').trim();
+      const isHttp = typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol);
+      const useVercelBrevo = !customUrl || customUrl.startsWith('/') || customUrl.includes('/api/send-email');
+
+      if (useVercelBrevo && isHttp) {
+        const endpoint = customUrl || '/api/send-email';
+        return fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(async resp => {
+            const json = await resp.json().catch(() => ({}));
+            if (resp.ok && json.ok) return { sent: true, messageId: json.messageId || '' };
+            return { sent: false, reason: json.error || ('http_' + resp.status) };
+          })
+          .catch(err => ({ sent: false, reason: String(err && err.message ? err.message : 'network_error') }));
+      }
+
+      if (customUrl && /^https?:\/\//i.test(customUrl)) {
+        return fetch(customUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+          .then(() => ({ sent: true }))
+          .catch(() => ({ sent: false, reason: 'network_error' }));
+      }
+
+      return Promise.resolve({
+        sent: false,
+        reason: isHttp ? 'no_email_endpoint' : 'ऑफ़लाइन file:// मोड में ईमेल नहीं जाता — लाइव Vercel लिंक पर उपयोग करें।'
+      });
     }
 
     function handleRegistrationSubmit(e) {
@@ -3362,7 +3389,7 @@
       saveDB();
       activePassRegId = newReg.id;
 
-      if (email && db.settings.sendWelcomeEmail && db.settings.emailScriptUrl) {
+      if (email && db.settings.sendWelcomeEmail !== false) {
         sendAppsScriptEmail({
           type: 'welcome',
           email,
@@ -3373,6 +3400,10 @@
           workshopDate: fmtDateIN(ws.date) + ' ' + ws.time,
           workshopVenue: ws.venue + ', ' + ws.city,
           companyName: db.settings.companySupportName
+        }).then(mailRes => {
+          if (mailRes && mailRes.sent) {
+            showToast(`📧 वेलकम ईमेल (${email}) पर भेज दिया गया!`);
+          }
         });
       }
 
@@ -7866,6 +7897,33 @@
 
     function switchBackupModuleTab(tabName) {
       activeBackupTab = tabName || 'backup';
+      $('testBrevoEmailBtn')?.addEventListener('click', () => {
+        const toEmail = ($('testBrevoEmailInput')?.value || '').trim() || 'anshcolorlab.digital@gmail.com';
+        const outEl = $('testBrevoEmailResult');
+        if (outEl) {
+          outEl.style.color = '#1e3a8a';
+          outEl.textContent = '⏳ Brevo टेस्ट ईमेल भेजा जा रहा है (' + toEmail + ')...';
+        }
+        sendAppsScriptEmail({
+          type: 'test',
+          email: toEmail,
+          name: 'Admin Test',
+          userId: 'admin',
+          pin: 'TEST',
+          companyName: db.settings?.companySupportName || 'ANSH COLOR LAB'
+        }).then(res => {
+          if (!outEl) return;
+          if (res && res.sent) {
+            outEl.style.color = '#166534';
+            outEl.textContent = '✔ Brevo ईमेल सफलतापूर्वक भेजा गया! (' + toEmail + ') — कृपया इनबॉक्स/स्पैम जांचें।';
+            showToast('✔ टेस्ट ईमेल भेज दिया गया!');
+          } else {
+            outEl.style.color = '#b91c1c';
+            outEl.textContent = '❌ ईमेल नहीं भेजा जा सका: ' + ((res && res.reason) || 'अज्ञात त्रुटि');
+          }
+        });
+      });
+
       document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-bktab') === activeBackupTab);
       });
@@ -8965,6 +9023,33 @@
         showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
       });
 
+      $('testBrevoEmailBtn')?.addEventListener('click', () => {
+        const toEmail = ($('testBrevoEmailInput')?.value || '').trim() || 'anshcolorlab.digital@gmail.com';
+        const outEl = $('testBrevoEmailResult');
+        if (outEl) {
+          outEl.style.color = '#1e3a8a';
+          outEl.textContent = '⏳ Brevo टेस्ट ईमेल भेजा जा रहा है (' + toEmail + ')...';
+        }
+        sendAppsScriptEmail({
+          type: 'test',
+          email: toEmail,
+          name: 'Admin Test',
+          userId: 'admin',
+          pin: 'TEST',
+          companyName: db.settings?.companySupportName || 'ANSH COLOR LAB'
+        }).then(res => {
+          if (!outEl) return;
+          if (res && res.sent) {
+            outEl.style.color = '#166534';
+            outEl.textContent = '✔ Brevo ईमेल सफलतापूर्वक भेजा गया! (' + toEmail + ') — कृपया इनबॉक्स/स्पैम जांचें।';
+            showToast('✔ टेस्ट ईमेल भेज दिया गया!');
+          } else {
+            outEl.style.color = '#b91c1c';
+            outEl.textContent = '❌ ईमेल नहीं भेजा जा सका: ' + ((res && res.reason) || 'अज्ञात त्रुटि');
+          }
+        });
+      });
+
       document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
         btn.addEventListener('click', () => switchBackupModuleTab(btn.getAttribute('data-bktab')));
       });
@@ -9407,16 +9492,6 @@
             : 'आपका ईमेल आईडी डेटाबेस में दर्ज नहीं है। ऊपर ईमेल बॉक्स में अपना ईमेल लिखकर एडमिन डैशबोर्ड / WhatsApp पर भेजें या कंपनी से संपर्क करें।';
           return;
         }
-        if (db.settings.emailScriptUrl) {
-          sendAppsScriptEmail({
-            type: 'forgot',
-            email: found.email,
-            name: found.name,
-            userId: found.userId,
-            pin: found.pin,
-            companyName: db.settings.companySupportName
-          });
-        }
         logSupportOrForgotMessage({
           name: found.name,
           mobile: found.mobile,
@@ -9428,7 +9503,23 @@
           message: `रजिस्टर्ड ईमेल (${maskEmail(found.email)}) पर पासवर्ड भेजने का अनुरोध`
         });
         status.className = 'status-box alert-success';
-        status.textContent = '✔ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') में आपका पासवर्ड भेज रहे हैं। कृपया अपना ईमेल जांचें।';
+        status.textContent = '⏳ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') में पासवर्ड भेजा जा रहा है...';
+        sendAppsScriptEmail({
+          type: 'forgot',
+          email: found.email,
+          name: found.name,
+          userId: found.userId,
+          pin: found.pin,
+          companyName: db.settings.companySupportName
+        }).then(mailRes => {
+          if (mailRes && mailRes.sent) {
+            status.className = 'status-box alert-success';
+            status.textContent = '✔ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') पर पासवर्ड भेज दिया गया है! कृपया इनबॉक्स / स्पैम फ़ोल्डर जांचें।';
+          } else {
+            status.className = 'status-box alert-danger';
+            status.textContent = '⚠️ ईमेल भेजने में समस्या आई (' + ((mailRes && mailRes.reason) || 'त्रुटि') + ') — आपका अनुरोध एडमिन डैशबोर्ड पर दर्ज है, कृपया WhatsApp करें।';
+          }
+        });
       });
 
       // Global Delegated Click Listener (Sidebar, Jump, Accordions, Table Actions, CSV, Print)
@@ -10054,20 +10145,28 @@
 
         resBox.classList.remove('hidden');
         if (email) {
-          if (db.settings && db.settings.emailScriptUrl) {
-            sendAppsScriptEmail({
-              type: 'forgot',
-              email,
-              name: reg.name,
-              userId: reg.userId || reg.mobile,
-              pin: reg.pin,
-              companyName: db.settings.companySupportName
-            });
-          }
           resBox.className = 'bn-alert-attended mt-12';
           resBox.innerHTML =
-            `📧 <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) में आपका पासवर्ड भेज रहे हैं।</strong><br>` +
-            `<span class="muted-note" style="color:#166534;">कृपया कुछ देर में अपना ईमेल इनबॉक्स / स्पैम फ़ोल्डर जांचें या पासवर्ड मिलने पर लॉगिन करें। (संदेश एडमिन डैशबोर्ड पर भी दर्ज हो गया है)</span>`;
+            `⏳ <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) पर पासवर्ड भेजा जा रहा है...</strong>`;
+          sendAppsScriptEmail({
+            type: 'forgot',
+            email,
+            name: reg.name,
+            userId: reg.userId || reg.mobile,
+            pin: reg.pin,
+            companyName: db.settings.companySupportName
+          }).then(mailRes => {
+            if (mailRes && mailRes.sent) {
+              resBox.className = 'bn-alert-attended mt-12';
+              resBox.innerHTML =
+                `📧 <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) में आपका पासवर्ड भेज दिया गया है।</strong><br>` +
+                `<span class="muted-note" style="color:#166534;">कृपया अपना ईमेल इनबॉक्स / स्पैम फ़ोल्डर जांचें या पासवर्ड मिलने पर लॉगिन करें।</span>`;
+            } else {
+              resBox.className = 'bn-alert-absent mt-12';
+              resBox.innerHTML =
+                `⚠️ <strong>ईमेल तुरंत नहीं जा सका (${esc((mailRes && mailRes.reason) || 'त्रुटि')})</strong> — आपका पासवर्ड अनुरोध एडमिन डैशबोर्ड पर दर्ज हो गया है, कृपया नीचे WhatsApp से संपर्क करें।`;
+            }
+          });
         } else {
           const supportName = (db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM';
           const waNo = (db.settings && db.settings.whatsappNumber) || '919111999801';
@@ -10139,15 +10238,23 @@
           return;
         }
         const replyMsg = ($('pdReplyMessage')?.value || '').trim();
-        if (db.settings && db.settings.emailScriptUrl && party) {
+        const isHttp = /^https?:$/i.test(window.location.protocol);
+        const hasCustomScript = !!(db.settings && db.settings.emailScriptUrl);
+        if (isHttp || hasCustomScript) {
           sendAppsScriptEmail({
             type: 'forgot',
             email: toEmail,
-            name: party.name,
-            userId: party.userId,
-            pin: party.pin,
-            companyName: db.settings.companySupportName,
+            name: (party && party.name) || h.name || 'सदस्य',
+            userId: (party && party.userId) || h.userId || '',
+            pin: (party && party.pin) || '',
+            companyName: db.settings?.companySupportName,
             customMessage: replyMsg
+          }).then(mailRes => {
+            if (mailRes && mailRes.sent) {
+              showToast('✔ Brevo से ईमेल सफलतापूर्वक भेजा गया (' + toEmail + ')।');
+            } else {
+              showToast('⚠️ ईमेल नहीं जा सका: ' + ((mailRes && mailRes.reason) || 'त्रुटि'), 4500);
+            }
           });
         } else {
           window.open(
@@ -10160,7 +10267,7 @@
         renderAdminDashInbox();
         openPartyDetailModal(activePartyHelpId);
         flashScreen('edit');
-        showToast('✔ ईमेल भेजने की प्रक्रिया शुरू की गई (' + toEmail + ')।');
+        showToast('ईमेल भेजने की प्रक्रिया शुरू की गई (' + toEmail + ')।');
       });
 
       $('pdToggleStatusBtn')?.addEventListener('click', () => {

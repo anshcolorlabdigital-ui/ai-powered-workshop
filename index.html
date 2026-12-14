@@ -1992,8 +1992,8 @@
                 <input id="setCompanyTagline" type="text" placeholder="अब घंटों का काम होगा सिर्फ One Click में!" />
               </div>
               <div class="form-group">
-                <label for="setEmailScriptUrl">फ्री ईमेल स्क्रिप्ट URL (Google Apps Script)</label>
-                <input id="setEmailScriptUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+                <label for="setEmailScriptUrl">कस्टम ईमेल रिले URL (वैकल्पिक — खाली छोड़ें तो लाइव पर Vercel Brevo `/api/send-email` चलेगा)</label>
+                <input id="setEmailScriptUrl" type="text" placeholder="खाली छोड़ें (ऑटो /api/send-email) या https://..." />
               </div>
               <div class="form-group checkbox-inline">
                 <input id="setSendWelcomeEmail" type="checkbox" checked />
@@ -2001,6 +2001,14 @@
               </div>
               <div class="table-actions mt-12">
                 <button type="submit" class="bk-cta-btn navy-solid">💾 कंपनी प्रोफाइल व सेटिंग्स सेव करें</button>
+              </div>
+              <div class="credentials-create-box mt-12">
+                <div class="cred-box-title">📧 Brevo लाइव ईमेल टेस्ट करें (/api/send-email)</div>
+                <div class="lookup-inline-form">
+                  <input id="testBrevoEmailInput" type="email" placeholder="टेस्ट ईमेल लिखें (जैसे: anshcolorlab.digital@gmail.com)" />
+                  <button id="testBrevoEmailBtn" type="button" class="btn btn-primary btn-sm">📨 टेस्ट ईमेल भेजें</button>
+                </div>
+                <div id="testBrevoEmailResult" class="muted-note mt-8"></div>
               </div>
             </form>
           </div>
@@ -2566,7 +2574,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261214m"></script>
+  <script src="portal.js?v=20261214n"></script>
 </body>
 
 </html>
