@@ -1898,7 +1898,7 @@
 
     const restItems = [
       { view: 'software', ico: '💰', label: 'सॉफ्टवेयर एवं कीमत', cls: '' },
-      { view: 'workshops', ico: '📅', label: 'वर्कशॉप व मास्टर क्लास', cls: '' },
+      { view: 'workshops', ico: '📅', label: 'आगामी वर्कशॉप', cls: '' },
       { view: 'add-user', ico: '➕', label: 'नए सदस्य जोड़ें', cls: '' },
       { view: 'help', ico: '❓', label: 'सहायता / अनुरोध / सुझाव', cls: '' },
       { view: 'attendance', ico: '📍', label: 'उपस्थिति (लोकेशन सहित)', cls: '' },
