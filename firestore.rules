@@ -36,9 +36,11 @@ service cloud.firestore {
     // - Only Admin can delete records
     match /registrations/{regId} {
       allow read: if true;
-      allow create: if request.resource.data.name is string
+      allow create: if isAdmin() || (
+        request.resource.data.name is string
         && request.resource.data.name.size() >= 2
-        && hasValidMobile(request.resource.data);
+        && hasValidMobile(request.resource.data)
+      );
       allow update: if isAdmin() || (
         // Self-service limited to attendance check-in, PIN/profile update, or token payment submission
         request.resource.data.mobile == resource.data.mobile
@@ -52,8 +54,10 @@ service cloud.firestore {
     // - Public/User can submit & view status of their own submitted request
     // - Only Admin can update status/reply or delete
     match /helpRequests/{helpId} {
-      allow create: if request.resource.data.name is string
-        && request.resource.data.message is string;
+      allow create: if isAdmin() || (
+        request.resource.data.name is string
+        && request.resource.data.message is string
+      );
       allow read: if true;
       allow update, delete: if isAdmin();
     }
@@ -62,9 +66,11 @@ service cloud.firestore {
     // - Public/Registered user can submit booking (Pending Approval) and check duplicate status
     // - Only Admin can approve, modify, or delete financial bookings
     match /tokenBookings/{tbId} {
-      allow create: if hasValidMobile(request.resource.data)
+      allow create: if isAdmin() || (
+        hasValidMobile(request.resource.data)
         && request.resource.data.tokenAmount is number
-        && request.resource.data.tokenAmount > 0;
+        && request.resource.data.tokenAmount > 0
+      );
       allow read: if true;
       allow update, delete: if isAdmin();
     }
@@ -72,8 +78,10 @@ service cloud.firestore {
     // 5. UNIFIED MEMBER MASTER & FOLLOW-UP HISTORY
     match /members/{memberId} {
       allow read: if true;
-      allow create: if request.resource.data.name is string
-        && hasValidMobile(request.resource.data);
+      allow create: if isAdmin() || (
+        request.resource.data.name is string
+        && hasValidMobile(request.resource.data)
+      );
       allow update: if isAdmin() || (
         request.resource.data.mobile == resource.data.mobile
         && request.resource.data.diff(resource.data).affectedKeys()

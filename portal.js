@@ -1221,6 +1221,7 @@
   let _cloudAuth = null;
   let _cloudPushTimer = null;
   let _isApplyingCloudPull = false;
+  const _cloudKnownIds = {};
 
   const FIREBASE_WEB_CONFIG = {
     apiKey: 'AIzaSyC4hq2I9IDfMr4Bm_ER3Ii2sFmCxcojgpA',
@@ -1304,7 +1305,12 @@
         try {
           const snap = await _cloudFs.collection(col).get();
           const docs = [];
-          snap.forEach(doc => docs.push(Object.assign({ id: doc.id }, doc.data())));
+          const idSet = new Set();
+          snap.forEach(doc => {
+            idSet.add(doc.id);
+            docs.push(Object.assign({ id: doc.id }, doc.data()));
+          });
+          _cloudKnownIds[col] = idSet;
           if (docs.length) {
             db[col] = mergeCloudDocsById(db[col], docs);
           }
@@ -1347,27 +1353,54 @@
         }, { merge: true });
       }
 
+      let syncedRegsCnt = 0;
       for (let c = 0; c < targetCols.length; c++) {
         const col = targetCols[c];
         const items = Array.isArray(db[col]) ? db[col] : [];
+        const curIds = new Set(items.filter(x => x && x.id).map(x => String(x.id)));
+
+        // Propagate deletions to Firestore when signed in as Admin
+        if (isFbAdmin && _cloudKnownIds[col] && _cloudKnownIds[col].size) {
+          const toDel = Array.from(_cloudKnownIds[col]).filter(oldId => !curIds.has(oldId));
+          for (let dIdx = 0; dIdx < toDel.length; dIdx += 350) {
+            const delBatch = _cloudFs.batch();
+            toDel.slice(dIdx, dIdx + 350).forEach(did => {
+              delBatch.delete(_cloudFs.collection(col).doc(String(did)));
+            });
+            try {
+              await delBatch.commit();
+              toDel.slice(dIdx, dIdx + 350).forEach(did => _cloudKnownIds[col].delete(did));
+            } catch (delErr) {}
+          }
+        }
+
+        if (!_cloudKnownIds[col]) _cloudKnownIds[col] = new Set();
         for (let i = 0; i < items.length; i += 350) {
           const batch = _cloudFs.batch();
           const slice = items.slice(i, i + 350);
+          let batchCount = 0;
           slice.forEach(item => {
             if (!item || !item.id) return;
             const ref = _cloudFs.collection(col).doc(String(item.id));
             batch.set(ref, JSON.parse(JSON.stringify(item)), { merge: true });
+            batchCount++;
           });
+          if (!batchCount) continue;
           try {
             await batch.commit();
+            slice.forEach(item => { if (item && item.id) _cloudKnownIds[col].add(String(item.id)); });
+            if (col === 'registrations') syncedRegsCnt += batchCount;
           } catch (batchErr) {
-            if (!isFbAdmin) {
-              for (let j = 0; j < slice.length; j++) {
-                const it = slice[j];
-                if (!it || !it.id) continue;
-                try {
-                  await _cloudFs.collection(col).doc(String(it.id)).set(JSON.parse(JSON.stringify(it)), { merge: true });
-                } catch (singleErr) {}
+            // Fallback per-document so one restricted row never blocks an entire collection!
+            for (let j = 0; j < slice.length; j++) {
+              const it = slice[j];
+              if (!it || !it.id) continue;
+              try {
+                await _cloudFs.collection(col).doc(String(it.id)).set(JSON.parse(JSON.stringify(it)), { merge: true });
+                _cloudKnownIds[col].add(String(it.id));
+                if (col === 'registrations') syncedRegsCnt++;
+              } catch (singleErr) {
+                console.warn('Cloud skip doc', col, it.id, singleErr && singleErr.message);
               }
             }
           }
@@ -1375,7 +1408,9 @@
       }
       _cloudSyncState = isFbAdmin ? 'synced' : 'public_synced';
       updateCloudSyncBadges(isFbAdmin ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Synced', 'badge-green');
-      if (showFeedback) showToast('✔ डेटा Firebase क्लाउड पर सफलतापूर्वक सेव हो गया!');
+      if (showFeedback) {
+        showToast(`✔ क्लाउड सिंक सफल! (${syncedRegsCnt} रजिस्ट्रेशन, ${(db.members || []).length} मेंबर, ${(db.workshops || []).length} वर्कशॉप)`);
+      }
       return true;
     } catch (e) {
       updateCloudSyncBadges('⚠️ Cloud Auth आवश्यक (Local Safe)', 'badge-amber');
