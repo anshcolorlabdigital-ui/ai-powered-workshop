@@ -9,8 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261214l" />
+    rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="styles.css?v=20261214q" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -23,14 +23,9 @@
 </head>
 
 <body class="theme-guest">
-  <!-- Mobile Top Bar -->
+  <!-- Mobile Top Bar (Drawer Menu only for Admin / Dealer) -->
   <div class="mobile-topbar">
     <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Menu">☰ मेनू</button>
-    <span class="mobile-brand">AI POWER ALBUM</span>
-    <div style="display:flex;align-items:center;gap:6px;">
-      <span id="mobileSessionBadge" class="role-badge-pill">पब्लिक</span>
-      <button id="mobileTopAuthBtn" class="mobile-auth-pill hidden" type="button" data-trigger="headerAuthBtn">🔐 लॉगिन करें</button>
-    </div>
   </div>
 
   <!-- Fixed Left Sidebar (Always stays fixed even on long reports) -->
@@ -208,13 +203,6 @@
           <button id="headerAuthBtn" class="hero-auth-prominent" type="button">🔐 लॉगिन करें</button>
           <span id="headerLoggedUserPill" class="logged-user-pill hidden"></span>
         </div>
-
-        <div class="hero-center-share">
-          <button id="copyClientLinkBtn" class="hero-link-btn" type="button">🔗 क्लाइंट लिंक कॉपी करें</button>
-          <button id="shareClientWhatsappBtn" class="hero-link-btn hero-link-wa" type="button">💬 WhatsApp शेयर</button>
-        </div>
-
-        <div class="hero-topbar-spacer" aria-hidden="true"></div>
       </div>
       <!-- Top Horizontal Navigation Menu for Public Mode & End User Mode -->
       <nav id="topRoleNavBar" class="top-role-nav hidden" aria-label="पब्लिक व यूज़र नेविगेशन"></nav>
@@ -420,7 +408,7 @@
         <div class="theme-card registration-panel" style="max-width:740px;">
           <div class="card-header-bar">
             <h3>ऑनलाइन रजिस्ट्रेशन फॉर्म</h3>
-            <span class="badge badge-blue">निःशुल्क सीट बुकिंग</span>
+            <button id="refreshRegFormBtn" type="button" class="btn btn-sm btn-outline-blue" title="फॉर्म का भरा हुआ डेटा क्लियर करें">🔄 रिफ्रेश करें</button>
           </div>
 
           <form id="clientRegistrationForm" class="styled-form">
@@ -2106,7 +2094,7 @@
           <div class="theme-card">
             <div class="card-header-bar">
               <h3>🔐 पोर्टल लॉगिन (एडमिन / डीलर / एंड यूज़र)</h3>
-              <span class="badge badge-blue">रोल के अनुसार थीम</span>
+              <button id="refreshLoginFormBtn" type="button" class="btn btn-sm btn-outline-blue" title="लॉगिन फॉर्म का भरा डेटा साफ़ करें">🔄 रिफ्रेश करें</button>
             </div>
             <div class="subtabs-bar" id="loginModeTabs">
               <button class="subtab-btn active" data-ltab="portal" type="button">👤 एंड यूज़र / डीलर लॉगिन</button>
@@ -2194,8 +2182,9 @@
         <button class="modal-close" data-close-modal="passModal" type="button">✕</button>
       </div>
       <div id="passModalBody" class="modal-body"></div>
-      <div class="modal-footer">
-        <button id="passWhatsappBtn" class="btn btn-success" type="button">💬 व्हाट्सएप शेयर</button>
+      <div class="modal-footer epass-footer">
+        <button id="passWhatsappBtn" class="btn btn-success" type="button">💬 अपने व्हाट्सएप में रजिस्ट्रेशन पास शेयर करें (QR इमेज)</button>
+        <button id="passDownloadImgBtn" class="btn btn-outline-blue" type="button">🖼️ पास इमेज डाउनलोड (QR)</button>
         <button id="passPrintBtn" class="btn btn-primary" type="button">🖨️ प्रिंट करें</button>
       </div>
     </div>
@@ -2583,7 +2572,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261214n"></script>
+  <script src="portal.js?v=20261214q"></script>
 </body>
 
 </html>

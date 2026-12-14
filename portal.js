@@ -3417,6 +3417,544 @@
       showToast('✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।');
     }
 
+    // ==================== PURE-JS QR CODE GENERATOR (ISO/IEC 18004, V1–V8 Level L) ====================
+    const QR_V_SPEC = [
+      null,
+      { size: 21, dataBytes: 19, ecc: 7, blocks: [19], align: [] },
+      { size: 25, dataBytes: 34, ecc: 10, blocks: [34], align: [6, 18] },
+      { size: 29, dataBytes: 55, ecc: 15, blocks: [55], align: [6, 22] },
+      { size: 33, dataBytes: 80, ecc: 20, blocks: [80], align: [6, 26] },
+      { size: 37, dataBytes: 108, ecc: 26, blocks: [108], align: [6, 30] },
+      { size: 41, dataBytes: 136, ecc: 18, blocks: [68, 68], align: [6, 34] },
+      { size: 45, dataBytes: 156, ecc: 20, blocks: [78, 78], align: [6, 22, 38] },
+      { size: 49, dataBytes: 194, ecc: 24, blocks: [97, 97], align: [6, 24, 42] }
+    ];
+
+    const QR_GF_EXP = new Uint8Array(512);
+    const QR_GF_LOG = new Uint8Array(256);
+    (function initQrGf() {
+      let v = 1;
+      for (let i = 0; i < 255; i++) {
+        QR_GF_EXP[i] = v;
+        QR_GF_LOG[v] = i;
+        v <<= 1;
+        if (v & 256) v ^= 0x11d;
+      }
+      for (let i = 255; i < 512; i++) QR_GF_EXP[i] = QR_GF_EXP[i - 255];
+    })();
+
+    function qrGfMul(a, b) {
+      return a === 0 || b === 0 ? 0 : QR_GF_EXP[QR_GF_LOG[a] + QR_GF_LOG[b]];
+    }
+
+    function qrRsRemainder(dataBytes, eccLen) {
+      let gen = [1];
+      for (let i = 0; i < eccLen; i++) {
+        const next = new Array(gen.length + 1).fill(0);
+        const factor = QR_GF_EXP[i];
+        for (let j = 0; j < gen.length; j++) {
+          next[j] ^= gen[j];
+          next[j + 1] ^= qrGfMul(gen[j], factor);
+        }
+        gen = next;
+      }
+      const res = new Array(eccLen).fill(0);
+      for (let i = 0; i < dataBytes.length; i++) {
+        const lead = dataBytes[i] ^ res[0];
+        for (let j = 0; j < eccLen - 1; j++) res[j] = res[j + 1];
+        res[eccLen - 1] = 0;
+        for (let j = 0; j < eccLen; j++) res[j] ^= qrGfMul(gen[j + 1], lead);
+      }
+      return res;
+    }
+
+    function qrFormatBits(maskIdx) {
+      const data = (1 << 3) | (maskIdx & 7); // EC Level L = 01
+      let rem = data << 10;
+      for (let b = 14; b >= 10; b--) {
+        if ((rem >>> b) & 1) rem ^= 0x537 << (b - 10);
+      }
+      return ((data << 10) | rem) ^ 0x5412;
+    }
+
+    function qrVersionBits(ver) {
+      let rem = ver << 12;
+      for (let b = 17; b >= 12; b--) {
+        if ((rem >>> b) & 1) rem ^= 0x1f25 << (b - 12);
+      }
+      return (ver << 12) | rem;
+    }
+
+    function buildQrMatrix(text) {
+      const utf8 = typeof TextEncoder !== 'undefined'
+        ? Array.from(new TextEncoder().encode(String(text || '')))
+        : Array.from(String(text || '')).map(c => c.charCodeAt(0) & 0xff);
+
+      let ver = 8;
+      for (let v = 1; v <= 8; v++) {
+        if (utf8.length + 2 <= QR_V_SPEC[v].dataBytes) {
+          ver = v;
+          break;
+        }
+      }
+      const spec = QR_V_SPEC[ver];
+      const payload = utf8.slice(0, spec.dataBytes - 2);
+
+      // Bitstream: Byte mode (0100), 8-bit count, payload bytes, terminator, pad bytes
+      const bits = [];
+      const pushBits = (val, n) => {
+        for (let i = n - 1; i >= 0; i--) bits.push((val >>> i) & 1);
+      };
+      pushBits(4, 4);
+      pushBits(payload.length, 8);
+      payload.forEach(b => pushBits(b, 8));
+      const maxBits = spec.dataBytes * 8;
+      pushBits(0, Math.min(4, maxBits - bits.length));
+      while (bits.length % 8 !== 0) bits.push(0);
+      let padToggle = 0;
+      while (bits.length < maxBits) {
+        pushBits(padToggle % 2 === 0 ? 0xec : 0x11, 8);
+        padToggle++;
+      }
+
+      const codewords = [];
+      for (let i = 0; i < bits.length; i += 8) {
+        let byte = 0;
+        for (let j = 0; j < 8; j++) byte = (byte << 1) | bits[i + j];
+        codewords.push(byte);
+      }
+
+      // Split into RS blocks & interleave
+      const dataBlocks = [];
+      const eccBlocks = [];
+      let offset = 0;
+      spec.blocks.forEach(bLen => {
+        const chunk = codewords.slice(offset, offset + bLen);
+        offset += bLen;
+        dataBlocks.push(chunk);
+        eccBlocks.push(qrRsRemainder(chunk, spec.ecc));
+      });
+      const finalBytes = [];
+      const maxDataLen = Math.max(...spec.blocks);
+      for (let i = 0; i < maxDataLen; i++) {
+        dataBlocks.forEach(b => { if (i < b.length) finalBytes.push(b[i]); });
+      }
+      for (let i = 0; i < spec.ecc; i++) {
+        eccBlocks.forEach(e => finalBytes.push(e[i]));
+      }
+
+      const n = spec.size;
+      const mat = Array.from({ length: n }, () => new Array(n).fill(0));
+      const isFunc = Array.from({ length: n }, () => new Array(n).fill(false));
+      const setFunc = (r, c, val) => {
+        if (r >= 0 && r < n && c >= 0 && c < n) {
+          mat[r][c] = val ? 1 : 0;
+          isFunc[r][c] = true;
+        }
+      };
+
+      const drawFinder = (topR, leftC) => {
+        for (let dr = -1; dr <= 7; dr++) {
+          for (let dc = -1; dc <= 7; dc++) {
+            const rr = topR + dr;
+            const cc = leftC + dc;
+            if (rr < 0 || rr >= n || cc < 0 || cc >= n) continue;
+            const dark = dr >= 0 && dr <= 6 && dc >= 0 && dc <= 6 && (
+              dr === 0 || dr === 6 || dc === 0 || dc === 6 ||
+              (dr >= 2 && dr <= 4 && dc >= 2 && dc <= 4)
+            );
+            setFunc(rr, cc, dark);
+          }
+        }
+      };
+      drawFinder(0, 0);
+      drawFinder(0, n - 7);
+      drawFinder(n - 7, 0);
+
+      for (let i = 8; i < n - 8; i++) {
+        setFunc(6, i, i % 2 === 0);
+        setFunc(i, 6, i % 2 === 0);
+      }
+
+      const centers = spec.align;
+      for (let i = 0; i < centers.length; i++) {
+        for (let j = 0; j < centers.length; j++) {
+          const cr = centers[i];
+          const cc = centers[j];
+          if (isFunc[cr][cc] && !(cr === 6 || cc === 6)) continue;
+          if ((i === 0 && j === 0) || (i === 0 && j === centers.length - 1) || (i === centers.length - 1 && j === 0)) continue;
+          for (let dr = -2; dr <= 2; dr++) {
+            for (let dc = -2; dc <= 2; dc++) {
+              const dark = Math.max(Math.abs(dr), Math.abs(dc)) !== 1;
+              setFunc(cr + dr, cc + dc, dark);
+            }
+          }
+        }
+      }
+
+      // Reserve format areas + dark module
+      setFunc(n - 8, 8, true);
+      for (let i = 0; i < 9; i++) {
+        if (i !== 6) {
+          setFunc(8, i, false);
+          setFunc(i, 8, false);
+        }
+      }
+      for (let i = 0; i < 8; i++) {
+        setFunc(8, n - 1 - i, false);
+        if (i < 7) setFunc(n - 1 - i, 8, false);
+      }
+      if (ver >= 7) {
+        const vBits = qrVersionBits(ver);
+        for (let i = 0; i < 18; i++) {
+          const bit = (vBits >>> i) & 1;
+          const a = Math.floor(i / 3);
+          const b = n - 11 + (i % 3);
+          setFunc(a, b, bit);
+          setFunc(b, a, bit);
+        }
+      }
+
+      // Place data bits in zig-zag
+      const bitStream = [];
+      finalBytes.forEach(byte => {
+        for (let b = 7; b >= 0; b--) bitStream.push((byte >>> b) & 1);
+      });
+      let bitIdx = 0;
+      let dirUp = true;
+      for (let right = n - 1; right >= 1; right -= 2) {
+        if (right === 6) right = 5;
+        for (let step = 0; step < n; step++) {
+          const r = dirUp ? n - 1 - step : step;
+          for (let lr = 0; lr < 2; lr++) {
+            const c = right - lr;
+            if (!isFunc[r][c]) {
+              mat[r][c] = bitIdx < bitStream.length ? bitStream[bitIdx++] : 0;
+            }
+          }
+        }
+        dirUp = !dirUp;
+      }
+
+      const maskFn = [
+        (r, c) => (r + c) % 2 === 0,
+        (r) => r % 2 === 0,
+        (r, c) => c % 3 === 0,
+        (r, c) => (r + c) % 3 === 0,
+        (r, c) => (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0,
+        (r, c) => ((r * c) % 2) + ((r * c) % 3) === 0,
+        (r, c) => (((r * c) % 2) + ((r * c) % 3)) % 2 === 0,
+        (r, c) => (((r + c) % 2) + ((r * c) % 3)) % 2 === 0
+      ];
+
+      const applyFormat = (grid, maskId) => {
+        const fmt = qrFormatBits(maskId);
+        for (let i = 0; i < 15; i++) {
+          const bit = (fmt >>> i) & 1;
+          if (i < 6) grid[i][8] = bit;
+          else if (i < 8) grid[i + 1][8] = bit;
+          else grid[n - 15 + i][8] = bit;
+
+          if (i < 8) grid[8][n - 1 - i] = bit;
+          else if (i < 9) grid[8][15 - i] = bit;
+          else grid[8][14 - i] = bit;
+        }
+      };
+
+      const scoreGrid = grid => {
+        let pen = 0;
+        for (let r = 0; r < n; r++) {
+          let run = 1;
+          for (let c = 1; c < n; c++) {
+            if (grid[r][c] === grid[r][c - 1]) run++;
+            else {
+              if (run >= 5) pen += run - 2;
+              run = 1;
+            }
+          }
+          if (run >= 5) pen += run - 2;
+        }
+        for (let c = 0; c < n; c++) {
+          let run = 1;
+          for (let r = 1; r < n; r++) {
+            if (grid[r][c] === grid[r - 1][c]) run++;
+            else {
+              if (run >= 5) pen += run - 2;
+              run = 1;
+            }
+          }
+          if (run >= 5) pen += run - 2;
+        }
+        for (let r = 0; r < n - 1; r++) {
+          for (let c = 0; c < n - 1; c++) {
+            const v = grid[r][c];
+            if (v === grid[r][c + 1] && v === grid[r + 1][c] && v === grid[r + 1][c + 1]) pen += 3;
+          }
+        }
+        return pen;
+      };
+
+      let bestMask = 0;
+      let bestPen = Infinity;
+      let bestMat = null;
+      for (let m = 0; m < 8; m++) {
+        const test = mat.map((row, r) =>
+          row.map((val, c) => (isFunc[r][c] ? val : val ^ (maskFn[m](r, c) ? 1 : 0)))
+        );
+        applyFormat(test, m);
+        const p = scoreGrid(test);
+        if (p < bestPen) {
+          bestPen = p;
+          bestMask = m;
+          bestMat = test;
+        }
+      }
+      return bestMat;
+    }
+
+    function drawQrToCanvas(canvas, text, sizePx, quietModules) {
+      if (!canvas) return null;
+      const mat = buildQrMatrix(text);
+      const n = mat.length;
+      const q = quietModules !== undefined ? quietModules : 3;
+      const totalModules = n + q * 2;
+      const px = sizePx || 180;
+      const cell = Math.max(2, Math.floor(px / totalModules));
+      const actualSize = cell * totalModules;
+      canvas.width = actualSize;
+      canvas.height = actualSize;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, actualSize, actualSize);
+      ctx.fillStyle = '#0f172a';
+      for (let r = 0; r < n; r++) {
+        for (let c = 0; c < n; c++) {
+          if (mat[r][c]) {
+            ctx.fillRect((c + q) * cell, (r + q) * cell, cell, cell);
+          }
+        }
+      }
+      return mat;
+    }
+
+    function getRegistrationQrPayload(reg, ws) {
+      const cleanName = String((reg && reg.name) || '')
+        .replace(/[^\x20-\x7E]/g, ' ')
+        .trim()
+        .slice(0, 22);
+      const mob = String((reg && reg.mobile) || '').trim();
+      const pin = String((reg && reg.pin) || '').trim();
+      const wsId = String((reg && reg.workshopId) || '').trim();
+      const dt = String((reg && reg.date) || (ws && ws.date) || '').trim();
+      return `SD-ALBUM|ID:${reg.id}|MOB:${mob}|PIN:${pin}|WS:${wsId}|DT:${dt}${cleanName ? '|N:' + cleanName : ''}`;
+    }
+
+    function generateEpassPng(reg) {
+      if (!reg) return Promise.resolve(null);
+      const ws = getWorkshopById(reg.workshopId);
+      const qrText = getRegistrationQrPayload(reg, ws);
+
+      const canvas = document.createElement('canvas');
+      const W = 920;
+      const H = 560;
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return Promise.resolve(null);
+
+      // Card background & outer border
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(18, 18, W - 36, H - 36);
+      ctx.strokeStyle = '#113b94';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 18, W - 36, H - 36);
+
+      // Top Header Banner
+      const grad = ctx.createLinearGradient(18, 18, W - 18, 118);
+      grad.addColorStop(0, '#0f2c73');
+      grad.addColorStop(1, '#1d4ed8');
+      ctx.fillStyle = grad;
+      ctx.fillRect(18, 18, W - 36, 98);
+
+      ctx.fillStyle = '#facc15';
+      ctx.font = 'bold 14px Poppins, Arial, sans-serif';
+      ctx.fillText('OFFICIAL WORKSHOP & MASTER CLASS ENTRY PASS', 42, 46);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 28px "Noto Sans Devanagari", Poppins, Arial, sans-serif';
+      ctx.fillText('AI POWER ALBUM — रजिस्ट्रेशन ई-पास', 42, 82);
+
+      ctx.fillStyle = '#dbeafe';
+      ctx.font = '600 14px "Noto Sans Devanagari", Poppins, Arial, sans-serif';
+      ctx.fillText(String((db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM'), 42, 105);
+
+      // Right Pass ID Pill inside header
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(W - 210, 38, 168, 46);
+      ctx.fillStyle = '#113b94';
+      ctx.font = 'bold 13px Arial, sans-serif';
+      ctx.fillText('PASS ID:', W - 196, 56);
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText(String(reg.id || ''), W - 196, 77);
+
+      // Left Details Column
+      let y = 152;
+      const drawRow = (lbl, val, boldVal, col) => {
+        ctx.fillStyle = '#475569';
+        ctx.font = 'bold 15px "Noto Sans Devanagari", Arial, sans-serif';
+        ctx.fillText(lbl, 42, y);
+        ctx.fillStyle = col || '#0f172a';
+        ctx.font = (boldVal ? 'bold ' : '') + '16px "Noto Sans Devanagari", Arial, sans-serif';
+        const txt = String(val || '-');
+        ctx.fillText(txt.length > 46 ? txt.slice(0, 44) + '…' : txt, 195, y);
+        y += 31;
+      };
+
+      const statusText = reg.purchased ? 'सॉफ्टवेयर खरीदा' : reg.status === 'Attended' ? 'उपस्थित (Present)' : 'पंजीकृत (Confirmed)';
+      drawRow('सदस्य नाम:', reg.name + (reg.studio ? ' (' + reg.studio + ')' : ''), true, '#113b94');
+      drawRow('मोबाइल नंबर:', reg.mobile, true);
+      if (reg.businessType) drawRow('व्यवसाय टाइप:', reg.businessType, false);
+      drawRow('शहर / पता:', (reg.address ? reg.address + ', ' : '') + (reg.clientCity || ''), false);
+      drawRow('प्रोग्राम श्रेणी:', modeHindi(ws || reg), true, '#b91c1c');
+      drawRow('शीर्षक:', ws ? ws.title : reg.city, true);
+      drawRow('स्थान / शहर:', (reg.city || '') + (ws && ws.venue ? ' — ' + ws.venue : ''), false);
+      drawRow('दिनांक व समय:', `${fmtDateIN(reg.date)} (${getHindiDayName(reg.date)}) · ${reg.time}`, true, '#15803d');
+      drawRow('पास स्थिति:', statusText, true, '#0369a1');
+      drawRow('इंचार्ज संपर्क:', ws ? `${ws.organizerName} (${ws.contactNo})` : String((db.settings && db.settings.whatsappNumber) || ''), false);
+
+      // Bottom Sky-Blue Credentials Strip
+      ctx.fillStyle = '#e0f2fe';
+      ctx.fillRect(38, H - 94, 560, 56);
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(38, H - 94, 560, 56);
+      ctx.fillStyle = '#0c4a6e';
+      ctx.font = 'bold 15px "Noto Sans Devanagari", Arial, sans-serif';
+      ctx.fillText(`🔐 पोर्टल User ID: ${reg.userId}     |     4-अंक PIN: ${reg.pin}`, 56, H - 60);
+
+      // Right QR Box
+      const qrBoxX = W - 285;
+      const qrBoxY = 142;
+      const qrBoxW = 242;
+      const qrBoxH = 310;
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH);
+      ctx.strokeStyle = '#113b94';
+      ctx.lineWidth = 2.5;
+      ctx.strokeRect(qrBoxX, qrBoxY, qrBoxW, qrBoxH);
+
+      const qrCanvas = document.createElement('canvas');
+      drawQrToCanvas(qrCanvas, qrText, 210, 3);
+      const qrDrawSize = 204;
+      ctx.drawImage(qrCanvas, qrBoxX + (qrBoxW - qrDrawSize) / 2, qrBoxY + 14, qrDrawSize, qrDrawSize);
+
+      ctx.fillStyle = '#113b94';
+      ctx.font = 'bold 15px "Noto Sans Devanagari", Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('हॉल एंट्री / अटेंडेंस QR पास', qrBoxX + qrBoxW / 2, qrBoxY + 242);
+      ctx.fillStyle = '#c92a2a';
+      ctx.font = 'bold 13px Arial, sans-serif';
+      ctx.fillText(`${reg.id} · ${reg.mobile}`, qrBoxX + qrBoxW / 2, qrBoxY + 266);
+      ctx.fillStyle = '#475569';
+      ctx.font = '12px "Noto Sans Devanagari", Arial, sans-serif';
+      ctx.fillText('प्रवेश के समय गेट पर दिखाएं', qrBoxX + qrBoxW / 2, qrBoxY + 290);
+      ctx.textAlign = 'left';
+
+      const dataUrl = canvas.toDataURL('image/png');
+      const filename = `AI-Power-Album-Pass-${reg.id}.png`;
+      return new Promise(resolve => {
+        if (canvas.toBlob) {
+          canvas.toBlob(blob => resolve({ blob, dataUrl, filename }), 'image/png');
+        } else {
+          resolve({ blob: null, dataUrl, filename });
+        }
+      });
+    }
+
+    function downloadPassPngFile(dataUrl, filename) {
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    }
+
+    async function handleShareOrDownloadPass(regId, mode) {
+      const reg = db.registrations.find(r => r.id === regId);
+      if (!reg) return;
+      const ws = getWorkshopById(reg.workshopId);
+      const imgObj = await generateEpassPng(reg);
+      if (!imgObj) return;
+
+      const statusEl = $('passShareStatusBox');
+      const waText =
+        `AI POWER ALBUM रजिस्ट्रेशन ई-पास (${reg.id})\n` +
+        `नाम: ${reg.name}\n` +
+        `User ID: ${reg.userId} | PIN: ${reg.pin}\n` +
+        `कार्यक्रम: ${ws ? ws.title : reg.city}\n` +
+        `दिनांक व समय: ${fmtDateIN(reg.date)} (${reg.time})\n` +
+        `स्थान: ${ws ? ws.venue + ', ' + ws.city : reg.city}`;
+
+      if (mode === 'download') {
+        downloadPassPngFile(imgObj.dataUrl, imgObj.filename);
+        if (statusEl) {
+          statusEl.classList.remove('hidden');
+          statusEl.innerHTML =
+            `✔ QR कोड सहित ई-पास इमेज (<strong>${esc(imgObj.filename)}</strong>) डाउनलोड हो गई है!` +
+            `<img src="${imgObj.dataUrl}" alt="Generated QR E-Pass" class="epass-share-thumb" />`;
+        }
+        showToast('✔ QR कोड सहित ई-पास इमेज डाउनलोड हो गई!');
+        return;
+      }
+
+      // Mode = whatsapp: try native image file share first (Mobile), fallback to download + clipboard copy + wa.me (Desktop)
+      if (imgObj.blob && typeof File !== 'undefined' && navigator.share && navigator.canShare) {
+        try {
+          const pngFile = new File([imgObj.blob], imgObj.filename, { type: 'image/png' });
+          if (navigator.canShare({ files: [pngFile] })) {
+            await navigator.share({
+              files: [pngFile],
+              title: `AI POWER ALBUM Pass (${reg.id})`,
+              text: waText
+            });
+            if (statusEl) {
+              statusEl.classList.remove('hidden');
+              statusEl.innerHTML =
+                `✔ पास इमेज (QR सहित) शेयर शीट में खुल गई है!` +
+                `<img src="${imgObj.dataUrl}" alt="Generated QR E-Pass" class="epass-share-thumb" />`;
+            }
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+
+      downloadPassPngFile(imgObj.dataUrl, imgObj.filename);
+      let copiedClip = false;
+      if (imgObj.blob && navigator.clipboard && navigator.clipboard.write && typeof ClipboardItem !== 'undefined') {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': imgObj.blob })]);
+          copiedClip = true;
+        } catch (e) {
+          // Clipboard image write unsupported in some contexts
+        }
+      }
+      window.open('https://wa.me/91' + reg.mobile + '?text=' + encodeURIComponent(waText), '_blank');
+      if (statusEl) {
+        statusEl.classList.remove('hidden');
+        statusEl.innerHTML =
+          `✔ <strong>QR कोड सहित पास इमेज जनरेट व डाउनलोड हो गई है (${esc(imgObj.filename)})</strong>${copiedClip ? ' व क्लिपबोर्ड पर कॉपी भी हो गई है' : ''}!<br>` +
+          `<span class="muted-note" style="color:#166534;">अब खुले हुए WhatsApp चैट में यह इमेज 📎 Attach${copiedClip ? ' या Paste (Ctrl+V)' : ''} करके सीधे भेज दें।</span>` +
+          `<img src="${imgObj.dataUrl}" alt="Generated QR E-Pass" class="epass-share-thumb" />`;
+      }
+      showToast('✔ QR पास इमेज डाउनलोड हो गई — WhatsApp में Attach करके शेयर करें!');
+    }
+
     function renderLastSuccessCreds() {
       const box = $('regLastSuccessCreds');
       if (!box) return;
@@ -3430,22 +3968,32 @@
       box.classList.remove('hidden');
       box.innerHTML = `
       <div class="creds-success-head">✔ आपका रजिस्ट्रेशन सफलतापूर्वक कन्फर्म हो गया है!</div>
-      <div class="creds-grid-mini">
-        <div><strong>नाम:</strong> ${esc(reg.name)}</div>
-        <div><strong>रजिस्ट्रेशन ID:</strong> ${esc(reg.id)}</div>
-        <div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>
-        <div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>
-        <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
-        <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
-        <div><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</div>
-        ${reg.address ? `<div><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</div>` : ''}
-        ${reg.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</div>` : ''}
+      <div class="creds-success-layout">
+        <div style="flex:1;min-width:240px;">
+          <div class="creds-grid-mini">
+            <div><strong>नाम:</strong> ${esc(reg.name)}</div>
+            <div><strong>रजिस्ट्रेशन ID:</strong> ${esc(reg.id)}</div>
+            <div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>
+            <div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>
+            <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
+            <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
+            <div><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</div>
+            ${reg.address ? `<div><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</div>` : ''}
+            ${reg.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</div>` : ''}
+          </div>
+        </div>
+        <div class="creds-mini-qr">
+          <canvas id="regSuccessQrCanvas"></canvas>
+          <div class="epass-qr-caption">QR एंट्री पास<br>${esc(reg.id)}</div>
+        </div>
       </div>
       <p class="muted-note mt-8">कृपया अपना यूज़र ID व PIN सुरक्षित रखें — लॉगिन करने व हॉल में उपस्थिति लगाने के लिए यही काम आएगा।</p>
       <div class="card-actions-row mt-8">
         <button type="button" class="btn btn-primary btn-sm" data-open-pass="${esc(reg.id)}">🎫 ई-पास कार्ड खोलें / प्रिंट करें</button>
+        <button type="button" class="btn btn-success btn-sm" data-share-pass-img="${esc(reg.id)}">💬 अपने व्हाट्सएप में रजिस्ट्रेशन पास शेयर करें (QR इमेज)</button>
       </div>
     `;
+      drawQrToCanvas($('regSuccessQrCanvas'), getRegistrationQrPayload(reg, ws), 112, 2);
     }
 
     function openPassModal(regId) {
@@ -3460,18 +4008,28 @@
           <div class="epass-title">AI POWER ALBUM — आधिकारिक एंट्री पास</div>
           <div class="epass-sub">${esc(db.settings.companySupportName)}</div>
           <hr>
-          <p><strong>पास ID:</strong> ${esc(reg.id)} | <strong>स्थिति:</strong> ${statusBadge(reg)}</p>
-          <p><strong>क्लाइंट नाम:</strong> ${esc(reg.name)} ${reg.studio ? '(' + esc(reg.studio) + ')' : ''}</p>
-          ${reg.businessType ? `<p><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</p>` : ''}
-          ${reg.address ? `<p><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</p>` : ''}
-          <p><strong>यूज़र ID:</strong> <code>${esc(reg.userId)}</code> &nbsp; | &nbsp; <strong>PIN:</strong> <code>${esc(reg.pin)}</code></p>
-          <p><strong>श्रेणी:</strong> ${esc(modeHindi(ws || reg))} — ${esc(ws ? ws.title : '')}</p>
-          <p><strong>शहर / स्थान:</strong> ${esc(reg.city)} — ${esc(ws ? ws.venue : '')}</p>
-          <p><strong>कार्यक्रम दि. व समय:</strong> ${esc(fmtDateIN(reg.date))} (${esc(getHindiDayName(reg.date))}) · ${esc(reg.time)}</p>
-          <p><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</p>
-          <p><strong>इंचार्ज संपर्क:</strong> ${esc(ws ? ws.organizerName + ' (' + ws.contactNo + ')' : db.settings.whatsappNumber)}</p>
+          <div class="epass-layout">
+            <div class="epass-details-col">
+              <p><strong>पास ID:</strong> ${esc(reg.id)} | <strong>स्थिति:</strong> ${statusBadge(reg)}</p>
+              <p><strong>क्लाइंट नाम:</strong> ${esc(reg.name)} ${reg.studio ? '(' + esc(reg.studio) + ')' : ''}</p>
+              ${reg.businessType ? `<p><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</p>` : ''}
+              ${reg.address ? `<p><strong>पता:</strong> ${esc(reg.address)} (${esc(reg.clientCity || '')})</p>` : ''}
+              <p><strong>यूज़र ID:</strong> <code>${esc(reg.userId)}</code> &nbsp; | &nbsp; <strong>PIN:</strong> <code>${esc(reg.pin)}</code></p>
+              <p><strong>श्रेणी:</strong> ${esc(modeHindi(ws || reg))} — ${esc(ws ? ws.title : '')}</p>
+              <p><strong>शहर / स्थान:</strong> ${esc(reg.city)} — ${esc(ws ? ws.venue : '')}</p>
+              <p><strong>कार्यक्रम दि. व समय:</strong> ${esc(fmtDateIN(reg.date))} (${esc(getHindiDayName(reg.date))}) · ${esc(reg.time)}</p>
+              <p><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</p>
+              <p><strong>इंचार्ज संपर्क:</strong> ${esc(ws ? ws.organizerName + ' (' + ws.contactNo + ')' : db.settings.whatsappNumber)}</p>
+            </div>
+            <div class="epass-qr-box">
+              <canvas id="epassQrCanvas" class="epass-qr-canvas"></canvas>
+              <div class="epass-qr-caption">हॉल एंट्री QR कोड<br>${esc(reg.id)}</div>
+            </div>
+          </div>
         </div>
+        <div id="passShareStatusBox" class="epass-share-status hidden"></div>
       `;
+        drawQrToCanvas($('epassQrCanvas'), getRegistrationQrPayload(reg, ws), 160, 2);
       }
       $('passModal')?.classList.remove('hidden');
     }
@@ -7897,33 +8455,6 @@
 
     function switchBackupModuleTab(tabName) {
       activeBackupTab = tabName || 'backup';
-      $('testBrevoEmailBtn')?.addEventListener('click', () => {
-        const toEmail = ($('testBrevoEmailInput')?.value || '').trim() || 'anshcolorlab.digital@gmail.com';
-        const outEl = $('testBrevoEmailResult');
-        if (outEl) {
-          outEl.style.color = '#1e3a8a';
-          outEl.textContent = '⏳ Brevo टेस्ट ईमेल भेजा जा रहा है (' + toEmail + ')...';
-        }
-        sendAppsScriptEmail({
-          type: 'test',
-          email: toEmail,
-          name: 'Admin Test',
-          userId: 'admin',
-          pin: 'TEST',
-          companyName: db.settings?.companySupportName || 'ANSH COLOR LAB'
-        }).then(res => {
-          if (!outEl) return;
-          if (res && res.sent) {
-            outEl.style.color = '#166534';
-            outEl.textContent = '✔ Brevo ईमेल सफलतापूर्वक भेजा गया! (' + toEmail + ') — कृपया इनबॉक्स/स्पैम जांचें।';
-            showToast('✔ टेस्ट ईमेल भेज दिया गया!');
-          } else {
-            outEl.style.color = '#b91c1c';
-            outEl.textContent = '❌ ईमेल नहीं भेजा जा सका: ' + ((res && res.reason) || 'अज्ञात त्रुटि');
-          }
-        });
-      });
-
       document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
         btn.classList.toggle('active', btn.getAttribute('data-bktab') === activeBackupTab);
       });
@@ -8113,6 +8644,22 @@
       $('regDate')?.addEventListener('change', () => syncRegistrationDropdowns(null));
       $('regTime')?.addEventListener('change', updateSelectedWorkshopSummary);
       $('clientRegistrationForm')?.addEventListener('submit', handleRegistrationSubmit);
+      $('refreshRegFormBtn')?.addEventListener('click', () => {
+        $('clientRegistrationForm')?.reset();
+        $('regMobileDupWarn')?.classList.add('hidden');
+        if ($('regMobileDupWarn')) $('regMobileDupWarn').innerHTML = '';
+        $('regBizOtherWrap')?.classList.add('hidden');
+        if ($('regBizOtherText')) $('regBizOtherText').value = '';
+        $('regBookNoticeBanner')?.classList.add('hidden');
+        if ($('regUserIdDisplay')) $('regUserIdDisplay').value = '';
+        if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
+        activePassRegId = null;
+        renderLastSuccessCreds();
+        syncRegSystemDate();
+        syncRegistrationView(null);
+        $('regMobile')?.focus();
+        showToast('✔ ऑनलाइन रजिस्ट्रेशन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
+      });
 
       // Help / Request Form
       $('helpSuggestionForm')?.addEventListener('submit', e => {
@@ -8166,14 +8713,11 @@
         });
       });
       $('passPrintBtn')?.addEventListener('click', () => window.print());
+      $('passDownloadImgBtn')?.addEventListener('click', () => {
+        if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'download');
+      });
       $('passWhatsappBtn')?.addEventListener('click', () => {
-        const reg = db.registrations.find(r => r.id === activePassRegId);
-        if (!reg) return;
-        const ws = getWorkshopById(reg.workshopId);
-        const txt = encodeURIComponent(
-          `AI POWER ALBUM एंट्री पास (${reg.id})\nनाम: ${reg.name}\nUser ID: ${reg.userId} | PIN: ${reg.pin}\nकार्यक्रम: ${ws ? ws.title : reg.city}\nदिनांक: ${fmtDateIN(reg.date)} (${reg.time})`
-        );
-        window.open('https://wa.me/91' + reg.mobile + '?text=' + txt, '_blank');
+        if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'whatsapp');
       });
 
       $('rescheduleForm')?.addEventListener('submit', e => {
@@ -9215,7 +9759,17 @@
         });
       });
 
-      // Login Mode Tabs & Forms
+      // Login Mode Tabs & Refresh & Forms
+      $('refreshLoginFormBtn')?.addEventListener('click', () => {
+        $('userPortalLoginForm')?.reset();
+        $('adminLoginForm')?.reset();
+        $('portalLoginError')?.classList.add('hidden');
+        $('loginErrorMsg')?.classList.add('hidden');
+        $('forgotPasswordBox')?.classList.add('hidden');
+        $('forgotEmailStatus')?.classList.add('hidden');
+        if ($('forgotEmailStatus')) $('forgotEmailStatus').textContent = '';
+        showToast('✔ लॉगिन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
+      });
       document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(btn => {
         btn.addEventListener('click', () => {
           const t = btn.getAttribute('data-ltab');
@@ -9576,6 +10130,14 @@
         const passBtn = target.closest('[data-open-pass]');
         if (passBtn) {
           openPassModal(passBtn.getAttribute('data-open-pass'));
+          return;
+        }
+
+        const sharePassImgBtn = target.closest('[data-share-pass-img]');
+        if (sharePassImgBtn) {
+          const rid = sharePassImgBtn.getAttribute('data-share-pass-img');
+          openPassModal(rid);
+          handleShareOrDownloadPass(rid, 'whatsapp');
           return;
         }
 
