@@ -727,7 +727,8 @@
         emailScriptUrl: '',
         sendWelcomeEmail: true,
         bilaspurWs101Loaded: true,
-        champaWs102Loaded: true
+        champaWs102Loaded: true,
+        sampleFutureClearedV1: true
       },
       pricing: {
         mrp: 10000,
@@ -782,197 +783,9 @@
       ],
       workshops: [
         createBilaspurWs101Workshop(),
-        createChampaWs102Workshop(),
-        {
-          id: 'WS-107',
-          categoryId: 'CAT-OFFLINE',
-          mode: 'Offline',
-          organizerType: 'Dealer',
-          organizerDealerId: 'DLR-101',
-          organizerName: 'अमित बेगराई (बिलासपुर डीलर)',
-          contactNo: '9301189261',
-          title: 'मुंगेली लाइव वेडिंग एल्बम वर्कशॉप',
-          city: 'MUNGELI (C.G.)',
-          duration: '4 घंटे',
-          venue: 'HOTEL PUNIT, NEAR VAISHNAV HOTEL CHOWK',
-          date: '2026-12-15',
-          time: '11:00 AM - 03:00 PM',
-          lat: 22.0652,
-          lng: 81.6869,
-          radiusMeters: 250,
-          capacity: 60,
-          status: 'Active'
-        },
-        {
-          id: 'WS-103',
-          categoryId: 'CAT-ONLINE',
-          mode: 'Online',
-          organizerType: 'Developer',
-          organizerName: 'ANSH COLOR LAB',
-          contactNo: '9111999804',
-          title: 'AI Color Correction & PSD Sheet Automation',
-          city: 'ONLINE (All India)',
-          duration: 'एक घंटा',
-          venue: 'Zoom Live / लिंक रजिस्टर्ड मोबाइल पर',
-          date: '2026-12-16',
-          time: '11:00 AM - 12:00 PM',
-          lat: 22.0797,
-          lng: 82.1409,
-          radiusMeters: 300,
-          capacity: 200,
-          status: 'Active'
-        },
-        {
-          id: 'WS-104',
-          categoryId: 'CAT-OFFLINE',
-          mode: 'Offline',
-          organizerType: 'Dealer',
-          organizerDealerId: 'DLR-102',
-          organizerName: 'नितिन शर्मा (रायगढ़ डीलर)',
-          contactNo: '9301189261',
-          title: 'रायगढ़ मेगा एल्बम डिजाइनिंग सेमिनार',
-          city: 'RAIGARH (C.G.)',
-          duration: '4 घंटे',
-          venue: 'HOTEL CELEBRATION POINT, STATION ROAD',
-          date: '2026-12-20',
-          time: '11:00 AM - 03:00 PM',
-          lat: 21.8974,
-          lng: 83.395,
-          radiusMeters: 250,
-          capacity: 80,
-          status: 'Active'
-        },
-        {
-          id: 'WS-105',
-          categoryId: 'CAT-OFFLINE',
-          mode: 'Offline',
-          organizerType: 'Developer',
-          organizerName: 'SD ALBUM TEAM',
-          contactNo: '9111999801',
-          title: 'रायपुर AI पावर एल्बम मास्टरक्लास',
-          city: 'RAIPUR (C.G.)',
-          duration: '4 घंटे',
-          venue: 'HOTEL BABAYLON INN, VIP ROAD',
-          date: '2026-12-27',
-          time: '11:00 AM - 03:00 PM',
-          lat: 21.2514,
-          lng: 81.6296,
-          radiusMeters: 250,
-          capacity: 100,
-          status: 'Active'
-        },
-        {
-          id: 'WS-106',
-          categoryId: 'CAT-ONLINE',
-          mode: 'Online',
-          organizerType: 'Dealer',
-          organizerDealerId: 'DLR-101',
-          organizerName: 'अमित बेगराई (बिलासपुर डीलर)',
-          contactNo: '9301189261',
-          title: 'डीलर विशेष ऑनलाइन AI एल्बम ट्रेनिंग क्लास',
-          city: 'BILASPUR / ONLINE',
-          duration: 'एक घंटा',
-          venue: 'Zoom Live लिंक (डीलर द्वारा संचालित)',
-          date: '2026-12-22',
-          time: '04:00 PM - 05:00 PM',
-          lat: 22.0797,
-          lng: 82.1409,
-          radiusMeters: 300,
-          capacity: 100,
-          status: 'Active'
-        }
+        createChampaWs102Workshop()
       ],
       registrations: [
-        {
-          id: 'REG-1001',
-          name: 'राजेश वर्मा',
-          mobile: '9826101101',
-          clientCity: 'बिलासपुर',
-          address: 'दयालबंद रोड, पुराना बस स्टैंड, बिलासपुर (छ.ग.)',
-          email: 'rajesh.studio@example.com',
-          studio: 'राजेश डिजिटल स्टूडियो',
-          businessType: 'Studio',
-          workshopId: 'WS-107',
-          mode: 'Offline',
-          city: 'MUNGELI (C.G.)',
-          date: '2026-12-15',
-          time: '11:00 AM - 03:00 PM',
-          userId: '9826101101',
-          pin: '4521',
-          status: 'Attended',
-          attendanceMethod: 'Admin Desk',
-          checkinAt: '2026-12-15T11:10:00',
-          purchased: true,
-          finalAmount: 10800,
-          payMode: 'UPI',
-          dealerId: 'DLR-101',
-          commissionAmount: 1620,
-          licenseKey: 'SD-AI-2026-8801',
-          rescheduledFrom: '',
-          note: 'फुल डेमो के बाद लाइसेंस एक्टिवेटेड',
-          regDate: '2026-12-08',
-          createdAt: '2026-12-08T10:15:00'
-        },
-        {
-          id: 'REG-1002',
-          name: 'संदीप साहू',
-          mobile: '9826101102',
-          clientCity: 'मुंगेली',
-          address: 'गोल बाजार चौक, मुंगेली (छ.ग.)',
-          email: '',
-          studio: 'साहू कलर लैब',
-          businessType: 'Studio, Album Designer',
-          workshopId: 'WS-107',
-          mode: 'Offline',
-          city: 'MUNGELI (C.G.)',
-          date: '2026-12-15',
-          time: '11:00 AM - 03:00 PM',
-          userId: '9826101102',
-          pin: '7319',
-          status: 'Absent',
-          attendanceMethod: '',
-          checkinAt: '',
-          purchased: false,
-          finalAmount: 0,
-          payMode: '',
-          dealerId: '',
-          commissionAmount: 0,
-          licenseKey: '',
-          rescheduledFrom: '',
-          note: 'री-शेड्यूल फॉलोअप के लिए कॉल करना है',
-          regDate: '2026-12-09',
-          createdAt: '2026-12-09T12:40:00'
-        },
-        {
-          id: 'REG-1003',
-          name: 'पंकज देवांगन',
-          mobile: '9826101103',
-          clientCity: 'रायगढ़',
-          address: 'स्टेशन चौक, सुभाष नगर, रायगढ़ (छ.ग.)',
-          email: 'pankaj.photo@example.com',
-          studio: 'शुभम वेडिंग फोटोग्राफी',
-          businessType: 'Freelancer',
-          workshopId: 'WS-103',
-          mode: 'Online',
-          city: 'ONLINE (All India)',
-          date: '2026-12-16',
-          time: '11:00 AM - 12:00 PM',
-          userId: '9826101103',
-          pin: '6194',
-          status: 'Registered',
-          attendanceMethod: '',
-          checkinAt: '',
-          purchased: false,
-          finalAmount: 0,
-          payMode: '',
-          dealerId: '',
-          commissionAmount: 0,
-          licenseKey: '',
-          rescheduledFrom: '',
-          note: '',
-          regDate: '2026-12-10',
-          createdAt: '2026-12-10T09:20:00'
-        },
         ...buildBilaspurWs101Registrations(),
         ...buildChampaWs102Registrations()
       ],
@@ -983,26 +796,7 @@
         { id: 'EH-4', name: 'आना-जाना / ट्रैवलिंग (Travelling)' },
         { id: 'EH-5', name: 'प्रचार, बैनर व प्रोजेक्टर (Promotion)' }
       ],
-      expenses: [
-        {
-          id: 'EXP-1',
-          workshopId: 'WS-102',
-          headId: 'EH-1',
-          amount: 4500,
-          date: '2026-12-10',
-          paidBy: 'Cash',
-          note: 'होटल पुनीत हॉल एडवांस बुकिंग'
-        },
-        {
-          id: 'EXP-2',
-          workshopId: 'WS-102',
-          headId: 'EH-2',
-          amount: 1800,
-          date: '2026-12-10',
-          paidBy: 'UPI',
-          note: 'चाय-नाश्ता व पानी एडवांस'
-        }
-      ],
+      expenses: [],
       dealers: [
         {
           id: 'DLR-101',
@@ -1334,6 +1128,30 @@
     out.ledger = Array.isArray(out.ledger) ? out.ledger.filter(Boolean) : def.ledger;
     out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
+
+    // One-time cleanup of old hardcoded dummy future workshops so fresh/mobile browsers match real data
+    if (!parsed || !parsed.settings || !parsed.settings.sampleFutureClearedV1) {
+      const dummyTitles = new Set([
+        'मुंगेली लाइव वेडिंग एल्बम वर्कशॉप',
+        'AI Color Correction & PSD Sheet Automation',
+        'रायगढ़ मेगा एल्बम डिजाइनिंग सेमिनार',
+        'रायपुर AI पावर एल्बम मास्टरक्लास',
+        'डीलर विशेष ऑनलाइन AI एल्बम ट्रेनिंग क्लास'
+      ]);
+      out.workshops = out.workshops.filter(
+        w => !dummyTitles.has(String(w.title || '').trim())
+      );
+      out.registrations = out.registrations.filter(r => !(
+        (r.id === 'REG-1001' && r.name === 'राजेश वर्मा') ||
+        (r.id === 'REG-1002' && r.name === 'संदीप साहू') ||
+        (r.id === 'REG-1003' && r.name === 'पंकज देवांगन')
+      ));
+      out.expenses = (out.expenses || []).filter(ex => !(
+        (ex.id === 'EXP-1' && ex.note === 'होटल पुनीत हॉल एडवांस बुकिंग') ||
+        (ex.id === 'EXP-2' && ex.note === 'चाय-नाश्ता व पानी एडवांस')
+      ));
+      out.settings.sampleFutureClearedV1 = true;
+    }
     if (!out.settings.upiId) out.settings.upiId = '9111999801@ybl';
     out.admins = Array.isArray(out.admins) && out.admins.length
       ? out.admins.filter(Boolean).map(a => Object.assign({}, a, {
