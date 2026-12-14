@@ -2654,7 +2654,7 @@
         ${buildMrpWithLaunchWingHtml(calc, showMrp, showLaunch)}
 
         <div class="ws-offer-special-card" style="width:100%;">
-          <div class="ws-offer-card-head" style="text-align:center;">🎁 सॉफ्टवेयर लॉन्चिंग ऑफर एवं वर्कशॉप डे स्पेशल ऑफर</div>
+          <div class="ws-offer-card-head" style="text-align:center;">${showWsOffer ? '🎁 वर्कशॉप डे स्पेशल ऑफर' : '💰 सॉफ्टवेयर लॉन्चिंग ऑफर'}</div>
           ${showWsOffer ? (calc.offerEnabled ? `
             <div style="text-align:center;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">वर्कशॉप डे ऑफर केवल उपस्थित सदस्यों हेतु</div>
             <div class="ws-offer-price-row">

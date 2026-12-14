@@ -897,11 +897,12 @@ body {
 }
 
 .ws-offer-card-head {
-  font-size: 13px;
-  font-weight: 800;
+  font-size: 21px;
+  font-weight: 900;
   color: #1e3a8a;
-  border-bottom: 1px dashed #cbd5e1;
-  padding-bottom: 4px;
+  line-height: 1.2;
+  border-bottom: 1.5px dashed #cbd5e1;
+  padding-bottom: 6px;
   margin-bottom: 6px;
 }
 
