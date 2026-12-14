@@ -914,6 +914,7 @@
   let activePassRegId = null;
   let selectedPricingWsId = 'global';
   let _lastDupPopupMobile = '';
+  let _lastPrefilledRepeatMobile = '';
   let adminInboxFilter = 'all';
   let activePartyHelpId = null;
   let lastSavedWsId = '';
@@ -2941,6 +2942,38 @@
     return db.registrations.find(r => String(r.mobile || '').trim() === clean) || null;
   }
 
+  function findRegByMobileAndWorkshop(mobile, workshopId) {
+    const clean = String(mobile || '').trim();
+    const wid = String(workshopId || '').trim();
+    if (!clean || !wid) return null;
+    return (db.registrations || []).find(
+      r => String(r.mobile || '').trim() === clean && String(r.workshopId || '').trim() === wid
+    ) || null;
+  }
+
+  function getMemberVisitStatsMap() {
+    const byKey = {};
+    (db.registrations || []).forEach(r => {
+      const k = getMemberKeyForReg(r);
+      if (!byKey[k]) byKey[k] = [];
+      byKey[k].push(r);
+    });
+    const countByKey = {};
+    const indexByRegId = {};
+    Object.keys(byKey).forEach(k => {
+      const sorted = byKey[k].slice().sort((a, b) => {
+        const da = normalizeExcelDate(a.date || a.regDate || a.createdAt) || '9999-12-31';
+        const dbd = normalizeExcelDate(b.date || b.regDate || b.createdAt) || '9999-12-31';
+        return da.localeCompare(dbd) || String(a.id || '').localeCompare(String(b.id || ''));
+      });
+      countByKey[k] = sorted.length;
+      sorted.forEach((r, idx) => {
+        indexByRegId[r.id] = idx + 1;
+      });
+    });
+    return { countByKey, indexByRegId };
+  }
+
   function findPartyByLookup(query) {
     const raw = String(query || '').trim();
     const q = raw.toLowerCase();
@@ -3033,6 +3066,36 @@
     $('dupMobilePopupModal')?.classList.remove('hidden');
   }
 
+  function prefillRepeatMemberForm(prev) {
+    if (!prev) return;
+    if ($('regName') && !($('regName').value || '').trim()) $('regName').value = prev.name || '';
+    if ($('regStudio') && !($('regStudio').value || '').trim()) $('regStudio').value = prev.studio || '';
+    if ($('regAddress') && !($('regAddress').value || '').trim()) $('regAddress').value = prev.address || '';
+    if ($('regClientCity') && !($('regClientCity').value || '').trim()) $('regClientCity').value = prev.clientCity || prev.city || '';
+    if ($('regClientState') && !$('regClientState').value) {
+      const st = prev.state || extractStateFromRecord(prev, getWorkshopById(prev.workshopId));
+      if (st && Array.from($('regClientState').options).some(o => o.value === st)) {
+        $('regClientState').value = st;
+      }
+    }
+    if ($('regEmail') && !($('regEmail').value || '').trim()) $('regEmail').value = prev.email || '';
+    if ($('regAutoPinPreview') && prev.pin) $('regAutoPinPreview').value = prev.pin;
+    if (Array.isArray(prev.businessTypes) && prev.businessTypes.length) {
+      const anyChecked = document.querySelector('.reg-biz-chk:checked');
+      if (!anyChecked) {
+        document.querySelectorAll('.reg-biz-chk').forEach(chk => {
+          if (prev.businessTypes.some(bt => bt === chk.value || (chk.value === 'Other' && bt.startsWith('Other')))) {
+            chk.checked = true;
+          }
+        });
+        if (prev.businessOther && $('regBizOtherChk')?.checked) {
+          $('regBizOtherWrap')?.classList.remove('hidden');
+          if ($('regBizOtherText')) $('regBizOtherText').value = prev.businessOther;
+        }
+      }
+    }
+  }
+
   function validateMobileLive(evt) {
     const inp = $('regMobile');
     const warn = $('regMobileDupWarn');
@@ -3042,26 +3105,43 @@
     if (inp.value !== val) inp.value = val;
     if (uidInp) uidInp.value = val || 'मोबाइल नंबर ही User ID होगा';
 
-    if (val.length < 10) _lastDupPopupMobile = '';
-    const isDup = val.length === 10 && !!findRegByMobile(val);
-    inp.classList.toggle('input-error', isDup);
+    if (val.length < 10) {
+      _lastDupPopupMobile = '';
+      _lastPrefilledRepeatMobile = '';
+    }
+    const wsId = $('regTime')?.value || '';
+    const existingMember = val.length === 10 ? findRegByMobile(val) : null;
+    const isSameWsDup = !!(existingMember && wsId && findRegByMobileAndWorkshop(val, wsId));
+    const isRepeatNewWs = !!(existingMember && !isSameWsDup);
+
+    if (isRepeatNewWs && _lastPrefilledRepeatMobile !== val) {
+      _lastPrefilledRepeatMobile = val;
+      prefillRepeatMemberForm(existingMember);
+    }
+
+    inp.classList.toggle('input-error', isSameWsDup);
     if (warn) {
-      if (isDup) {
-        warn.textContent = '⚠️ चेतावनी: आपका मोबाइल नंबर ऑलरेडी रजिस्टर्ड है! कृपया दूसरे नंबर का उपयोग करें।';
+      if (isSameWsDup) {
+        warn.className = 'inline-dup-warn';
+        warn.textContent = '⚠️ चेतावनी: आपका यह मोबाइल नंबर इसी वर्कशॉप में ऑलरेडी रजिस्टर्ड है! कृपया दूसरी वर्कशॉप या नया नंबर चुनें।';
+        warn.classList.remove('hidden');
+      } else if (isRepeatNewWs) {
+        warn.className = 'inline-dup-warn is-repeat-info';
+        warn.textContent = `🔁 रिपीट मेंबर (${existingMember.name}): आप पहले से पोर्टल में पंजीकृत हैं! नई वर्कशॉप के लिए आपका विवरण व पुराना PIN अपने आप भर दिया गया है।`;
         warn.classList.remove('hidden');
       } else {
+        warn.className = 'inline-dup-warn hidden';
         warn.textContent = '';
-        warn.classList.add('hidden');
       }
     }
-    if (isDup && evt && (evt.type === 'input' || evt.type === 'blur' || evt.type === 'change')) {
+    if (isSameWsDup && evt && (evt.type === 'input' || evt.type === 'blur' || evt.type === 'change')) {
       if (_lastDupPopupMobile !== val || evt.type === 'blur') {
         _lastDupPopupMobile = val;
         inp.blur();
         openDupMobileModal(val);
       }
     }
-    return isDup;
+    return isSameWsDup;
   }
 
   function syncRegSystemDate() {
@@ -3230,10 +3310,12 @@
         return;
       }
 
-      if (findRegByMobile(mobile)) {
-        validateMobileLive();
+      const prevMember = findRegByMobile(mobile);
+      const wsIdForCheck = $('regTime')?.value;
+      if (findRegByMobileAndWorkshop(mobile, wsIdForCheck)) {
+        validateMobileLive({ type: 'change' });
         openDupMobileModal(mobile);
-        showToast('⚠️ आपका मोबाइल नंबर ऑलरेडी रजिस्टर्ड है!', 4500);
+        showToast('⚠️ आपका मोबाइल नंबर इस वर्कशॉप में पहले से ही रजिस्टर्ड है!', 4500);
         return;
       }
 
@@ -3273,7 +3355,7 @@
         date: ws.date,
         time: ws.time,
         userId: mobile,
-        pin: pinRaw,
+        pin: (prevMember && prevMember.pin) ? prevMember.pin : pinRaw,
         status: 'Registered',
         attendanceMethod: '',
         checkinAt: '',
@@ -4205,15 +4287,23 @@
     /* ==========================================================================
        MODALS: RESCHEDULE & SOFTWARE PURCHASE
        ========================================================================== */
-    function openRescheduleModal(regId) {
+    function openRescheduleModal(regId, defaultActionMode) {
       const reg = db.registrations.find(r => r.id === regId);
       if (!reg) return;
       $('reschedRegId').value = reg.id;
       $('reschedClientInfo').textContent = reg.name + ' (' + reg.mobile + ') — वर्तमान: ' + reg.city + ' ' + fmtDateIN(reg.date);
       const sel = $('reschedTargetWs');
-      sel.innerHTML = sortedWorkshops(db.workshops.filter(w => isWsUpcoming(w) && w.id !== reg.workshopId))
-        .map(w => `<option value="${esc(w.id)}">${esc(fmtDateIN(w.date))} · ${esc(w.city)} (${esc(modeHindi(w.mode))})</option>`)
-        .join('');
+      const otherList = sortedWorkshops(db.workshops.filter(w => w.id !== reg.workshopId));
+      const sortedOther = otherList.filter(w => isWsUpcoming(w)).concat(otherList.filter(w => !isWsUpcoming(w)));
+      sel.innerHTML = sortedOther.length
+        ? sortedOther
+          .map(w => {
+            const already = !!findRegByMobileAndWorkshop(reg.mobile, w.id);
+            return `<option value="${esc(w.id)}">${esc(fmtDateIN(w.date))} · ${esc(w.city)} (${esc(modeHindi(w.mode))})${already ? ' [पहले से दर्ज]' : ''}</option>`;
+          })
+          .join('')
+        : '<option value="">कोई अन्य वर्कशॉप उपलब्ध नहीं</option>';
+      setSelectedRadio('reschedActionMode', defaultActionMode || 'repeat');
       $('reschedNote').value = '';
       $('rescheduleModal')?.classList.remove('hidden');
     }
@@ -5931,7 +6021,10 @@
     }
 
     function getFilteredWorkshopReportRows() {
+      const visitStats = getMemberVisitStatsMap();
       return getWorkshopReportScopedRows().filter(r => {
+        const mk = getMemberKeyForReg(r);
+        const vCnt = visitStats.countByKey[mk] || 1;
         if (wrSubTab === 'present') return r.status === 'Attended';
         if (wrSubTab === 'absent') return r.status === 'Absent';
         if (wrSubTab === 'purchased') return !!r.purchased;
@@ -5940,6 +6033,8 @@
         if (wrSubTab === 'installed') return !!r.purchased && !!r.softwareInstalled;
         if (wrSubTab === 'not_installed') return !!r.purchased && !r.softwareInstalled;
         if (wrSubTab === 'present_not_bought') return r.status === 'Attended' && !r.purchased;
+        if (wrSubTab === 'repeat') return vCnt > 1;
+        if (wrSubTab === 'first_visit') return vCnt === 1;
         if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
         return true;
       });
@@ -6042,6 +6137,7 @@
         btn.classList.toggle('active', btn.getAttribute('data-wrtab') === wrSubTab);
       });
 
+      const visitStats = getMemberVisitStatsMap();
       const fuCountByKey = {};
       (db.followups || []).forEach(f => {
         const fk = String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '');
@@ -6105,6 +6201,8 @@
 
                 const memberKey = getMemberKeyForReg(r);
                 const fuCount = fuCountByKey[memberKey] || 0;
+                const visitTot = visitStats.countByKey[memberKey] || 1;
+                const visitNo = visitStats.indexByRegId[r.id] || 1;
 
                 return `<tr>
                   <td class="td-left">
@@ -6114,7 +6212,7 @@
                   </td>
                   <td>
                     <div style="font-weight:700;color:#0f172a;">${esc(String(r.name || '-').toUpperCase())}</div>
-                    <div style="font-size:10.5px;color:#64748b;">${esc(r.workshopId || 'Direct')} · ${esc(fmtDateIN(r.date || r.regDate))}</div>
+                    <div style="font-size:10.5px;color:#64748b;">${esc(r.workshopId || 'Direct')} · ${esc(fmtDateIN(r.date || r.regDate))}${visitTot > 1 ? ` <span class="badge badge-blue" style="font-size:9.5px;padding:1px 5px;">🔁 ${visitNo}/${visitTot}</span>` : ''}</div>
                   </td>
                   <td style="font-weight:700;color:#0f172a;">${esc(r.mobile || '-')}</td>
                   <td style="font-size:11.5px;font-weight:700;color:#1e293b;">${esc(String(r.businessType || '-').toUpperCase())}</td>
@@ -6298,12 +6396,13 @@
             <div class="fu-shell-card">
               <div class="fu-head-banner">
                 <div>
-                  <div style="font-size:17px;font-weight:800;color:#0f172a;">${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}</div>
+                  <div style="font-size:17px;font-weight:800;color:#0f172a;">${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}</div>
                   <div style="font-size:12.5px;color:#334155;font-weight:700;margin-top:2px;">
                     📱 ${esc(g.mobile || '-')} · 📍 ${esc(g.city)} (${esc(g.state)})${g.businessType ? ' · 💼 ' + esc(g.businessType) : ''}
                   </div>
                 </div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नए बैच में जोड़ें (Repeat)</button>` : ''}
                   ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
                   ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
                   ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
@@ -7463,7 +7562,7 @@
             filtered.forEach(item => db.registrations.push(item));
           } else {
             filtered.forEach(item => {
-              const idx = db.registrations.findIndex(x => (item.id && x.id === item.id) || (item.mobile && x.mobile === item.mobile));
+              const idx = db.registrations.findIndex(x => (item.id && x.id === item.id) || (item.mobile && x.mobile === item.mobile && String(x.workshopId || '') === String(item.workshopId || '')));
               if (idx >= 0) db.registrations[idx] = Object.assign({}, db.registrations[idx], item, { pin: db.registrations[idx].pin || item.pin });
               else db.registrations.push(item);
             });
@@ -7556,7 +7655,7 @@
             bounds,
             mode,
             'registrations',
-            (cur, inc) => (inc.id && cur.id === inc.id) || (inc.mobile && cur.mobile === inc.mobile)
+            (cur, inc) => (inc.id && cur.id === inc.id) || (inc.mobile && cur.mobile === inc.mobile && String(cur.workshopId || '') === String(inc.workshopId || ''))
           );
           return filtered.length;
         }
@@ -9101,14 +9200,27 @@
         else if ($('regBizOtherText')) $('regBizOtherText').value = '';
       });
       $('regMode')?.addEventListener('change', () => syncRegistrationDropdowns(null));
-      $('regWorkshopCity')?.addEventListener('change', () => syncRegistrationDropdowns(null));
-      $('regDate')?.addEventListener('change', () => syncRegistrationDropdowns(null));
-      $('regTime')?.addEventListener('change', updateSelectedWorkshopSummary);
+      $('regWorkshopCity')?.addEventListener('change', () => {
+        syncRegistrationDropdowns(null);
+        validateMobileLive();
+      });
+      $('regDate')?.addEventListener('change', () => {
+        syncRegistrationDropdowns(null);
+        validateMobileLive();
+      });
+      $('regTime')?.addEventListener('change', () => {
+        updateSelectedWorkshopSummary();
+        validateMobileLive();
+      });
       $('clientRegistrationForm')?.addEventListener('submit', handleRegistrationSubmit);
       $('refreshRegFormBtn')?.addEventListener('click', () => {
         $('clientRegistrationForm')?.reset();
-        $('regMobileDupWarn')?.classList.add('hidden');
-        if ($('regMobileDupWarn')) $('regMobileDupWarn').innerHTML = '';
+        _lastDupPopupMobile = '';
+        _lastPrefilledRepeatMobile = '';
+        if ($('regMobileDupWarn')) {
+          $('regMobileDupWarn').className = 'inline-dup-warn hidden';
+          $('regMobileDupWarn').innerHTML = '';
+        }
         $('regBizOtherWrap')?.classList.add('hidden');
         if ($('regBizOtherText')) $('regBizOtherText').value = '';
         $('regBookNoticeBanner')?.classList.add('hidden');
@@ -9186,6 +9298,58 @@
         const reg = db.registrations.find(r => r.id === $('reschedRegId').value);
         const targetWs = getWorkshopById($('reschedTargetWs').value);
         if (!reg || !targetWs) return;
+        const actionMode = getSelectedRadio('reschedActionMode') || 'repeat';
+        const noteText = ($('reschedNote')?.value || '').trim();
+
+        if (actionMode === 'repeat') {
+          if (findRegByMobileAndWorkshop(reg.mobile, targetWs.id)) {
+            showToast('⚠️ यह मेंबर पहले से इस चयनित वर्कशॉप (' + targetWs.city + ') में दर्ज है।', 4000);
+            return;
+          }
+          const repeatRec = {
+            id: nextId('REG', db.registrations),
+            name: reg.name || '',
+            mobile: reg.mobile || '',
+            clientCity: reg.clientCity || '',
+            state: reg.state || '',
+            address: reg.address || '',
+            email: reg.email || '',
+            studio: reg.studio || '',
+            businessType: reg.businessType || '',
+            businessTypes: reg.businessTypes ? reg.businessTypes.slice() : [],
+            businessOther: reg.businessOther || '',
+            workshopId: targetWs.id,
+            categoryId: targetWs.categoryId || (getWorkshopCategory(targetWs)?.id || ''),
+            mode: targetWs.mode,
+            city: targetWs.city,
+            date: targetWs.date,
+            time: targetWs.time,
+            userId: reg.userId || reg.mobile,
+            pin: reg.pin || gen4DigitPin(),
+            status: 'Registered',
+            attendanceMethod: '',
+            checkinAt: '',
+            purchased: false,
+            softwareInstalled: false,
+            finalAmount: 0,
+            payMode: '',
+            dealerId: reg.dealerId || (session && session.role === 'Dealer' ? session.id : ''),
+            commissionAmount: 0,
+            licenseKey: '',
+            rescheduledFrom: '',
+            note: noteText || ('रिपीट मेंबर (' + reg.city + ' के बाद नया बैच)'),
+            regDate: getTodayIsoLocal(),
+            createdAt: new Date().toISOString()
+          };
+          db.registrations.push(repeatRec);
+          saveDB();
+          $('rescheduleModal')?.classList.add('hidden');
+          renderCurrentView();
+          flashScreen('save');
+          showToast('✔ मेंबर को नए बैच (' + targetWs.city + ') में Repeat Visit के रूप में जोड़ दिया गया!');
+          return;
+        }
+
         reg.rescheduledFrom = reg.city + ' (' + fmtDateIN(reg.date) + ')';
         reg.workshopId = targetWs.id;
         reg.mode = targetWs.mode;
@@ -9193,10 +9357,11 @@
         reg.date = targetWs.date;
         reg.time = targetWs.time;
         reg.status = 'Rescheduled';
-        reg.note = ($('reschedNote')?.value || '').trim();
+        reg.note = noteText;
         saveDB();
         $('rescheduleModal')?.classList.add('hidden');
         renderCurrentView();
+        flashScreen('edit');
         showToast('✔ क्लाइंट को नई वर्कशॉप में सफलतापूर्वक शिफ्ट किया गया।');
       });
 
@@ -11224,6 +11389,12 @@
           return;
         }
 
+        const openRepeatBtn = target.closest('[data-open-repeat]');
+        if (openRepeatBtn) {
+          openRescheduleModal(openRepeatBtn.getAttribute('data-open-repeat'), 'repeat');
+          return;
+        }
+
         const openFuBtn = target.closest('[data-open-followup]');
         if (openFuBtn) {
           selectedFollowupMemberKey = openFuBtn.getAttribute('data-open-followup') || '';
@@ -11436,6 +11607,12 @@
           validateMobileLive();
           $('regMobile').focus();
         }
+      });
+
+      $('dupPickOtherWsBtn')?.addEventListener('click', () => {
+        $('dupMobilePopupModal')?.classList.add('hidden');
+        $('regWorkshopCity')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        $('regWorkshopCity')?.focus();
       });
 
       $('dupGoLoginBtn')?.addEventListener('click', () => {
