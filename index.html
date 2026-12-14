@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261214v" />
+  <link rel="stylesheet" href="styles.css?v=20261214w" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -366,10 +366,10 @@
       <section id="view-workshops" class="view-section">
         <div class="view-header-bar">
           <div>
-            <h2 class="section-red-heading left-align">वर्कशॉप व मास्टर क्लास (दिनांक के अनुसार सूची)</h2>
-            <p class="muted-text">नीचे आगामी एवं पूर्ण हो चुके <strong>वर्कशॉप</strong> और <strong>मास्टर क्लास</strong> दिए गए हैं — किसी भी आगामी बैच पर क्लिक करके रजिस्ट्रेशन करें।</p>
+            <h2 id="wsViewHeading" class="section-red-heading left-align">आगामी वर्कशॉप</h2>
+            <p id="wsViewSubtext" class="muted-text">नीचे आगामी वर्कशॉप दिए गए हैं — किसी भी आगामी बैच पर क्लिक करके निःशुल्क रजिस्ट्रेशन करें।</p>
           </div>
-          <div class="filter-pills">
+          <div id="wsViewFilterControls" class="filter-pills">
             <div id="wsTimelineFilterPills" class="filter-pills" style="gap:6px;">
               <button class="pill-btn active" data-ws-timeline="upcoming" type="button">📅 आगामी / चालू (<span id="wsCountUpcoming">0</span>)</button>
               <button class="pill-btn" data-ws-timeline="past" type="button">✅ पूर्ण / पुराने वर्कशॉप (<span id="wsCountPast">0</span>)</button>
@@ -2574,7 +2574,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261214v"></script>
+  <script src="portal.js?v=20261214w"></script>
 </body>
 
 </html>

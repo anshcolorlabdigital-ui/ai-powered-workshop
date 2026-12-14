@@ -2750,86 +2750,106 @@
      WORKSHOPS STRIP LIST (#view-workshops - Date-Sorted Full-Width Rows)
      ========================================================================== */
   function renderWorkshopsView() {
-    const enabledCats = (db.categories || [])
-      .filter(c => c.enabled !== false)
-      .slice()
-      .sort((a, b) => (a.mode === 'Offline' ? 0 : 1) - (b.mode === 'Offline' ? 0 : 1));
-    const pillsWrap = $('wsCategoryFilterPills');
-    if (pillsWrap) {
-      if (wsListFilter !== 'all' && !enabledCats.some(c => c.id === wsListFilter)) {
-        wsListFilter = 'all';
-      }
-      pillsWrap.innerHTML =
-        `<button class="pill-btn ${wsListFilter === 'all' ? 'active' : ''}" data-ws-filter="all" type="button">सभी</button>` +
-        enabledCats
-          .map(
-            c =>
-              `<button class="pill-btn ${wsListFilter === c.id ? 'active' : ''}" data-ws-filter="${esc(c.id)}" type="button">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</button>`
-          )
-          .join('');
+    const isPublicOrUser = !session || session.role === 'End User';
+    const filterControls = $('wsViewFilterControls');
+    if (filterControls) filterControls.classList.toggle('hidden', isPublicOrUser);
+
+    if ($('wsViewHeading')) {
+      $('wsViewHeading').textContent = isPublicOrUser
+        ? 'आगामी वर्कशॉप'
+        : 'वर्कशॉप व मास्टर क्लास (दिनांक के अनुसार सूची)';
+    }
+    if ($('wsViewSubtext')) {
+      $('wsViewSubtext').innerHTML = isPublicOrUser
+        ? 'नीचे आगामी वर्कशॉप दिए गए हैं — किसी भी आगामी बैच पर क्लिक करके निःशुल्क रजिस्ट्रेशन करें।'
+        : 'नीचे आगामी एवं पूर्ण हो चुके <strong>वर्कशॉप</strong> और <strong>मास्टर क्लास</strong> दिए गए हैं — किसी भी आगामी बैच पर क्लिक करके रजिस्ट्रेशन करें।';
     }
 
     const catAllowedAll = sortedWorkshops(db.workshops).filter(w => isWorkshopAllowedByCategory(w));
     const upcomingWs = catAllowedAll.filter(w => isWsFutureOrToday(w));
     const pastWs = catAllowedAll.filter(w => !isWsFutureOrToday(w)).slice().reverse();
 
-    if ($('wsCountUpcoming')) $('wsCountUpcoming').textContent = upcomingWs.length;
-    if ($('wsCountPast')) $('wsCountPast').textContent = pastWs.length;
-    if ($('wsCountAll')) $('wsCountAll').textContent = catAllowedAll.length;
-    document.querySelectorAll('#wsTimelineFilterPills [data-ws-timeline]').forEach(btn => {
-      btn.classList.toggle('active', btn.getAttribute('data-ws-timeline') === wsTimelineFilter);
-    });
+    let list = upcomingWs;
 
-    const allowedWorkshops =
-      wsTimelineFilter === 'past'
-        ? pastWs
-        : wsTimelineFilter === 'all'
-          ? upcomingWs.concat(pastWs)
-          : upcomingWs;
+    if (!isPublicOrUser) {
+      const enabledCats = (db.categories || [])
+        .filter(c => c.enabled !== false)
+        .slice()
+        .sort((a, b) => (a.mode === 'Offline' ? 0 : 1) - (b.mode === 'Offline' ? 0 : 1));
+      const pillsWrap = $('wsCategoryFilterPills');
+      if (pillsWrap) {
+        if (wsListFilter !== 'all' && !enabledCats.some(c => c.id === wsListFilter)) {
+          wsListFilter = 'all';
+        }
+        pillsWrap.innerHTML =
+          `<button class="pill-btn ${wsListFilter === 'all' ? 'active' : ''}" data-ws-filter="all" type="button">सभी</button>` +
+          enabledCats
+            .map(
+              c =>
+                `<button class="pill-btn ${wsListFilter === c.id ? 'active' : ''}" data-ws-filter="${esc(c.id)}" type="button">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</button>`
+            )
+            .join('');
+      }
 
-    const citySel = $('wsCityFilter');
-    const cities = Array.from(new Set(allowedWorkshops.map(w => w.city).filter(Boolean)));
-    if (citySel) {
-      const prev = citySel.value || 'all';
-      citySel.innerHTML =
-        '<option value="all">सभी शहर</option>' +
-        cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
-      if (cities.includes(prev) || prev === 'all') citySel.value = prev;
-    }
-
-    const orgSel = $('wsOrganizerFilter');
-    if (orgSel) {
-      const prevOrg = orgSel.value || 'all';
-      const dealerOpts = (db.dealers || []).map(d => `<option value="dealer:${esc(d.id)}">डीलर: ${esc(d.name)}</option>`).join('');
-      orgSel.innerHTML =
-        '<option value="all">सभी आयोजक (डेवलपर व डीलर)</option>' +
-        '<option value="Developer">डेवलपर द्वारा (सिंगल)</option>' +
-        '<option value="Dealer">सभी डीलर द्वारा</option>' +
-        dealerOpts;
-      if (Array.from(orgSel.options).some(o => o.value === prevOrg)) orgSel.value = prevOrg;
-    }
-    const chosenOrg = orgSel ? orgSel.value : 'all';
-    const chosenCity = citySel ? citySel.value : 'all';
-    let list = allowedWorkshops;
-    if (wsListFilter !== 'all') {
-      list = list.filter(w => {
-        const wCat = getWorkshopCategory(w);
-        return wCat && wCat.id === wsListFilter;
+      if ($('wsCountUpcoming')) $('wsCountUpcoming').textContent = upcomingWs.length;
+      if ($('wsCountPast')) $('wsCountPast').textContent = pastWs.length;
+      if ($('wsCountAll')) $('wsCountAll').textContent = catAllowedAll.length;
+      document.querySelectorAll('#wsTimelineFilterPills [data-ws-timeline]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-ws-timeline') === wsTimelineFilter);
       });
+
+      const allowedWorkshops =
+        wsTimelineFilter === 'past'
+          ? pastWs
+          : wsTimelineFilter === 'all'
+            ? upcomingWs.concat(pastWs)
+            : upcomingWs;
+
+      const citySel = $('wsCityFilter');
+      const cities = Array.from(new Set(allowedWorkshops.map(w => w.city).filter(Boolean)));
+      if (citySel) {
+        const prev = citySel.value || 'all';
+        citySel.innerHTML =
+          '<option value="all">सभी शहर</option>' +
+          cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        if (cities.includes(prev) || prev === 'all') citySel.value = prev;
+      }
+
+      const orgSel = $('wsOrganizerFilter');
+      if (orgSel) {
+        const prevOrg = orgSel.value || 'all';
+        const dealerOpts = (db.dealers || []).map(d => `<option value="dealer:${esc(d.id)}">डीलर: ${esc(d.name)}</option>`).join('');
+        orgSel.innerHTML =
+          '<option value="all">सभी आयोजक (डेवलपर व डीलर)</option>' +
+          '<option value="Developer">डेवलपर द्वारा (सिंगल)</option>' +
+          '<option value="Dealer">सभी डीलर द्वारा</option>' +
+          dealerOpts;
+        if (Array.from(orgSel.options).some(o => o.value === prevOrg)) orgSel.value = prevOrg;
+      }
+      const chosenOrg = orgSel ? orgSel.value : 'all';
+      const chosenCity = citySel ? citySel.value : 'all';
+      list = allowedWorkshops;
+      if (wsListFilter !== 'all') {
+        list = list.filter(w => {
+          const wCat = getWorkshopCategory(w);
+          return wCat && wCat.id === wsListFilter;
+        });
+      }
+      if (chosenOrg === 'Developer' || chosenOrg === 'Dealer') {
+        list = list.filter(w => w.organizerType === chosenOrg);
+      } else if (chosenOrg.startsWith('dealer:')) {
+        const dId = chosenOrg.slice(7);
+        list = list.filter(w => w.organizerType === 'Dealer' && w.organizerDealerId === dId);
+      }
+      if (chosenCity !== 'all') list = list.filter(w => w.city === chosenCity);
     }
-    if (chosenOrg === 'Developer' || chosenOrg === 'Dealer') {
-      list = list.filter(w => w.organizerType === chosenOrg);
-    } else if (chosenOrg.startsWith('dealer:')) {
-      const dId = chosenOrg.slice(7);
-      list = list.filter(w => w.organizerType === 'Dealer' && w.organizerDealerId === dId);
-    }
-    if (chosenCity !== 'all') list = list.filter(w => w.city === chosenCity);
 
     const wrap = $('workshopsGrid');
     if (!wrap) return;
     if (!list.length) {
-      wrap.innerHTML =
-        wsTimelineFilter === 'past'
+      wrap.innerHTML = isPublicOrUser
+        ? '<div class="theme-card"><p class="muted-note">अभी कोई आगामी वर्कशॉप उपलब्ध नहीं है।</p></div>'
+        : wsTimelineFilter === 'past'
           ? '<div class="theme-card"><p class="muted-note">चयनित फिल्टर में कोई पूर्ण या पुराना वर्कशॉप / मास्टर क्लास उपलब्ध नहीं है।</p></div>'
           : '<div class="theme-card"><p class="muted-note">चयनित फिल्टर में कोई आगामी वर्कशॉप या मास्टर क्लास उपलब्ध नहीं है।</p></div>';
       return;
