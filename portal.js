@@ -48,51 +48,78 @@
     login: 'public'
   };
 
+  const PERM_GROUPS = [
+    { id: 'dashboard', icon: '🏠', label: 'डैशबोर्ड (Dashboard)' },
+    { id: 'registration', icon: '📝', label: 'ऑनलाइन रजिस्ट्रेशन' },
+    { id: 'software', icon: '💰', label: 'सॉफ्टवेयर एवं कीमत' },
+    { id: 'workshops', icon: '📅', label: 'आगामी वर्कशॉप' },
+    { id: 'add_user', icon: '➕', label: 'नए सदस्य जोड़ें' },
+    { id: 'help', icon: '❓', label: 'सहायता / अनुरोध / सुझाव' },
+    { id: 'attendance', icon: '📍', label: 'उपस्थिति (लोकेशन सहित)' },
+    { id: 'transaction', icon: '💳', label: 'ट्रांज़ैक्शन' },
+    { id: 'master', icon: '🛠️', label: 'मास्टर सेटअप' },
+    { id: 'report', icon: '📊', label: 'रिपोर्ट' },
+    { id: 'user_portal', icon: '👤', label: 'मेरा पोर्टल व डीलर' },
+    { id: 'backup', icon: '⚙️', label: 'बैकअप व सेटिंग्स' }
+  ];
+
   const PERMISSION_ROWS = [
-    { key: 'view_dashboard', label: 'डैशबोर्ड (Dashboard)' },
-    { key: 'view_software', label: 'सॉफ्टवेयर जानकारी व कीमत (Software & Price)' },
-    { key: 'view_workshops', label: 'वर्कशॉप व मास्टर क्लास सूची (Workshop & Master Class)' },
-    { key: 'view_registration', label: 'ऑनलाइन रजिस्ट्रेशन फॉर्म (Registration Form)' },
-    { key: 'view_add_user', label: 'नया सदस्य जोड़ें / एडमिन द्वारा बुकिंग' },
-    { key: 'view_help', label: 'सहायता / अनुरोध / सुझाव' },
-    { key: 'view_attendance', label: 'उपस्थिति / Geo Check-in (Attendance)' },
-    { key: 'view_tx_sale', label: 'लेनदेन: सॉफ्टवेयर सेल (Sale)' },
-    { key: 'view_tx_received', label: 'लेनदेन: प्राप्त/भुगतान राशि (Money Received/Paid)' },
-    { key: 'view_tx_expense', label: 'लेनदेन: वर्कशॉप खर्च (Expense Entry)' },
-    { key: 'view_tx_staff', label: 'लेनदेन: स्टाफ सैलरी/पेमेंट (Staff Payment)' },
-    { key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर (ऑन/ऑफ)' },
-    { key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
-    { key: 'view_m_exphead', label: 'मास्टर: खर्च शीर्षक (Expense Head)' },
-    { key: 'view_m_price', label: 'मास्टर: प्राइस व ऑफर मास्टर' },
-    { key: 'view_m_dealer', label: 'मास्टर: डीलर मास्टर' },
-    { key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
-    { key: 'view_m_partner', label: 'मास्टर: प्रमोटर व प्रॉफिट शेयर' },
-    { key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
-    { key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर' },
-    { key: 'view_m_member', label: 'मास्टर: मेंबर मास्टर (Member Master)' },
-    { key: 'view_m_permissions', label: 'मास्टर: रोल परमिशन मैट्रिक्स' },
-    { key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
-    { key: 'view_r_followup', label: 'रिपोर्ट: फॉलोअप व मेंबर एक्टिविटी (Member History)' },
-    { key: 'view_r_staff', label: 'रिपोर्ट: स्टाफ रिपोर्ट' },
-    { key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
-    { key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
-    { key: 'view_r_credentials', label: 'रिपोर्ट: क्लाइंट यूज़र ID व PIN लिस्ट' },
-    { key: 'view_user', label: 'मेरा पोर्टल (My Portal)' },
-    { key: 'view_backup', label: 'बैकअप व सिस्टम सेटिंग्स (Backup & Settings)' },
-    { key: 'eu_view_pass', label: 'एंड यूज़र पोर्टल: ई-पास कार्ड देखें' },
-    { key: 'eu_view_software', label: 'एंड यूज़र पोर्टल: पासवर्ड बदलें कार्ड देखें' },
-    { key: 'eu_change_pin', label: 'एंड यूज़र पोर्टल: अपना PIN बदलें' },
-    { key: 'dlr_view_sales', label: 'डीलर पोर्टल: अपनी सेल व कमीशन देखें' },
-    { key: 'dlr_view_ledger', label: 'डीलर पोर्टल: लेनदेन खाता देखें' },
-    { key: 'dlr_change_pass', label: 'डीलर पोर्टल: पासवर्ड बदलें' },
-    { key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
-    { key: 'view_dash_banner', label: 'डैशबोर्ड बैनर (प्रमोशनल बैनर / लोगो ऑन-ऑफ)' },
-    { key: 'view_dash_carousel', label: 'डैशबोर्ड स्लाइड्स — सभी एक साथ ऑन/ऑफ (मास्टर स्विच)' },
-    { key: 'dash_slide_features', label: '  ↳ खास विशेषताएँ (Special Features)' },
-    { key: 'dash_slide_benefits', label: '  ↳ सॉफ्टवेयर के फायदे (Software Benefits)' },
-    { key: 'dash_slide_mrp', label: '  ↳ एमआरपी (Software MRP)' },
-    { key: 'dash_slide_launching', label: '  ↳ सॉफ्टवेयर लॉन्चिंग ऑफर (Software Launching Offer)' },
-    { key: 'dash_slide_ws_offer', label: '  ↳ वर्कशॉप डे स्पेशल ऑफर (Workshop Day Special Offer)' }
+    // 1. डैशबोर्ड
+    { group: 'dashboard', key: 'view_dashboard', label: 'डैशबोर्ड (Dashboard मुख्य पेज)' },
+    { group: 'dashboard', key: 'view_dash_banner', label: 'डैशबोर्ड बैनर (प्रमोशनल बैनर / लोगो ऑन-ऑफ)' },
+    { group: 'dashboard', key: 'view_dash_carousel', label: 'डैशबोर्ड स्लाइड्स — सभी एक साथ ऑन/ऑफ (मास्टर स्विच)' },
+    { group: 'dashboard', key: 'dash_slide_features', label: '  ↳ खास विशेषताएँ (Special Features)' },
+    { group: 'dashboard', key: 'dash_slide_benefits', label: '  ↳ सॉफ्टवेयर के फायदे (Software Benefits)' },
+    { group: 'dashboard', key: 'dash_slide_mrp', label: '  ↳ एमआरपी (Software MRP)' },
+    { group: 'dashboard', key: 'dash_slide_launching', label: '  ↳ सॉफ्टवेयर लॉन्चिंग ऑफर (Software Launching Offer)' },
+    { group: 'dashboard', key: 'dash_slide_ws_offer', label: '  ↳ वर्कशॉप डे स्पेशल ऑफर (Workshop Day Special Offer)' },
+    // 2. ऑनलाइन रजिस्ट्रेशन
+    { group: 'registration', key: 'view_registration', label: 'ऑनलाइन रजिस्ट्रेशन फॉर्म (Registration Form)' },
+    // 3. सॉफ्टवेयर एवं कीमत
+    { group: 'software', key: 'view_software', label: 'सॉफ्टवेयर जानकारी व कीमत (Software & Price)' },
+    // 4. आगामी वर्कशॉप
+    { group: 'workshops', key: 'view_workshops', label: 'वर्कशॉप व मास्टर क्लास सूची (Upcoming Workshop)' },
+    // 5. नए सदस्य जोड़ें
+    { group: 'add_user', key: 'view_add_user', label: 'नया सदस्य जोड़ें / एडमिन द्वारा बुकिंग' },
+    // 6. सहायता / अनुरोध / सुझाव
+    { group: 'help', key: 'view_help', label: 'सहायता / अनुरोध / सुझाव' },
+    // 7. उपस्थिति
+    { group: 'attendance', key: 'view_attendance', label: 'उपस्थिति / Geo Check-in (Attendance)' },
+    // 8. ट्रांज़ैक्शन
+    { group: 'transaction', key: 'view_tx_sale', label: 'लेनदेन: सॉफ्टवेयर सेल (Sale)' },
+    { group: 'transaction', key: 'view_tx_received', label: 'लेनदेन: प्राप्त/भुगतान राशि (Money Received/Paid)' },
+    { group: 'transaction', key: 'view_tx_expense', label: 'लेनदेन: वर्कशॉप खर्च (Expense Entry)' },
+    { group: 'transaction', key: 'view_tx_staff', label: 'लेनदेन: स्टाफ सैलरी/पेमेंट (Staff Payment)' },
+    { group: 'transaction', key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
+    // 9. मास्टर सेटअप
+    { group: 'master', key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर (ऑन/ऑफ)' },
+    { group: 'master', key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
+    { group: 'master', key: 'view_m_exphead', label: 'मास्टर: खर्च शीर्षक (Expense Head)' },
+    { group: 'master', key: 'view_m_price', label: 'मास्टर: प्राइस व ऑफर मास्टर' },
+    { group: 'master', key: 'view_m_dealer', label: 'मास्टर: डीलर मास्टर' },
+    { group: 'master', key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
+    { group: 'master', key: 'view_m_partner', label: 'मास्टर: प्रमोटर व प्रॉफिट शेयर' },
+    { group: 'master', key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
+    { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर' },
+    { group: 'master', key: 'view_m_member', label: 'मास्टर: मेंबर मास्टर (Member Master)' },
+    { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
+    // 10. रिपोर्ट
+    { group: 'report', key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
+    { group: 'report', key: 'view_r_followup', label: 'रिपोर्ट: फॉलोअप व मेंबर एक्टिविटी (Member History)' },
+    { group: 'report', key: 'view_r_staff', label: 'रिपोर्ट: स्टाफ रिपोर्ट' },
+    { group: 'report', key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
+    { group: 'report', key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
+    { group: 'report', key: 'view_r_credentials', label: 'रिपोर्ट: यूज़र ID व पासवर्ड लिस्ट' },
+    // 11. मेरा पोर्टल व डीलर
+    { group: 'user_portal', key: 'view_user', label: 'मेरा पोर्टल (My Portal)' },
+    { group: 'user_portal', key: 'eu_view_pass', label: 'एंड यूज़र पोर्टल: ई-पास कार्ड देखें' },
+    { group: 'user_portal', key: 'eu_view_software', label: 'एंड यूज़र पोर्टल: पासवर्ड बदलें कार्ड देखें' },
+    { group: 'user_portal', key: 'eu_change_pin', label: 'एंड यूज़र पोर्टल: अपना PIN बदलें' },
+    { group: 'user_portal', key: 'dlr_view_sales', label: 'डीलर पोर्टल: अपनी सेल व कमीशन देखें' },
+    { group: 'user_portal', key: 'dlr_view_ledger', label: 'डीलर पोर्टल: लेनदेन खाता देखें' },
+    { group: 'user_portal', key: 'dlr_change_pass', label: 'डीलर पोर्टल: पासवर्ड बदलें' },
+    // 12. बैकअप व सेटिंग्स
+    { group: 'backup', key: 'view_backup', label: 'बैकअप व सिस्टम सेटिंग्स (Backup & Settings)' }
   ];
 
   const DASH_SLIDE_SUB_KEYS = [
@@ -1146,6 +1173,7 @@
   let wsListFilter = 'all';
   let wsTimelineFilter = 'upcoming';
   let wrSubTab = 'all';
+  let activePermGroupId = 'dashboard';
   let currentSlideIdx = 0;
   let slideInterval = null;
   let slidePlaying = true;
@@ -7617,37 +7645,110 @@
     `;
   }
 
+  function syncPermPanelFilter() {
+    const q = ($('permQuickSearchInput')?.value || '').trim().toLowerCase();
+    document.querySelectorAll('#rolePermissionsMatrixWrap [data-perm-group]').forEach(btn => {
+      const gid = btn.getAttribute('data-perm-group');
+      btn.classList.toggle('active', !q && gid === activePermGroupId);
+    });
+    document.querySelectorAll('#rolePermissionsMatrixWrap [data-perm-panel]').forEach(panel => {
+      const gid = panel.getAttribute('data-perm-panel');
+      let anyRowVisible = false;
+      panel.querySelectorAll('tbody tr[data-perm-row-text]').forEach(tr => {
+        const hay = (tr.getAttribute('data-perm-row-text') || '').toLowerCase();
+        const showRow = q ? hay.includes(q) : true;
+        tr.classList.toggle('hidden', !showRow);
+        if (showRow) anyRowVisible = true;
+      });
+      const showPanel = q ? anyRowVisible : (activePermGroupId === 'all' || gid === activePermGroupId);
+      panel.classList.toggle('hidden', !showPanel);
+    });
+    const emptyEl = $('permSearchEmptyMsg');
+    if (emptyEl) {
+      const anyVisiblePanel = !!document.querySelector('#rolePermissionsMatrixWrap [data-perm-panel]:not(.hidden)');
+      emptyEl.classList.toggle('hidden', anyVisiblePanel);
+    }
+  }
+
   function renderPermissionsMatrix() {
     const wrap = $('rolePermissionsMatrixWrap');
     if (!wrap) return;
     const roles = ['Public', 'End User', 'Promoter', 'Dealer', 'Admin'];
-    wrap.innerHTML = `
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>फीचर / मेनू / अनुमति</th>
-            <th>पब्लिक मोड (Public)</th>
-            <th>एंड यूज़र (End User)</th>
-            <th>प्रमोटर (Promoter)</th>
-            <th>डीलर (Dealer)</th>
-            <th>एडमिन (Admin)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${PERMISSION_ROWS.map(row => `
-            <tr>
-              <td><strong>${esc(row.label)}</strong></td>
-              ${roles
-        .map(r => {
-          const checked = !!(db.rolePermissions[r] && db.rolePermissions[r][row.key]);
-          return `<td style="text-align:center;"><input type="checkbox" class="perm-check" data-perm-role="${esc(r)}" data-perm-key="${esc(row.key)}" ${checked ? 'checked' : ''} /></td>`;
-        })
-        .join('')}
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
+    const rowsByGroup = {};
+    PERM_GROUPS.forEach(g => { rowsByGroup[g.id] = []; });
+    PERMISSION_ROWS.forEach(r => {
+      const gid = r.group && rowsByGroup[r.group] ? r.group : 'dashboard';
+      rowsByGroup[gid].push(r);
+    });
+
+    const sideHtml = `
+      <aside class="perm-side-nav" aria-label="परमिशन साइड पैनल">
+        <div class="perm-side-title">मेनू के अनुसार क्रम (Serial)</div>
+        ${PERM_GROUPS.map((g, idx) => `
+          <button type="button" class="perm-side-btn${activePermGroupId === g.id ? ' active' : ''}" data-perm-group="${esc(g.id)}">
+            <span class="perm-side-lbl">${idx + 1}. ${g.icon} ${esc(g.label)}</span>
+            <span class="perm-side-count">${rowsByGroup[g.id].length}</span>
+          </button>
+        `).join('')}
+        <button type="button" class="perm-side-btn is-all-btn${activePermGroupId === 'all' ? ' active' : ''}" data-perm-group="all">
+          <span class="perm-side-lbl">📋 सभी एक साथ (All)</span>
+          <span class="perm-side-count">${PERMISSION_ROWS.length}</span>
+        </button>
+      </aside>
     `;
+
+    const panelsHtml = PERM_GROUPS.map((g, idx) => {
+      const list = rowsByGroup[g.id];
+      return `
+        <div class="perm-cat-panel" data-perm-panel="${esc(g.id)}">
+          <div class="perm-cat-head">
+            <span>${idx + 1}. ${g.icon} <strong>${esc(g.label)}</strong></span>
+            <span class="muted-note">${list.length} अनुमतियाँ</span>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>फीचर / मेनू / अनुमति</th>
+                  <th>पब्लिक मोड (Public)</th>
+                  <th>एंड यूज़र (End User)</th>
+                  <th>प्रमोटर (Promoter)</th>
+                  <th>डीलर (Dealer)</th>
+                  <th>एडमिन (Admin)</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${list.map(row => `
+                  <tr data-perm-row-text="${esc(row.label + ' ' + row.key + ' ' + g.label)}">
+                    <td><strong>${esc(row.label)}</strong></td>
+                    ${roles
+          .map(r => {
+            const checked = !!(db.rolePermissions[r] && db.rolePermissions[r][row.key]);
+            return `<td style="text-align:center;"><input type="checkbox" class="perm-check" data-perm-role="${esc(r)}" data-perm-key="${esc(row.key)}" ${checked ? 'checked' : ''} /></td>`;
+          })
+          .join('')}
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    wrap.innerHTML = `
+      <div class="perm-split-shell">
+        ${sideHtml}
+        <div class="perm-detail-pane">
+          <div class="perm-search-bar">
+            <input id="permQuickSearchInput" type="search" class="compact-input" placeholder="🔍 कोई भी परमिशन खोजें (जैसे: MRP, डीलर, रिपोर्ट, पासवर्ड)..." />
+          </div>
+          ${panelsHtml}
+          <p id="permSearchEmptyMsg" class="muted-note hidden" style="padding:14px;">खोज के अनुसार कोई परमिशन नहीं मिली।</p>
+        </div>
+      </div>
+    `;
+    syncPermPanelFilter();
   }
 
   /* ==========================================================================
@@ -12333,6 +12434,19 @@
       else if (currentView === 'software') renderSoftwareView();
       showToast(`✔ ${role} परमिशन तुरंत सेव हुई (${nextVal ? 'चालू' : 'बंद'})।`);
     });
+    $('rolePermissionsMatrixWrap')?.addEventListener('click', e => {
+      const grpBtn = e.target.closest('[data-perm-group]');
+      if (!grpBtn) return;
+      activePermGroupId = grpBtn.getAttribute('data-perm-group') || 'dashboard';
+      if ($('permQuickSearchInput')) $('permQuickSearchInput').value = '';
+      syncPermPanelFilter();
+    });
+    $('rolePermissionsMatrixWrap')?.addEventListener('input', e => {
+      if (e.target && e.target.id === 'permQuickSearchInput') {
+        syncPermPanelFilter();
+      }
+    });
+
     $('saveRolePermissionsBtn')?.addEventListener('click', () => {
       askConfirm('क्या आप सभी रोल (पब्लिक मोड, एंड यूज़र, प्रमोटर, डीलर, एडमिन) की परमिशन सेव करना चाहते हैं?', () => {
         document.querySelectorAll('.perm-check').forEach(chk => {
