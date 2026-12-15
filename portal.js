@@ -1926,6 +1926,7 @@
         id: a.id || (prev && prev.id) || ('ADM-' + uidLower),
         userId: String(a.userId || a.username || ''),
         name: String(a.name || ''),
+        mobile: String(a.mobile || ''),
         role: String(a.role || 'Admin'),
         city: String(a.city || ''),
         salt,
@@ -2008,6 +2009,61 @@
     return Object.values(map);
   }
 
+  function applyPublicStateSnapshot(d, includePricing) {
+    if (!d || typeof d !== 'object') return;
+    const prevAdmins = Array.isArray(db.admins) ? db.admins : [];
+    const prevRoles = Array.isArray(db.roles) ? db.roles : [];
+    const localPendingRoleKeys = new Set(
+      prevRoles.filter(r => r && r.key && r._localPendingSync).map(r => r.key)
+    );
+    const localUsedRoleKeys = new Set(
+      prevAdmins.filter(a => a && a.role && a._localPendingSync).map(a => String(a.role))
+    );
+
+    if (d.settings) {
+      db.settings = Object.assign({}, db.settings, d.settings);
+    }
+    if (includePricing) {
+      if (d.pricing) db.pricing = Object.assign({}, db.pricing, d.pricing);
+      if (d.workshopPricing) db.workshopPricing = Object.assign({}, db.workshopPricing, d.workshopPricing);
+      if (Array.isArray(d.items) && d.items.length) {
+        db.items = d.items;
+      }
+      ensureItemsInitialized(db);
+    } else if (Array.isArray(d.items) && d.items.length) {
+      db.items = d.items;
+      ensureItemsInitialized(db);
+    }
+
+    if (Array.isArray(d.roles) && d.roles.length) {
+      const mergedRoles = d.roles.map(cr => {
+        if (!cr || !cr.key) return null;
+        const lr = prevRoles.find(x => x && x.key === cr.key);
+        if (lr && lr._localPendingSync) return Object.assign({}, lr);
+        return Object.assign({}, cr, { _localPendingSync: false });
+      }).filter(Boolean);
+      prevRoles.forEach(lr => {
+        if (!lr || !lr.key) return;
+        if (mergedRoles.some(mr => mr.key === lr.key)) return;
+        if (lr._localPendingSync || localUsedRoleKeys.has(lr.key)) {
+          mergedRoles.push(Object.assign({}, lr));
+        }
+      });
+      db.roles = mergedRoles;
+    }
+
+    if (d.rolePermissions && typeof d.rolePermissions === 'object') {
+      if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
+      Object.keys(d.rolePermissions).forEach(r => {
+        if (r === 'Super Admin' || localPendingRoleKeys.has(r)) return;
+        if (d.rolePermissions[r] && typeof d.rolePermissions[r] === 'object') {
+          db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, d.rolePermissions[r]);
+        }
+      });
+    }
+    ensureRolesInitialized(db);
+  }
+
   async function pullFromFirestore(showFeedback, fullSync) {
     if (!_cloudFs) return false;
     try {
@@ -2028,24 +2084,7 @@
       if (pubStateDoc.exists) {
         const d = pubStateDoc.data() || {};
         cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
-        if (d.settings) db.settings = Object.assign({}, db.settings, d.settings);
-        if (d.pricing) db.pricing = Object.assign({}, db.pricing, d.pricing);
-        if (d.workshopPricing) db.workshopPricing = Object.assign({}, db.workshopPricing, d.workshopPricing);
-        if (Array.isArray(d.items) && d.items.length) {
-          db.items = d.items;
-        }
-        ensureItemsInitialized(db);
-        if (Array.isArray(d.roles) && d.roles.length) {
-          db.roles = d.roles;
-        }
-        if (d.rolePermissions) {
-          Object.keys(d.rolePermissions).forEach(r => {
-            if (d.rolePermissions[r] && typeof d.rolePermissions[r] === 'object') {
-              db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, d.rolePermissions[r]);
-            }
-          });
-        }
-        ensureRolesInitialized(db);
+        applyPublicStateSnapshot(d, true);
         _lastPubStateSig = docSig({
           settings: db.settings || {},
           pricing: db.pricing || {},
@@ -2107,6 +2146,8 @@
               settings: db.settings || {},
               pricing: db.pricing || {},
               workshopPricing: db.workshopPricing || {},
+              items: db.items || [],
+              roles: db.roles || [],
               rolePermissions: db.rolePermissions || {},
               updatedAt: new Date().toISOString()
             };
@@ -2115,6 +2156,8 @@
               settings: stPayload.settings,
               pricing: stPayload.pricing,
               workshopPricing: stPayload.workshopPricing,
+              items: stPayload.items,
+              roles: stPayload.roles,
               rolePermissions: stPayload.rolePermissions
             });
           } catch (vPushErr) { }
@@ -2162,13 +2205,20 @@
       if (isFbAdmin) {
         db.settings = db.settings || {};
         db.settings.wsPublicCounts = computeWsPublicCountsMap();
+        db.roles = (db.roles || []).map(r => (r && r._localPendingSync ? Object.assign({}, r, { _localPendingSync: false }) : r));
+        db.admins = (db.admins || []).map(a => (a && a._localPendingSync ? Object.assign({}, a, { _localPendingSync: false }) : a));
         refreshLocalAdminVerifiers();
+        const cleanRoles = (db.roles || []).map(r => {
+          const copy = Object.assign({}, r);
+          delete copy._localPendingSync;
+          return copy;
+        });
         const pubObj = {
           settings: db.settings || {},
           pricing: db.pricing || {},
           workshopPricing: db.workshopPricing || {},
           items: db.items || [],
-          roles: db.roles || [],
+          roles: cleanRoles,
           rolePermissions: db.rolePermissions || {}
         };
         const pubSig = docSig(pubObj);
@@ -3029,7 +3079,8 @@
           loginScope: r.loginScope || (defMatch && defMatch.loginScope) || 'user',
           isCore: defMatch ? !!defMatch.isCore : !!r.isCore,
           isGuest: defMatch ? !!defMatch.isGuest : !!r.isGuest,
-          lockedAllTrue: defMatch ? !!defMatch.lockedAllTrue : !!r.lockedAllTrue
+          lockedAllTrue: defMatch ? !!defMatch.lockedAllTrue : !!r.lockedAllTrue,
+          _localPendingSync: !!r._localPendingSync
         };
       });
       defList.forEach(d => {
@@ -13446,6 +13497,7 @@
             if (!target.isGuest && !target.lockedAllTrue) {
               target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
             }
+            target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
             ensureRolesInitialized(db);
             saveDB();
             resetRoleManageForm();
@@ -13471,7 +13523,8 @@
               loginScope,
               isCore: false,
               isGuest: false,
-              lockedAllTrue: false
+              lockedAllTrue: false,
+              _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser)
             });
             if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
             db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
@@ -13547,6 +13600,7 @@
               password: $('newAdminPass').value.trim(),
               role: $('newAdminRole').value || 'Admin',
               city: $('newAdminCity').value.trim(),
+              _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser),
               createdAt: (prevRec && prevRec.createdAt) || nowIso,
               updatedAt: nowIso
             };
@@ -13731,6 +13785,9 @@
           if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
           const nextVal = !!chk.checked;
           db.rolePermissions[roleKey][key] = nextVal;
+          if (roleDef && !(_cloudAuth && _cloudAuth.currentUser)) {
+            roleDef._localPendingSync = true;
+          }
 
           const allPermsChks = Array.from(document.querySelectorAll('.perm-check'));
           if (key === 'view_dash_carousel') {
@@ -13775,6 +13832,9 @@
               const roleKey = roleDef ? roleDef.key : role;
               if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
               db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
+              if (roleDef && !roleDef.lockedAllTrue && !(_cloudAuth && _cloudAuth.currentUser)) {
+                roleDef._localPendingSync = true;
+              }
             });
             ensureRolesInitialized(db);
             saveDB();
@@ -14078,24 +14138,7 @@
             ]);
             if (snap && snap.exists) {
               const d = snap.data() || {};
-              if (d.settings) db.settings = Object.assign({}, db.settings, d.settings);
-              if (Array.isArray(d.items) && d.items.length) {
-                db.items = d.items;
-                ensureItemsInitialized(db);
-              }
-              if (Array.isArray(d.roles) && d.roles.length) {
-                db.roles = d.roles;
-              }
-              if (d.rolePermissions && typeof d.rolePermissions === 'object') {
-                if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
-                Object.keys(d.rolePermissions).forEach(r => {
-                  if (r === 'Super Admin') return;
-                  if (d.rolePermissions[r] && typeof d.rolePermissions[r] === 'object') {
-                    db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, d.rolePermissions[r]);
-                  }
-                });
-              }
-              ensureRolesInitialized(db);
+              applyPublicStateSnapshot(d, false);
               try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
             }
           } catch (e) { }
@@ -14109,6 +14152,13 @@
             ? db.settings.adminAuthVerifiers
             : [];
           const cloudMatch = cloudVerifiers.find(v => String(v.userId || '').toLowerCase() === uidLower);
+          const localRec = (db.admins || []).find(
+            a => (cloudMatch && cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
+          );
+          if (localRec && localRec._localPendingSync) {
+            if (String(localRec.password) === pwdStr) return localRec;
+            return null;
+          }
           if (cloudVerifiers.length > 0 && cloudMatch) {
             const existingIdx = db.admins.findIndex(
               a => (cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
@@ -14127,6 +14177,7 @@
             const syncedAdmin = {
               id: cloudMatch.id || (existingRec ? existingRec.id : 'ADM-1'),
               name: cloudMatch.name || (existingRec ? existingRec.name : 'मुख्य एडमिन (SD ALBUM)'),
+              mobile: cloudMatch.mobile || (existingRec ? existingRec.mobile || '' : ''),
               userId: cloudMatch.userId || uid,
               password: pwdStr,
               role: preferredRole,
