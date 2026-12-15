@@ -68,7 +68,7 @@
     { key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
     { key: 'view_m_partner', label: 'मास्टर: प्रमोटर व प्रॉफिट शेयर' },
     { key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
-    { key: 'view_m_admin', label: 'मास्टर: एडमिन यूज़र मास्टर' },
+    { key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर' },
     { key: 'view_m_member', label: 'मास्टर: मेंबर मास्टर (Member Master)' },
     { key: 'view_m_permissions', label: 'मास्टर: रोल परमिशन मैट्रिक्स' },
     { key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
@@ -9575,9 +9575,9 @@
       key: 'admins',
       group: 'master',
       sheetName: 'Admin_Master',
-      aliases: ['admin_master', 'admins', 'm_admin'],
-      enLabel: 'Admin Master',
-      label: '🛡️ एडमिन मास्टर',
+      aliases: ['admin_master', 'user_master', 'admins', 'm_admin'],
+      enLabel: 'User Master',
+      label: '🛡️ यूज़र मास्टर',
       dated: false,
       getRows() {
         return {
