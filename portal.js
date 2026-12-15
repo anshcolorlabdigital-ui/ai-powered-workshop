@@ -8003,6 +8003,25 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function buildUserCredsWaHref({ name, userId, password, roleLabel, loginTabLabel, mobile }) {
+    const digits = String(mobile || '').replace(/\D/g, '');
+    const waTarget = digits.length === 10 ? `91${digits}` : (digits.length >= 11 ? digits : '');
+    const company = (db.settings && db.settings.companySupportName) || 'AI POWER ALBUM';
+    const portalUrl = /^https?:$/i.test(window.location.protocol)
+      ? `${window.location.origin}${window.location.pathname}#login`
+      : '';
+    const lines = [
+      `नमस्ते ${name || ''} जी,`,
+      `*${company}* पोर्टल में आपका लॉगिन विवरण:`,
+      roleLabel ? `• रोल: ${roleLabel}` : '',
+      loginTabLabel ? `• लॉगिन टैब: ${loginTabLabel}` : '',
+      `• User ID: ${userId || ''}`,
+      `• Password: ${password || ''}`,
+      portalUrl ? `• लॉगिन लिंक: ${portalUrl}` : ''
+    ].filter(Boolean);
+    return `https://wa.me/${waTarget}?text=${encodeURIComponent(lines.join('\n'))}`;
+  }
+
   function renderAdminDealersView() {
     const wrap = $('adminDealersTableWrap');
     if (!wrap) return;
@@ -8016,6 +8035,14 @@
             .filter(l => l.category === 'Dealer' && l.partyId === d.id && l.type === 'Paid')
             .reduce((s, l) => s + (Number(l.amount) || 0), 0);
           const bal = earned - paid;
+          const waHref = buildUserCredsWaHref({
+            name: d.name,
+            userId: d.userId,
+            password: d.password,
+            roleLabel: getRoleDef('Dealer').label,
+            loginTabLabel: '👤 यूज़र लॉगिन',
+            mobile: d.mobile
+          });
           return `<tr>
                 <td><strong>${esc(d.name)}</strong><br><span class="muted-note">${esc(d.city)} · ${esc(d.mobile)}</span></td>
                 <td><code>${esc(d.userId)}</code> / <code>${esc(d.password)}</code></td>
@@ -8023,6 +8050,7 @@
                 <td>${sales.length} लाइसेंस<br><strong>${fmtMoney(earned)}</strong></td>
                 <td>दिया: ${fmtMoney(paid)}<br><strong>बकाया: ${fmtMoney(bal)}</strong></td>
                 <td class="table-actions">
+                  <a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(waHref)}" title="WhatsApp पर ID व पासवर्ड भेजें">💬 WA</a>
                   <button type="button" class="btn btn-sm btn-outline-blue" data-edit-dealer="${esc(d.id)}">✎ एडिट</button>
                   <button type="button" class="btn btn-sm btn-red" data-del-dealer="${esc(d.id)}">🗑️ डिलीट</button>
                 </td>
@@ -8260,6 +8288,7 @@
     if ($('adminFormHeading')) $('adminFormHeading').textContent = 'एडमिन एडिट करें (' + a.userId + ')';
     $('resetAdminFormBtn')?.classList.remove('hidden');
     if ($('newAdminName')) $('newAdminName').value = a.name || '';
+    if ($('newAdminMobile')) $('newAdminMobile').value = a.mobile || '';
     if ($('newAdminId')) $('newAdminId').value = a.userId || '';
     if ($('newAdminPass')) $('newAdminPass').value = a.password || '';
     if ($('newAdminRole')) {
@@ -8282,16 +8311,28 @@
         <thead><tr><th>नाम</th><th>User ID</th><th>पासवर्ड</th><th>रोल / शहर</th><th>एक्शन</th></tr></thead>
         <tbody>
           ${db.admins
-        .map(a => `<tr>
-              <td><strong>${esc(a.name)}</strong></td>
+        .map(a => {
+          const rDef = getRoleDef(a.role);
+          const waHref = buildUserCredsWaHref({
+            name: a.name,
+            userId: a.userId,
+            password: a.password,
+            roleLabel: rDef.label,
+            loginTabLabel: rDef.loginScope === 'admin' ? '🛡️ एडमिन लॉगिन' : '👤 यूज़र लॉगिन',
+            mobile: a.mobile
+          });
+          return `<tr>
+              <td><strong>${esc(a.name)}</strong>${a.mobile ? `<br><span class="muted-note">📱 ${esc(a.mobile)}</span>` : ''}</td>
               <td><code>${esc(a.userId)}</code></td>
               <td><code>${esc(a.password)}</code></td>
-              <td><span class="badge badge-blue">${esc(formatUserMasterRoleLabel(a.role))}</span> ${esc(a.city || '')}</td>
+              <td><span class="badge badge-blue">${esc(rDef.label)}</span> ${esc(a.city || '')}</td>
               <td class="table-actions">
+                <a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="${esc(waHref)}" title="WhatsApp पर ID व पासवर्ड भेजें">💬 WhatsApp</a>
                 <button type="button" class="btn btn-sm btn-outline-blue" data-edit-admin="${esc(a.id)}">✎ एडिट</button>
                 ${db.admins.length > 1 ? `<button type="button" class="btn btn-sm btn-red" data-del-admin="${esc(a.id)}">हटाएं</button>` : ''}
               </td>
-            </tr>`)
+            </tr>`;
+        })
         .join('')}
         </tbody>
       </table>
@@ -13501,6 +13542,7 @@
             const rec = {
               id: editId || nextId('ADM', db.admins),
               name: $('newAdminName').value.trim(),
+              mobile: ($('newAdminMobile')?.value || '').replace(/\D/g, '').slice(-10),
               userId: uid,
               password: $('newAdminPass').value.trim(),
               role: $('newAdminRole').value || 'Admin',
