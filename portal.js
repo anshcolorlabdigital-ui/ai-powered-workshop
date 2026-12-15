@@ -3370,6 +3370,30 @@
     return { presentCnt, repeatRegCnt, repeatAttCnt };
   }
 
+  function renderWorkshopStatsPillsHtml(wsId, booked, attStats, isAdminRole, stacked) {
+    const canDrill = !!(isAdminRole && hasPermission(VIEW_PERM_MAP['r-workshop']));
+    const mbStyle = stacked ? ' style="margin-bottom:4px;"' : '';
+    const regPill = canDrill
+      ? `<button type="button" class="sch-reg-count-pill sch-pill-btn" data-open-ws-report="${esc(wsId)}:all:all"${mbStyle} title="इस वर्कशॉप की कुल रजिस्ट्रेशन रिपोर्ट खोलें">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></button>`
+      : `<${stacked ? 'div' : 'span'} class="sch-reg-count-pill"${mbStyle}>👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></${stacked ? 'div' : 'span'}>`;
+    if (!isAdminRole || !attStats) return regPill;
+
+    const tag = stacked ? 'div' : 'span';
+    const attPill = canDrill
+      ? `<button type="button" class="sch-att-live-pill sch-pill-btn" data-open-ws-report="${esc(wsId)}:all:present"${mbStyle} title="उपस्थित मेंबर्स की रिपोर्ट खोलें">✔ उपस्थित: <strong>${attStats.presentCnt}</strong></button>`
+      : `<${tag} class="sch-att-live-pill"${mbStyle}>✔ उपस्थित: <strong>${attStats.presentCnt}</strong></${tag}>`;
+
+    const repPill = canDrill
+      ? `<${tag} class="sch-att-repeat-pill has-links"${mbStyle}>
+           <button type="button" class="sch-repeat-subbtn" data-open-ws-report="${esc(wsId)}:repeat:present" title="रिपीट अटेंडेंस रिपोर्ट खोलें">🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong></button>
+           <span class="sch-repeat-sep">·</span>
+           <button type="button" class="sch-repeat-subbtn" data-open-ws-report="${esc(wsId)}:repeat:all" title="कुल रिपीट मेंबर्स रिपोर्ट खोलें">कुल रिपीट: <strong>${attStats.repeatRegCnt}</strong></button>
+         </${tag}>`
+      : `<${tag} class="sch-att-repeat-pill"${mbStyle}>🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong> (कुल रिपीट: ${attStats.repeatRegCnt})</${tag}>`;
+
+    return `${regPill}${repPill ? `${attPill}${repPill}` : attPill}`;
+  }
+
   function renderScheduleRowHtml(ws) {
     const booked = getBookedCount(ws.id);
     const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
@@ -3396,9 +3420,7 @@
           <div>${esc(ws.organizerName)}</div>
           <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
           <div class="sch-reg-stats">
-            <span class="sch-reg-count-pill">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></span>
-            ${isAdminRole ? `<span class="sch-att-live-pill">✔ उपस्थित: <strong>${attStats.presentCnt}</strong></span>` : ''}
-            ${isAdminRole ? `<span class="sch-att-repeat-pill">🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong> (कुल रिपीट: ${attStats.repeatRegCnt})</span>` : ''}
+            ${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminRole, false)}
             <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
           </div>
         </div>
@@ -3918,8 +3940,7 @@
               ${isPast
             ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
-            : `<div class="sch-reg-count-pill" style="margin-bottom:4px;">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></div>
-                   ${isAdminSess ? `<div class="sch-att-live-pill" style="margin-bottom:4px;">✔ उपस्थित: <strong>${attendedCnt}</strong></div><div class="sch-att-repeat-pill" style="margin-bottom:4px;">🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong> (कुल रिपीट: ${attStats.repeatRegCnt})</div>` : ''}
+            : `${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminSess, true)}
                    <div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
                    <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
           }
@@ -7741,6 +7762,23 @@
       if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
       return true;
     });
+  }
+
+  /** Open Registration & Sales Report pre-filtered for a workshop stat pill. */
+  function openWorkshopReportFiltered(wsId, visitMode, subTab) {
+    if (!hasPermission(VIEW_PERM_MAP['r-workshop'])) return;
+    wrSubTab = subTab || 'all';
+    navigateTo('r-workshop');
+    if ($('repWorkshopFilter') && wsId) {
+      const hasOpt = Array.from($('repWorkshopFilter').options).some(o => o.value === wsId);
+      $('repWorkshopFilter').value = hasOpt ? wsId : 'all';
+    }
+    if ($('repCityFilter')) $('repCityFilter').value = 'all';
+    if ($('repStateFilter')) $('repStateFilter').value = 'all';
+    if ($('repModeFilter')) $('repModeFilter').value = 'all';
+    if ($('repVisitFilter')) $('repVisitFilter').value = visitMode || 'all';
+    if ($('repSearchInput')) $('repSearchInput').value = '';
+    renderWorkshopReportView();
   }
 
   function renderWorkshopReportView() {
@@ -13745,6 +13783,13 @@
 
       if (target.closest('[data-print]')) {
         window.print();
+        return;
+      }
+
+      const openWsRepBtn = target.closest('[data-open-ws-report]');
+      if (openWsRepBtn) {
+        const parts = (openWsRepBtn.getAttribute('data-open-ws-report') || '').split(':');
+        openWorkshopReportFiltered(parts[0] || 'all', parts[1] || 'all', parts[2] || 'all');
         return;
       }
 

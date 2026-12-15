@@ -1419,6 +1419,51 @@ body {
   font-weight: 800;
 }
 
+.sch-pill-btn {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.sch-pill-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.15);
+  filter: brightness(0.97);
+}
+
+.sch-att-repeat-pill.has-links {
+  padding: 2px 6px;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.sch-repeat-subbtn {
+  background: transparent;
+  border: none;
+  padding: 1px 5px;
+  margin: 0;
+  border-radius: 999px;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background 0.12s ease;
+}
+
+.sch-repeat-subbtn:hover {
+  background: rgba(180, 83, 9, 0.15);
+  text-decoration: underline;
+}
+
+.sch-repeat-sep {
+  opacity: 0.55;
+  font-weight: 800;
+}
+
 .btn-register-pink {
   background: #f5c2e7;
   border: 1px solid #94a3b8;
