@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215r" />
+  <link rel="stylesheet" href="styles.css?v=20261215s" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -654,35 +654,34 @@
               <h3>📝 अपना अनुरोध या सुझाव भेजें</h3>
             </div>
             <form id="helpSuggestionForm" class="styled-form">
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="helpName">आपका नाम *</label>
-                  <input id="helpName" type="text" required placeholder="पूरा नाम" />
-                </div>
+              <div class="form-row-3">
                 <div class="form-group">
                   <label for="helpMobile">मोबाइल नंबर *</label>
-                  <input id="helpMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
-                    placeholder="10 अंकों का नंबर" />
+                  <input id="helpMobile" type="tel" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10"
+                    placeholder="10 अंकों का नंबर डालें" />
                 </div>
-              </div>
-              <div class="form-row-2">
                 <div class="form-group">
-                  <label for="helpType">विषय चुनें *</label>
-                  <select id="helpType" required>
-                    <option value="सहायता">सहायता चाहिए (Help)</option>
-                    <option value="सॉफ्टवेयर खरीद अनुरोध">सॉफ्टवेयर खरीद / डेमो अनुरोध</option>
-                    <option value="वर्कशॉप शहर अनुरोध">नए शहर में वर्कशॉप अनुरोध</option>
-                    <option value="सुझाव">सुझाव (Suggestion)</option>
-                  </select>
+                  <label for="helpName">आपका नाम *</label>
+                  <input id="helpName" type="text" required placeholder="पूरा नाम (ऑटो/मैन्युअल)" />
                 </div>
                 <div class="form-group">
                   <label for="helpCity">शहर *</label>
-                  <input id="helpCity" type="text" required placeholder="आपका शहर" />
+                  <input id="helpCity" type="text" required placeholder="आपका शहर (ऑटो/मैन्युअल)" />
                 </div>
+              </div>
+              <div id="helpMobileLookupHint" class="muted-note hidden" style="margin:-4px 0 8px;font-weight:700;"></div>
+              <div class="form-group">
+                <label for="helpType">विषय चुनें *</label>
+                <select id="helpType" required>
+                  <option value="सहायता">सहायता चाहिए (Help)</option>
+                  <option value="सॉफ्टवेयर खरीद अनुरोध">सॉफ्टवेयर खरीद / डेमो अनुरोध</option>
+                  <option value="वर्कशॉप शहर अनुरोध">नए शहर में वर्कशॉप अनुरोध</option>
+                  <option value="सुझाव">सुझाव (Suggestion)</option>
+                </select>
               </div>
               <div class="form-group">
                 <label for="helpMessage">संदेश / विवरण *</label>
-                <input id="helpMessage" type="text" required placeholder="अपनी बात लिखें..." />
+                <textarea id="helpMessage" rows="3" required placeholder="अपनी बात लिखें..."></textarea>
               </div>
               <button type="submit" class="btn btn-primary btn-block">📨 सबमिट करें</button>
             </form>
@@ -693,9 +692,11 @@
               <h3>📞 कंपनी सहायता व संपर्क</h3>
             </div>
             <div class="selected-ws-box">
-              <strong>कंपनी सपोर्ट:</strong> <span id="helpCompanyInfo"></span><br />
-              <button id="helpWhatsappBtn" class="btn btn-success btn-sm mt-12" type="button">💬 कंपनी को व्हाट्सएप
-                करें</button>
+              <strong>कंपनी सपोर्ट:</strong> <span id="helpCompanyInfo"></span>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
+                <button id="helpWhatsappBtn" class="btn btn-success btn-sm" type="button">💬 कंपनी को व्हाट्सएप करें</button>
+                <button id="helpSendToAdminDashBtn" class="btn btn-primary btn-sm" type="button">📨 कंपनी के एडमिन डैशबोर्ड पर भेजें</button>
+              </div>
             </div>
             <div id="helpRequestsListWrap" class="table-responsive mt-12"></div>
             <div id="myHelpTicketsWrap" class="table-responsive mt-12"></div>
@@ -3034,7 +3035,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215r"></script>
+  <script src="portal.js?v=20261215s"></script>
 </body>
 
 </html>

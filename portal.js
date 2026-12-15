@@ -10825,27 +10825,122 @@
       showToast('✔ ऑनलाइन रजिस्ट्रेशन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
     });
 
-    // Help / Request Form
-    $('helpSuggestionForm')?.addEventListener('submit', e => {
-      e.preventDefault();
+    // Help / Request Form (Mobile-First Auto-Fill + Direct Admin Dashboard Dispatch)
+    let _lastHelpAutoMob = '';
+    async function autofillHelpByMobile(rawVal) {
+      const inp = $('helpMobile');
+      const mob = String(rawVal !== undefined ? rawVal : (inp ? inp.value : '')).replace(/\D/g, '').slice(0, 10);
+      if (inp && inp.value !== mob) inp.value = mob;
+      const hintEl = $('helpMobileLookupHint');
+      if (mob.length < 10) {
+        _lastHelpAutoMob = '';
+        if (hintEl) {
+          hintEl.classList.add('hidden');
+          hintEl.textContent = '';
+        }
+        return;
+      }
+      if (!_cloudFullPublicColsLoaded && !_queriedMobilesCache[mob]) {
+        await syncCloudRecordsForMobile(mob);
+      }
+      const party = findPartyByLookup(mob);
+      const regRec = findRegByMobileForCheckin(mob) || findRegByMobile(mob);
+      const foundName = (party && party.name) || (regRec && regRec.name) || '';
+      const foundCity = (party && party.city) || (regRec && (regRec.clientCity || regRec.city)) || '';
+      if (foundName || foundCity) {
+        if ($('helpName') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpName').value.trim())) {
+          if (foundName) $('helpName').value = foundName;
+        }
+        if ($('helpCity') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpCity').value.trim())) {
+          if (foundCity) $('helpCity').value = foundCity;
+        }
+        _lastHelpAutoMob = mob;
+        if (hintEl) {
+          hintEl.style.color = '#15803d';
+          hintEl.textContent = `✔ रजिस्टर्ड विवरण ऑटो-भरा गया: ${foundName || '-'}${foundCity ? ' (' + foundCity + ')' : ''} — अब नीचे विषय व संदेश चुनकर भेजें।`;
+          hintEl.classList.remove('hidden');
+        }
+      } else if (hintEl) {
+        _lastHelpAutoMob = mob;
+        hintEl.style.color = '#b45309';
+        hintEl.textContent = 'ℹ️ नया नंबर: कृपया ऊपर नाम व शहर लिखकर नीचे विषय व संदेश भेजें।';
+        hintEl.classList.remove('hidden');
+      }
+      renderHelpView();
+    }
+
+    function submitHelpRequestFromForm(channelLabel) {
+      const mobile = String($('helpMobile')?.value || '').replace(/\D/g, '');
+      const name = ($('helpName')?.value || '').trim();
+      const city = ($('helpCity')?.value || '').trim();
+      const type = $('helpType')?.value || 'सहायता';
+      const message = ($('helpMessage')?.value || '').trim();
+
+      if (mobile.length !== 10) {
+        showToast('कृपया पहले 10 अंकों का सही मोबाइल नंबर दर्ज करें।');
+        $('helpMobile')?.focus();
+        return false;
+      }
+      if (!name) {
+        showToast('कृपया आपका नाम दर्ज करें।');
+        $('helpName')?.focus();
+        return false;
+      }
+      if (!city) {
+        showToast('कृपया आपका शहर दर्ज करें।');
+        $('helpCity')?.focus();
+        return false;
+      }
+      if (!message) {
+        showToast('कृपया अपना संदेश / विवरण लिखें।');
+        $('helpMessage')?.focus();
+        return false;
+      }
+
+      const nowIso = new Date().toISOString();
+      const hlpId = (session && session.role === 'Admin')
+        ? nextId('HLP', db.helpRequests)
+        : ('HLP-' + Date.now().toString().slice(-6) + String(Math.floor(10 + Math.random() * 90)));
+
       db.helpRequests.push({
-        id: nextId('HLP', db.helpRequests),
-        name: $('helpName').value.trim(),
-        mobile: $('helpMobile').value.trim(),
-        type: $('helpType').value,
-        city: $('helpCity').value.trim(),
-        message: $('helpMessage').value.trim(),
+        id: hlpId,
+        name,
+        mobile,
+        type,
+        city,
+        message,
+        channel: channelLabel || 'Portal Help Form',
         status: 'Pending',
-        createdAt: new Date().toISOString()
+        createdAt: nowIso,
+        updatedAt: nowIso
       });
       saveDB();
-      $('helpSuggestionForm').reset();
+      $('helpSuggestionForm')?.reset();
+      _lastHelpAutoMob = '';
+      if ($('helpMobileLookupHint')) $('helpMobileLookupHint').classList.add('hidden');
       renderHelpView();
-      showToast('✔ आपका अनुरोध/सुझाव सफलतापूर्वक दर्ज हो गया।');
+      renderAdminDashInbox();
+      flashScreen('save');
+      showToast(
+        channelLabel === 'Admin Dashboard Direct'
+          ? '✔ आपका अनुरोध सीधे कंपनी के एडमिन डैशबोर्ड पर भेज दिया गया है!'
+          : '✔ आपका अनुरोध/सुझाव सफलतापूर्वक दर्ज हो गया।'
+      );
+      return true;
+    }
+
+    $('helpMobile')?.addEventListener('input', () => autofillHelpByMobile());
+    $('helpMobile')?.addEventListener('change', () => autofillHelpByMobile());
+    $('helpSuggestionForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      submitHelpRequestFromForm('Portal Help Form');
+    });
+    $('helpSendToAdminDashBtn')?.addEventListener('click', () => {
+      submitHelpRequestFromForm('Admin Dashboard Direct');
     });
     $('helpWhatsappBtn')?.addEventListener('click', () => {
       const msg = encodeURIComponent(
-        `सहायता अनुरोध (${$('helpType')?.value || 'Support'}):\nनाम: ${$('helpName')?.value || '-'}\nमोबाइल: ${$('helpMobile')?.value || '-'}\nशहर: ${$('helpCity')?.value || '-'}\nसंदेश: ${$('helpMessage')?.value || ''}`
+        `सहायता अनुरोध (${$('helpType')?.value || 'Support'}):\nमोबाइल: ${$('helpMobile')?.value || '-'}\nनाम: ${$('helpName')?.value || '-'}\nशहर: ${$('helpCity')?.value || '-'}\nसंदेश: ${$('helpMessage')?.value || ''}`
       );
       window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + msg, '_blank');
     });
