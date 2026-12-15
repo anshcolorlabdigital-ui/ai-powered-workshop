@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215u" />
+  <link rel="stylesheet" href="styles.css?v=20261215v" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1194,7 +1194,7 @@
                 <div class="form-group">
                   <label for="wsLatLngPaste">Google Maps से "Lat, Lng" पेस्ट करें (या नीचे अलग भरें)</label>
                   <div class="pin-input-wrap">
-                    <input id="wsLatLngPaste" type="text" placeholder="जैसे: 22.0695, 81.6865" />
+                    <input id="wsLatLngPaste" type="text" placeholder="22.0661, 81.6847 या 22°3'58&quot; N 81°41'5&quot; E" />
                     <button id="wsFillMyLocationBtn" class="btn btn-outline-blue btn-sm" type="button">📍 मेरी लोकेशन
                       भरें</button>
                   </div>
@@ -1202,16 +1202,16 @@
                 <div class="form-row-2 mt-12">
                   <div class="form-group">
                     <label for="wsLat">अक्षांश (Latitude)</label>
-                    <input id="wsLat" type="number" step="any" placeholder="22.0695" />
+                    <input id="wsLat" type="number" step="any" placeholder="22.0661" />
                   </div>
                   <div class="form-group">
                     <label for="wsLng">देशांतर (Longitude)</label>
-                    <input id="wsLng" type="number" step="any" placeholder="81.6865" />
+                    <input id="wsLng" type="number" step="any" placeholder="81.6847" />
                   </div>
                 </div>
                 <div class="form-group mt-12">
                   <label for="wsRadius">अनुमत उपस्थिति दायरा (मीटर में)</label>
-                  <input id="wsRadius" type="number" min="50" value="300" />
+                  <input id="wsRadius" type="number" min="50" value="500" />
                 </div>
               </div>
 
@@ -3035,7 +3035,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215u"></script>
+  <script src="portal.js?v=20261215v"></script>
 </body>
 
 </html>

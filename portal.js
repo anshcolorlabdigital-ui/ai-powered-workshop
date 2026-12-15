@@ -871,15 +871,42 @@
       title: 'मुंगेली AI पावर एल्बम लाइव वर्कशॉप',
       city: 'MUNGELI',
       duration: '4 घंटे',
-      venue: 'होटल पुनीत, मुंगेली',
+      venue: 'होटल पुनीत (Hotel Punit), मुंगेली',
       date: '2026-12-15',
       time: '11:00 AM - 03:00 PM',
-      lat: 22.0652,
-      lng: 81.6869,
-      radiusMeters: 300,
+      lat: 22.066111,
+      lng: 81.684722,
+      radiusMeters: 500,
       capacity: 150,
       status: 'Open'
     };
+  }
+
+  function applyHotelPunitCoordsFix(wsList) {
+    (wsList || []).forEach(w => {
+      if (!w) return;
+      const isTarget = w.id === 'WS-103' || (String(w.date || '') === '2026-12-15' && /mungeli|मुंगेली|punit|पुनीत/i.test((w.city || '') + ' ' + (w.title || '') + ' ' + (w.venue || '')));
+      if (!isTarget) return;
+      const lat = Number(w.lat);
+      const lng = Number(w.lng);
+      const isBadOrOld =
+        !lat || !lng ||
+        (Math.abs(lat - 22.0797) < 0.01 && Math.abs(lng - 82.1409) < 0.01) ||
+        (Math.abs(lat - 22.0652) < 0.002 && Math.abs(lng - 81.6869) < 0.003) ||
+        (Math.abs(lat - 22.0358) < 0.02 || Math.abs(lng - 81.4105) < 0.05);
+      if (isBadOrOld) {
+        w.lat = 22.066111;
+        w.lng = 81.684722;
+        w.radiusMeters = Math.max(Number(w.radiusMeters) || 0, 500);
+        w.updatedAt = new Date().toISOString();
+      }
+      if (/प्रीत|Preet/i.test(String(w.venue || ''))) {
+        w.venue = 'होटल पुनीत (Hotel Punit), मुंगेली';
+      }
+      if (/बिलासपुर/i.test(String(w.title || '')) && /mungeli/i.test(String(w.city || ''))) {
+        w.title = 'मुंगेली AI पावर एल्बम लाइव वर्कशॉप';
+      }
+    });
   }
 
   function buildMungeliWs103Registrations() {
@@ -1378,6 +1405,7 @@
       });
       out.settings.mungeliWs103Loaded = true;
     }
+    applyHotelPunitCoordsFix(out.workshops);
     out.expenseHeads = Array.isArray(out.expenseHeads) ? out.expenseHeads.filter(Boolean) : def.expenseHeads;
     out.expenses = Array.isArray(out.expenses) ? out.expenses.filter(Boolean) : def.expenses;
     out.dealers = Array.isArray(out.dealers) ? out.dealers.filter(Boolean) : def.dealers;
@@ -1801,6 +1829,7 @@
           }
         }
       }
+      applyHotelPunitCoordsFix(db.workshops);
       if (quotaHit) {
         _isApplyingCloudPull = false;
         _cloudQuotaExhausted = true;
@@ -5436,6 +5465,7 @@
       reg.status = 'Attended';
       reg.attendanceMethod = methodLabel + (ws.mode === 'Offline' ? ' (' + Math.round(dist) + 'm)' : ' (ऑनलाइन)');
       reg.checkinAt = new Date().toISOString();
+      reg.updatedAt = reg.checkinAt;
       saveDB();
 
       resEl.className = 'status-box alert-success';
@@ -11278,15 +11308,37 @@
       showToast('✔ स्टाफ भुगतान सेव हो गया।');
     });
 
-    // Admin Workshop Master Form
-    $('wsLatLngPaste')?.addEventListener('change', () => {
-      const m = $('wsLatLngPaste').value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);
-      if (m) {
-        $('wsLat').value = m[1];
-        $('wsLng').value = m[2];
-        showToast('✔ Coordinates ऑटो-फिल हो गए!');
+    // Admin Workshop Master Form (Decimal + DMS e.g. 22°3'58" N 81°41'5" E)
+    function parseLatLngSmart(rawStr) {
+      const s = String(rawStr || '').trim();
+      const dmsRe = /(\d+(?:\.\d+)?)\s*[°]\s*(\d+(?:\.\d+)?)\s*[′']\s*(\d+(?:\.\d+)?)\s*[″"]?\s*([NSEW])/gi;
+      const dmsMatches = [];
+      let dm;
+      while ((dm = dmsRe.exec(s)) !== null) {
+        let dec = Number(dm[1]) + (Number(dm[2]) / 60) + (Number(dm[3]) / 3600);
+        const hemi = dm[4].toUpperCase();
+        if (hemi === 'S' || hemi === 'W') dec = -dec;
+        dmsMatches.push(dec.toFixed(6));
       }
-    });
+      if (dmsMatches.length >= 2) {
+        return [dmsMatches[0], dmsMatches[1]];
+      }
+      const decMatch = s.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (decMatch) {
+        return [decMatch[1], decMatch[2]];
+      }
+      return null;
+    }
+    const handleLatLngPaste = () => {
+      const parsed = parseLatLngSmart($('wsLatLngPaste')?.value);
+      if (parsed) {
+        if ($('wsLat')) $('wsLat').value = parsed[0];
+        if ($('wsLng')) $('wsLng').value = parsed[1];
+        showToast(`✔ Coordinates ऑटो-फिल हो गए: ${parsed[0]}, ${parsed[1]}`);
+      }
+    };
+    $('wsLatLngPaste')?.addEventListener('change', handleLatLngPaste);
+    $('wsLatLngPaste')?.addEventListener('blur', handleLatLngPaste);
     $('wsFillMyLocationBtn')?.addEventListener('click', () => {
       if (!navigator.geolocation) {
         showToast('ब्राउज़र में GPS उपलब्ध नहीं है।');
