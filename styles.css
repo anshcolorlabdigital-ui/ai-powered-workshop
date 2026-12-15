@@ -1014,6 +1014,15 @@ body {
   align-items: center;
 }
 
+.mrp-slide-trio.is-mrp-only {
+  grid-template-columns: minmax(260px, 420px);
+  justify-content: center;
+}
+
+.mrp-slide-trio.is-mrp-only .mrp-wing-mrp {
+  border-color: #93c5fd;
+}
+
 .mrp-wing-stage {
   display: flex;
   align-items: center;
@@ -1261,7 +1270,8 @@ body {
 }
 
 @media (max-width: 960px) {
-  .mrp-slide-trio {
+  .mrp-slide-trio,
+  .mrp-slide-trio.is-mrp-only {
     grid-template-columns: 1fr;
     gap: 8px;
   }
