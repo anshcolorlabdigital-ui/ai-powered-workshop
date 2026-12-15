@@ -2994,6 +2994,10 @@
     const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
     const closed = !isWsOpen(ws) || rem <= 0;
     const cat = getWorkshopCategory(ws);
+    const isAdminRole = !!(session && session.role === 'Admin');
+    const presentCnt = isAdminRole
+      ? (db.registrations || []).filter(r => r.workshopId === ws.id && r.status === 'Attended').length
+      : 0;
     return `
       <div class="schedule-row">
         <div class="sch-date-col">
@@ -3014,6 +3018,7 @@
           <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
           <div class="sch-reg-stats">
             <span class="sch-reg-count-pill">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></span>
+            ${isAdminRole ? `<span class="sch-att-live-pill">✔ उपस्थित: <strong>${presentCnt}</strong></span>` : ''}
             <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
           </div>
         </div>
@@ -3526,6 +3531,7 @@
             ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
             : `<div class="sch-reg-count-pill" style="margin-bottom:4px;">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></div>
+                   ${session && session.role === 'Admin' ? `<div class="sch-att-live-pill" style="margin-bottom:4px;">✔ उपस्थित: <strong>${attendedCnt}</strong></div>` : ''}
                    <div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
                    <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
           }
@@ -13563,6 +13569,19 @@
     }
     document.body.setAttribute('data-js-ready', '1');
     initFirebaseCloudSync();
+    setInterval(() => {
+      if (
+        _cloudFs &&
+        !_isApplyingCloudPull &&
+        session &&
+        session.role === 'Admin' &&
+        currentView === 'dashboard' &&
+        document.visibilityState === 'visible' &&
+        !document.querySelector('.modal-overlay:not(.hidden)')
+      ) {
+        pullFromFirestore(false);
+      }
+    }, 30000);
   }
 
   if (document.readyState === 'loading') {
