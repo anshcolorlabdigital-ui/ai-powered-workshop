@@ -3324,15 +3324,31 @@
     $('wsOfferInactiveModal')?.classList.remove('hidden');
   }
 
+  function getAdminWorkshopAttendanceStats(wsId, visitStatsArg) {
+    const visitStats = visitStatsArg || getMemberVisitStatsMap();
+    const wsRegs = (db.registrations || []).filter(r => r.workshopId === wsId);
+    let presentCnt = 0;
+    let repeatRegCnt = 0;
+    let repeatAttCnt = 0;
+    wsRegs.forEach(r => {
+      const isAtt = r.status === 'Attended';
+      const isRep = (visitStats.countByKey[getMemberKeyForReg(r)] || 1) > 1;
+      if (isAtt) presentCnt++;
+      if (isRep) {
+        repeatRegCnt++;
+        if (isAtt) repeatAttCnt++;
+      }
+    });
+    return { presentCnt, repeatRegCnt, repeatAttCnt };
+  }
+
   function renderScheduleRowHtml(ws) {
     const booked = getBookedCount(ws.id);
     const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
     const closed = !isWsOpen(ws) || rem <= 0;
     const cat = getWorkshopCategory(ws);
     const isAdminRole = !!(session && session.role === 'Admin');
-    const presentCnt = isAdminRole
-      ? (db.registrations || []).filter(r => r.workshopId === ws.id && r.status === 'Attended').length
-      : 0;
+    const attStats = isAdminRole ? getAdminWorkshopAttendanceStats(ws.id) : null;
     return `
       <div class="schedule-row">
         <div class="sch-date-col">
@@ -3353,7 +3369,8 @@
           <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
           <div class="sch-reg-stats">
             <span class="sch-reg-count-pill">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></span>
-            ${isAdminRole ? `<span class="sch-att-live-pill">✔ उपस्थित: <strong>${presentCnt}</strong></span>` : ''}
+            ${isAdminRole ? `<span class="sch-att-live-pill">✔ उपस्थित: <strong>${attStats.presentCnt}</strong></span>` : ''}
+            ${isAdminRole ? `<span class="sch-att-repeat-pill">🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong> (कुल रिपीट: ${attStats.repeatRegCnt})</span>` : ''}
             <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
           </div>
         </div>
@@ -3836,6 +3853,8 @@
       return;
     }
 
+    const isAdminSess = !!(session && session.role === 'Admin');
+    const visitStatsWs = isAdminSess ? getMemberVisitStatsMap() : null;
     wrap.innerHTML = list
       .map(ws => {
         const isOffline = isCategoryOffline(ws);
@@ -3847,7 +3866,10 @@
         const badgeCls = isOffline ? 'badge-pink' : 'badge-blue';
         const customPriceObj = db.workshopPricing && db.workshopPricing[ws.id];
         const wsCalc = customPriceObj ? getPricingCalc(customPriceObj) : null;
-        const attendedCnt = (db.registrations || []).filter(r => r.workshopId === ws.id && r.status === 'Attended').length;
+        const attStats = isAdminSess
+          ? getAdminWorkshopAttendanceStats(ws.id, visitStatsWs)
+          : { presentCnt: (db.registrations || []).filter(r => r.workshopId === ws.id && r.status === 'Attended').length, repeatRegCnt: 0, repeatAttCnt: 0 };
+        const attendedCnt = attStats.presentCnt;
         return `
           <div class="ws-strip-row ${isOffline ? 'is-offline' : ''}">
             <div class="ws-strip-date">
@@ -3869,7 +3891,7 @@
             ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
             : `<div class="sch-reg-count-pill" style="margin-bottom:4px;">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></div>
-                   ${session && session.role === 'Admin' ? `<div class="sch-att-live-pill" style="margin-bottom:4px;">✔ उपस्थित: <strong>${attendedCnt}</strong></div>` : ''}
+                   ${isAdminSess ? `<div class="sch-att-live-pill" style="margin-bottom:4px;">✔ उपस्थित: <strong>${attendedCnt}</strong></div><div class="sch-att-repeat-pill" style="margin-bottom:4px;">🔁 रिपीट अटेंडेंस: <strong>${attStats.repeatAttCnt}</strong> (कुल रिपीट: ${attStats.repeatRegCnt})</div>` : ''}
                    <div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
                    <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
           }
