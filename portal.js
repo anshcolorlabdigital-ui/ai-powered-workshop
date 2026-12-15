@@ -1223,6 +1223,107 @@
   let _isApplyingCloudPull = false;
   const _cloudKnownIds = {};
 
+  function sha256Hex(str) {
+    const bytes = unescape(encodeURIComponent(String(str)));
+    const len = bytes.length;
+    const words = [];
+    for (let i = 0; i < len; i++) {
+      words[i >> 2] |= (bytes.charCodeAt(i) & 0xff) << (24 - (i % 4) * 8);
+    }
+    words[len >> 2] |= 0x80 << (24 - (len % 4) * 8);
+    words[(((len + 8) >> 6) << 4) + 15] = len * 8;
+    const K = [
+      0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+      0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+      0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+      0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+      0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+      0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+      0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+      0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+    ];
+    let H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    const rotr = (n, x) => (x >>> n) | (x << (32 - n));
+    const w = new Array(64);
+    for (let i = 0; i < words.length; i += 16) {
+      for (let t = 0; t < 16; t++) w[t] = words[i + t] | 0;
+      for (let t = 16; t < 64; t++) {
+        const s0 = rotr(7, w[t - 15]) ^ rotr(18, w[t - 15]) ^ (w[t - 15] >>> 3);
+        const s1 = rotr(17, w[t - 2]) ^ rotr(19, w[t - 2]) ^ (w[t - 2] >>> 10);
+        w[t] = (w[t - 16] + s0 + w[t - 7] + s1) | 0;
+      }
+      let [a, b, c, d, e, f, g, h] = H;
+      for (let t = 0; t < 64; t++) {
+        const S1 = rotr(6, e) ^ rotr(11, e) ^ rotr(25, e);
+        const ch = (e & f) ^ (~e & g);
+        const temp1 = (h + S1 + ch + K[t] + w[t]) | 0;
+        const S0 = rotr(2, a) ^ rotr(13, a) ^ rotr(22, a);
+        const maj = (a & b) ^ (a & c) ^ (b & c);
+        const temp2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d + temp1) | 0;
+        d = c; c = b; b = a; a = (temp1 + temp2) | 0;
+      }
+      H = [(H[0] + a) | 0, (H[1] + b) | 0, (H[2] + c) | 0, (H[3] + d) | 0,
+           (H[4] + e) | 0, (H[5] + f) | 0, (H[6] + g) | 0, (H[7] + h) | 0];
+    }
+    return H.map(x => ('00000000' + (x >>> 0).toString(16)).slice(-8)).join('');
+  }
+
+  function randomSaltHex() {
+    try {
+      const arr = new Uint8Array(8);
+      window.crypto.getRandomValues(arr);
+      return Array.from(arr).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+    } catch (e) {
+      return Math.random().toString(16).slice(2) + Date.now().toString(16);
+    }
+  }
+
+  function hashAdminPassword(password, salt) {
+    let cur = String(salt || '') + ':' + String(password || '');
+    for (let i = 0; i < 1024; i++) cur = sha256Hex(cur);
+    return cur;
+  }
+
+  function buildAdminAuthVerifiers(adminsList, prevVerifiers) {
+    const prevList = Array.isArray(prevVerifiers) ? prevVerifiers : [];
+    return (Array.isArray(adminsList) ? adminsList : []).filter(a => a && a.userId).map(a => {
+      const uidLower = String(a.userId || a.username || '').toLowerCase();
+      const prev = prevList.find(v => (a.id && v.id === a.id) || String(v.userId || '').toLowerCase() === uidLower);
+      const pwd = String(a.password || a.pass || '');
+      const keepSame = !!(prev && prev.salt && prev.hash && hashAdminPassword(pwd, prev.salt) === prev.hash);
+      const salt = keepSame ? prev.salt : randomSaltHex();
+      const hash = keepSame ? prev.hash : hashAdminPassword(pwd, salt);
+      return {
+        id: a.id || (prev && prev.id) || ('ADM-' + uidLower),
+        userId: String(a.userId || a.username || ''),
+        name: String(a.name || ''),
+        role: String(a.role || 'Admin'),
+        city: String(a.city || ''),
+        salt,
+        hash,
+        ver: 1,
+        updatedAt: String(a.updatedAt || (prev && prev.updatedAt) || new Date().toISOString())
+      };
+    });
+  }
+
+  function verifiersMatchAdmins(adminsList, verifiers) {
+    const list = (Array.isArray(adminsList) ? adminsList : []).filter(a => a && a.userId);
+    const vList = Array.isArray(verifiers) ? verifiers : [];
+    if (list.length !== vList.length) return false;
+    return list.every(a => {
+      const v = vList.find(x => (a.id && x.id === a.id) || String(x.userId || '').toLowerCase() === String(a.userId || '').toLowerCase());
+      return !!(v && v.salt && v.hash && hashAdminPassword(String(a.password || ''), v.salt) === v.hash);
+    });
+  }
+
+  function refreshLocalAdminVerifiers() {
+    db.settings = db.settings || {};
+    db.settings.adminAuthVerifiers = buildAdminAuthVerifiers(db.admins, db.settings.adminAuthVerifiers);
+    db.settings.adminAuthUpdatedAt = new Date().toISOString();
+  }
+
   const FIREBASE_WEB_CONFIG = {
     apiKey: 'AIzaSyC4hq2I9IDfMr4Bm_ER3Ii2sFmCxcojgpA',
     authDomain: 'ai-power-album-ii.firebaseapp.com',
@@ -1286,10 +1387,13 @@
         : [];
       const colsToFetch = publicCols.concat(adminCols);
 
+      const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
+      let cloudHadMatchingVerifiers = false;
       const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
       _isApplyingCloudPull = true;
       if (pubStateDoc.exists) {
         const d = pubStateDoc.data() || {};
+        cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
         if (d.settings) db.settings = Object.assign({}, db.settings, d.settings);
         if (d.pricing) db.pricing = Object.assign({}, db.pricing, d.pricing);
         if (d.workshopPricing) db.workshopPricing = Object.assign({}, db.workshopPricing, d.workshopPricing);
@@ -1315,6 +1419,15 @@
             db[col] = mergeCloudDocsById(db[col], docs);
           }
         } catch (colErr) {}
+      }
+      if (isFbAdminPull && (!cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings && db.settings.adminAuthVerifiers))) {
+        refreshLocalAdminVerifiers();
+        try {
+          await _cloudFs.collection('portal_public').doc('state').set({
+            settings: db.settings || {},
+            updatedAt: new Date().toISOString()
+          }, { merge: true });
+        } catch (vPushErr) {}
       }
       syncMembersFromRegistrations(db, true);
       try {
@@ -1344,6 +1457,7 @@
         : ['registrations', 'members', 'helpRequests', 'tokenBookings'];
 
       if (isFbAdmin) {
+        refreshLocalAdminVerifiers();
         await _cloudFs.collection('portal_public').doc('state').set({
           settings: db.settings || {},
           pricing: db.pricing || {},
@@ -11032,13 +11146,17 @@
         return;
       }
       const doSaveAdmin = () => {
+        const prevRec = editId ? (db.admins || []).find(a => a.id === editId) : null;
+        const nowIso = new Date().toISOString();
         const rec = {
           id: editId || nextId('ADM', db.admins),
           name: $('newAdminName').value.trim(),
           userId: uid,
           password: $('newAdminPass').value.trim(),
           role: $('newAdminRole').value || 'Admin',
-          city: $('newAdminCity').value.trim()
+          city: $('newAdminCity').value.trim(),
+          createdAt: (prevRec && prevRec.createdAt) || nowIso,
+          updatedAt: nowIso
         };
         if (editId) {
           const idx = db.admins.findIndex(a => a.id === editId);
@@ -11046,11 +11164,16 @@
         } else {
           db.admins.push(rec);
         }
+        refreshLocalAdminVerifiers();
         saveDB();
         $('resetAdminFormBtn')?.click();
         renderAdminUsersView();
         flashScreen('edit');
-        showToast(editId ? '✔ एडमिन अकाउंट सफलतापूर्वक अपडेट हो गया।' : '✔ नया एडमिन यूज़र तैयार हो गया।');
+        if (_cloudFs && _cloudAuth && !_cloudAuth.currentUser) {
+          showToast('✔ पासवर्ड सेव हुआ! ⚠️ अन्य मोबाइल/डिवाइस में सिंक करने के लिए "बैकअप व सेटिंग्स" में Firebase लॉगिन करें।', 5200);
+        } else {
+          showToast(editId ? '✔ एडमिन अकाउंट क्लाउड व लोकल दोनों में अपडेट हो गया।' : '✔ नया एडमिन यूज़र तैयार हो गया।');
+        }
       };
       if (editId) {
         askConfirm(`क्या आप एडमिन "${uid}" के बदलाव सेव करना चाहते हैं?`, doSaveAdmin);
@@ -11527,7 +11650,65 @@
       });
     });
 
-    $('userPortalLoginForm')?.addEventListener('submit', e => {
+    async function pullPublicAdminStateBeforeLogin() {
+      if (!_cloudFs) return;
+      try {
+        const snap = await Promise.race([
+          _cloudFs.collection('portal_public').doc('state').get(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
+        ]);
+        if (snap && snap.exists) {
+          const d = snap.data() || {};
+          if (d.settings) db.settings = Object.assign({}, db.settings, d.settings);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+
+    async function tryAdminLoginCredentials(uid, pwd) {
+      await pullPublicAdminStateBeforeLogin();
+      const uidLower = String(uid || '').trim().toLowerCase();
+      const pwdStr = String(pwd || '').trim();
+      const cloudVerifiers = Array.isArray(db.settings && db.settings.adminAuthVerifiers)
+        ? db.settings.adminAuthVerifiers
+        : [];
+      const cloudMatch = cloudVerifiers.find(v => String(v.userId || '').toLowerCase() === uidLower);
+      if (cloudVerifiers.length > 0 && cloudMatch) {
+        if (hashAdminPassword(pwdStr, cloudMatch.salt) !== cloudMatch.hash) {
+          return null;
+        }
+        const existingIdx = db.admins.findIndex(
+          a => (cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
+        );
+        const syncedAdmin = {
+          id: cloudMatch.id || (existingIdx >= 0 ? db.admins[existingIdx].id : 'ADM-1'),
+          name: cloudMatch.name || (existingIdx >= 0 ? db.admins[existingIdx].name : 'मुख्य एडमिन (SD ALBUM)'),
+          userId: cloudMatch.userId || uid,
+          password: pwdStr,
+          role: cloudMatch.role || 'Admin',
+          city: cloudMatch.city || '',
+          updatedAt: cloudMatch.updatedAt || new Date().toISOString()
+        };
+        if (existingIdx >= 0) db.admins[existingIdx] = Object.assign({}, db.admins[existingIdx], syncedAdmin);
+        else db.admins.unshift(syncedAdmin);
+        saveDB(db);
+        return syncedAdmin;
+      }
+      if (cloudVerifiers.length > 0) {
+        const cloudUpdatedAt = String((db.settings && db.settings.adminAuthUpdatedAt) || '');
+        const localNew = db.admins.find(
+          a => String(a.userId || a.username || '').toLowerCase() === uidLower
+            && String(a.password) === pwdStr
+            && String(a.updatedAt || '') > cloudUpdatedAt
+        );
+        return localNew || null;
+      }
+      return db.admins.find(
+        a => String(a.userId || a.username || '').toLowerCase() === uidLower && String(a.password) === pwdStr
+      ) || null;
+    }
+
+    $('userPortalLoginForm')?.addEventListener('submit', async e => {
       e.preventDefault();
       const uid = $('portalUserId').value.trim();
       const pwd = $('portalPassword').value.trim();
@@ -11556,14 +11737,16 @@
         return;
       }
 
-      const adm = db.admins.find(
-        a => String(a.userId || a.username || '').toLowerCase() === uid.toLowerCase() && String(a.password) === pwd
-      );
+      const adm = await tryAdminLoginCredentials(uid, pwd);
       if (adm) {
         saveSession({ role: 'Admin', id: adm.id, userId: adm.userId, name: adm.name });
         applyThemeAndPermissions();
         navigateTo('dashboard');
-        showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+        if (_cloudAuth && !_cloudAuth.currentUser) {
+          showToast('✔ एडमिन लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)', 4600);
+        } else {
+          showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+        }
         return;
       }
 
@@ -11573,21 +11756,23 @@
       }
     });
 
-    $('adminLoginForm')?.addEventListener('submit', e => {
+    $('adminLoginForm')?.addEventListener('submit', async e => {
       e.preventDefault();
       const uid = $('loginUserId').value.trim();
       const pwd = $('loginPassword').value.trim();
       const errBox = $('loginErrorMsg');
       errBox?.classList.add('hidden');
 
-      const adm = db.admins.find(
-        a => String(a.userId || a.username || '').toLowerCase() === uid.toLowerCase() && String(a.password) === pwd
-      );
+      const adm = await tryAdminLoginCredentials(uid, pwd);
       if (adm) {
         saveSession({ role: 'Admin', id: adm.id, userId: adm.userId, name: adm.name });
         applyThemeAndPermissions();
         navigateTo('dashboard');
-        showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+        if (_cloudAuth && !_cloudAuth.currentUser) {
+          showToast('✔ एडमिन लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)', 4600);
+        } else {
+          showToast('✔ एडमिन लॉगिन सफल: ' + adm.name);
+        }
         return;
       }
 
@@ -12437,6 +12622,7 @@
         if (db.admins.length > 1) {
           askConfirm('⚠️ क्या आप वाकई इस एडमिन अकाउंट को डिलीट करना चाहते हैं?', () => {
             db.admins = db.admins.filter(a => a.id !== id);
+            refreshLocalAdminVerifiers();
             saveDB();
             renderAdminUsersView();
             flashScreen('delete');
