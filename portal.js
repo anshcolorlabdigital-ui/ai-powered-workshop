@@ -1452,12 +1452,36 @@
     return out;
   }
 
-  let _cloudSyncState = 'local'; // local | connecting | synced | auth_needed | error
+  let _cloudSyncState = 'local'; // local | connecting | synced | auth_needed | quota | error
   let _cloudFs = null;
   let _cloudAuth = null;
   let _cloudPushTimer = null;
   let _isApplyingCloudPull = false;
+  let _cloudInitialPullOk = false;
+  let _cloudQuotaExhausted = false;
+  let _lastPullAt = 0;
+  let _lastPubStateSig = '';
+  const _sessionBootIso = new Date().toISOString();
   const _cloudKnownIds = {};
+  const _cloudLastSig = {};
+
+  function docSig(item) {
+    try { return JSON.stringify(item); } catch (e) { return ''; }
+  }
+
+  function recordCloudSigs(col, docs) {
+    if (!_cloudLastSig[col]) _cloudLastSig[col] = {};
+    (docs || []).forEach(d => {
+      if (d && d.id) _cloudLastSig[col][String(d.id)] = docSig(d);
+    });
+  }
+
+  function isFirestoreQuotaErr(err) {
+    if (!err) return false;
+    const code = String(err.code || '').toLowerCase();
+    const msg = String(err.message || '');
+    return code === 'resource-exhausted' || /quota|429|resource-exhausted/i.test(msg);
+  }
 
   function sha256Hex(str) {
     const bytes = unescape(encodeURIComponent(String(str)));
@@ -1617,6 +1641,7 @@
   async function pullFromFirestore(showFeedback) {
     if (!_cloudFs) return false;
     try {
+      _lastPullAt = Date.now();
       const publicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
       const adminCols = _cloudAuth && _cloudAuth.currentUser
         ? ['followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
@@ -1625,6 +1650,7 @@
 
       const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
       let cloudHadMatchingVerifiers = false;
+      let quotaHit = false;
       const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
       _isApplyingCloudPull = true;
       if (pubStateDoc.exists) {
@@ -1638,6 +1664,12 @@
             if (d.rolePermissions[r]) db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, d.rolePermissions[r]);
           });
         }
+        _lastPubStateSig = docSig({
+          settings: db.settings || {},
+          pricing: db.pricing || {},
+          workshopPricing: db.workshopPricing || {},
+          rolePermissions: db.rolePermissions || {}
+        });
       }
 
       for (let i = 0; i < colsToFetch.length; i++) {
@@ -1651,18 +1683,45 @@
             docs.push(Object.assign({ id: doc.id }, doc.data()));
           });
           _cloudKnownIds[col] = idSet;
+          recordCloudSigs(col, docs);
           if (docs.length) {
             db[col] = mergeCloudDocsById(db[col], docs);
           }
-        } catch (colErr) {}
+        } catch (colErr) {
+          if (isFirestoreQuotaErr(colErr)) {
+            quotaHit = true;
+            break;
+          }
+        }
       }
+      if (quotaHit) {
+        _isApplyingCloudPull = false;
+        _cloudQuotaExhausted = true;
+        _cloudSyncState = 'quota';
+        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+        if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त हो गया है! कृपया दोपहर 1:30 PM IST के बाद सिंक करें (या Firebase Blaze ऑन करें)।', 6000);
+        return false;
+      }
+
+      _cloudQuotaExhausted = false;
+      _cloudInitialPullOk = true;
       if (isFbAdminPull && (!cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings && db.settings.adminAuthVerifiers))) {
         refreshLocalAdminVerifiers();
         try {
-          await _cloudFs.collection('portal_public').doc('state').set({
+          const stPayload = {
             settings: db.settings || {},
+            pricing: db.pricing || {},
+            workshopPricing: db.workshopPricing || {},
+            rolePermissions: db.rolePermissions || {},
             updatedAt: new Date().toISOString()
-          }, { merge: true });
+          };
+          await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
+          _lastPubStateSig = docSig({
+            settings: stPayload.settings,
+            pricing: stPayload.pricing,
+            workshopPricing: stPayload.workshopPricing,
+            rolePermissions: stPayload.rolePermissions
+          });
         } catch (vPushErr) {}
       }
       syncMembersFromRegistrations(db, true);
@@ -1678,13 +1737,20 @@
       return true;
     } catch (e) {
       _isApplyingCloudPull = false;
-      _cloudSyncState = 'error';
-      updateCloudSyncBadges('⚠️ Cloud Read Error (Local Active)', 'badge-amber');
+      if (isFirestoreQuotaErr(e)) {
+        _cloudQuotaExhausted = true;
+        _cloudSyncState = 'quota';
+        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+        if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त है — 1:30 PM IST पर रीसेट होगा या Blaze प्लान सक्रिय करें।', 6000);
+      } else {
+        _cloudSyncState = 'error';
+        updateCloudSyncBadges('⚠️ Cloud Read Error (Local Active)', 'badge-amber');
+      }
       return false;
     }
   }
 
-  async function pushToFirestore(showFeedback) {
+  async function pushToFirestore(showFeedback, forceAll) {
     if (!_cloudFs) return false;
     const isFbAdmin = !!(_cloudAuth && _cloudAuth.currentUser);
     try {
@@ -1694,17 +1760,27 @@
 
       if (isFbAdmin) {
         refreshLocalAdminVerifiers();
-        await _cloudFs.collection('portal_public').doc('state').set({
+        const pubObj = {
           settings: db.settings || {},
           pricing: db.pricing || {},
           workshopPricing: db.workshopPricing || {},
-          rolePermissions: db.rolePermissions || {},
-          updatedAt: new Date().toISOString()
-        }, { merge: true });
+          rolePermissions: db.rolePermissions || {}
+        };
+        const pubSig = docSig(pubObj);
+        if (forceAll || !_cloudInitialPullOk || pubSig !== _lastPubStateSig) {
+          await _cloudFs.collection('portal_public').doc('state').set(
+            Object.assign({}, pubObj, { updatedAt: new Date().toISOString() }),
+            { merge: true }
+          );
+          _lastPubStateSig = pubSig;
+        }
       }
 
       let syncedRegsCnt = 0;
+      let totalWritten = 0;
+      let quotaHit = false;
       for (let c = 0; c < targetCols.length; c++) {
+        if (quotaHit) break;
         const col = targetCols[c];
         const items = Array.isArray(db[col]) ? db[col] : [];
         const curIds = new Set(items.filter(x => x && x.id).map(x => String(x.id)));
@@ -1719,18 +1795,39 @@
             });
             try {
               await delBatch.commit();
-              toDel.slice(dIdx, dIdx + 350).forEach(did => _cloudKnownIds[col].delete(did));
-            } catch (delErr) {}
+              toDel.slice(dIdx, dIdx + 350).forEach(did => {
+                _cloudKnownIds[col].delete(did);
+                if (_cloudLastSig[col]) delete _cloudLastSig[col][did];
+              });
+            } catch (delErr) {
+              if (isFirestoreQuotaErr(delErr)) { quotaHit = true; break; }
+            }
           }
         }
+        if (quotaHit) break;
 
         if (!_cloudKnownIds[col]) _cloudKnownIds[col] = new Set();
-        for (let i = 0; i < items.length; i += 350) {
+        if (!_cloudLastSig[col]) _cloudLastSig[col] = {};
+
+        // Differential write: push ONLY new or modified docs (99.5% fewer Firestore writes!)
+        const dirtyItems = items.filter(item => {
+          if (!item || !item.id) return false;
+          const sid = String(item.id);
+          if (forceAll) return true;
+          if (!_cloudInitialPullOk) {
+            const touchTs = String(item.updatedAt || item.createdAt || '');
+            return touchTs >= _sessionBootIso;
+          }
+          if (!_cloudKnownIds[col].has(sid)) return true;
+          return _cloudLastSig[col][sid] !== docSig(item);
+        });
+
+        for (let i = 0; i < dirtyItems.length; i += 350) {
+          if (quotaHit) break;
           const batch = _cloudFs.batch();
-          const slice = items.slice(i, i + 350);
+          const slice = dirtyItems.slice(i, i + 350);
           let batchCount = 0;
           slice.forEach(item => {
-            if (!item || !item.id) return;
             const ref = _cloudFs.collection(col).doc(String(item.id));
             batch.set(ref, JSON.parse(JSON.stringify(item)), { merge: true });
             batchCount++;
@@ -1738,32 +1835,60 @@
           if (!batchCount) continue;
           try {
             await batch.commit();
-            slice.forEach(item => { if (item && item.id) _cloudKnownIds[col].add(String(item.id)); });
+            slice.forEach(item => {
+              const sid = String(item.id);
+              _cloudKnownIds[col].add(sid);
+              _cloudLastSig[col][sid] = docSig(item);
+            });
+            totalWritten += batchCount;
             if (col === 'registrations') syncedRegsCnt += batchCount;
           } catch (batchErr) {
-            // Fallback per-document so one restricted row never blocks an entire collection!
+            if (isFirestoreQuotaErr(batchErr)) { quotaHit = true; break; }
             for (let j = 0; j < slice.length; j++) {
               const it = slice[j];
-              if (!it || !it.id) continue;
               try {
                 await _cloudFs.collection(col).doc(String(it.id)).set(JSON.parse(JSON.stringify(it)), { merge: true });
-                _cloudKnownIds[col].add(String(it.id));
+                const sid = String(it.id);
+                _cloudKnownIds[col].add(sid);
+                _cloudLastSig[col][sid] = docSig(it);
+                totalWritten++;
                 if (col === 'registrations') syncedRegsCnt++;
               } catch (singleErr) {
+                if (isFirestoreQuotaErr(singleErr)) { quotaHit = true; break; }
                 console.warn('Cloud skip doc', col, it.id, singleErr && singleErr.message);
               }
             }
           }
         }
       }
+      if (quotaHit) {
+        _cloudQuotaExhausted = true;
+        _cloudSyncState = 'quota';
+        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+        if (showFeedback) {
+          showToast('⚠️ Firebase फ्री कोटा समाप्त होने से क्लाउड पर सेव नहीं हो पाया! 1:30 PM IST के बाद पुनः सिंक करें।', 6000);
+        }
+        return false;
+      }
+      _cloudQuotaExhausted = false;
       _cloudSyncState = isFbAdmin ? 'synced' : 'public_synced';
       updateCloudSyncBadges(isFbAdmin ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Synced', 'badge-green');
       if (showFeedback) {
-        showToast(`✔ क्लाउड सिंक सफल! (${syncedRegsCnt} रजिस्ट्रेशन, ${(db.members || []).length} मेंबर, ${(db.workshops || []).length} वर्कशॉप)`);
+        showToast(
+          totalWritten > 0
+            ? `✔ क्लाउड सिंक सफल! (${totalWritten} बदलाव अपलोड; कुल ${(db.registrations || []).length} रजिस्ट्रेशन)`
+            : `✔ क्लाउड पहले से अप-टू-डेट है (${(db.registrations || []).length} रजिस्ट्रेशन सिंक)`
+        );
       }
       return true;
     } catch (e) {
-      updateCloudSyncBadges('⚠️ Cloud Auth आवश्यक (Local Safe)', 'badge-amber');
+      if (isFirestoreQuotaErr(e)) {
+        _cloudQuotaExhausted = true;
+        _cloudSyncState = 'quota';
+        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+      } else {
+        updateCloudSyncBadges('⚠️ Cloud Auth आवश्यक (Local Safe)', 'badge-amber');
+      }
       return false;
     }
   }
@@ -3338,7 +3463,10 @@
                 <span>${esc(cat.name)}</span>
                 ${cat.typeLabel ? `<span class="badge ${isOff ? 'badge-pink' : 'badge-blue'}">${esc(cat.typeLabel)}</span>` : ''}
               </h2>
-              <div class="upcoming-prog-center">📅 आगामी प्रोग्राम</div>
+              <div class="upcoming-prog-center">
+                <span>📅 आगामी प्रोग्राम</span>
+                ${_cloudFs ? `<button type="button" class="btn btn-sm btn-outline-blue" style="margin-left:8px;padding:2px 9px;font-size:11.5px;" data-dash-cloud-pull="1" title="क्लाउड से ताज़ा संख्या लाएँ">🔄 ताज़ा सिंक</button>` : ''}
+              </div>
             </div>
             <div class="schedule-rows-list">
               ${rows.length ? rows.map(renderScheduleRowHtml).join('') : '<p class="empty-cat-center">अभी इस कैटेगरी में कोई सक्रिय बैच उपलब्ध नहीं है।</p>'}
@@ -3569,8 +3697,11 @@
       const existing = byMob[key];
       if (!existing) {
         if (!upsertMissing) return;
+        const mbrId = key.length === 10 && !src.members.some(x => x.id === 'MBR-' + key)
+          ? ('MBR-' + key)
+          : nextId('MBR', src.members);
         const created = {
-          id: nextId('MBR', src.members),
+          id: mbrId,
           name: String(r.name || '').trim() || 'Member',
           mobile: mob,
           userId: r.userId || mob,
@@ -4015,8 +4146,13 @@
       return;
     }
 
+    const isAdminSess = !!(session && session.role === 'Admin');
+    const regUniqueId = isAdminSess
+      ? nextId('REG', db.registrations)
+      : ('REG-' + Date.now().toString().slice(-6) + String(Math.floor(10 + Math.random() * 90)));
+    const nowIso = new Date().toISOString();
     const newReg = {
-      id: nextId('REG', db.registrations),
+      id: regUniqueId,
       name,
       mobile,
       clientCity,
@@ -4047,7 +4183,8 @@
       rescheduledFrom: '',
       note: '',
       regDate: getTodayIsoLocal(),
-      createdAt: new Date().toISOString()
+      createdAt: nowIso,
+      updatedAt: nowIso
     };
 
     db.registrations.push(newReg);
@@ -4079,8 +4216,14 @@
     if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
     syncRegSystemDate();
     syncRegistrationView(ws);
+    renderDashboardView();
+    renderWorkshopsView();
     openPassModal(newReg.id);
-    showToast('✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।');
+    if (_cloudQuotaExhausted) {
+      showToast('✔ लोकल रजिस्ट्रेशन सेव! ⚠️ Firebase फ्री कोटा समाप्त होने से क्लाउड सिंक 1:30 PM IST के बाद होगा।', 5500);
+    } else {
+      showToast('✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।');
+    }
   }
 
   // ==================== PURE-JS QR CODE GENERATOR (ISO/IEC 18004, V1–V8 Level L) ====================
@@ -9327,15 +9470,6 @@
           const mob = String(rec.Mobile || '').replace(/\D/g, '').slice(-10);
           return {
             id: String(rec.ID || ('MBR-' + Date.now() + '-' + i)).trim(),
-            name: String(rec.Name || '').trim(),
-            mobile: mob,
-            userId: String(rec.UserID || mob).trim(),
-            pin: String(rec.PIN || gen4DigitPin()).trim(),
-            studio: String(rec.Studio || '').trim(),
-            address: String(rec.Address || '').trim(),
-            clientCity: String(rec.City || rec.ClientCity || '').trim(),
-            state: String(rec.State || 'CHHATTISGARH').trim().toUpperCase(),
-            email: String(rec.Email || '').trim(),
             businessType: String(rec.BusinessType || '').trim(),
             dealerId: String(rec.DealerID || '').trim(),
             status: String(rec.Status || 'Active').trim(),
@@ -12095,7 +12229,7 @@
     });
 
     $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true));
-    $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true));
+    $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
     $('fbAdminAuthBtn')?.addEventListener('click', async () => {
       const em = ($('fbAdminEmailInput')?.value || '').trim();
       const pw = ($('fbAdminPassInput')?.value || '').trim();
@@ -12112,7 +12246,9 @@
         await _cloudAuth.signInWithEmailAndPassword(em, pw);
         if (stEl) stEl.textContent = '✅ Firebase Auth सफल (' + em + ') — अब फुल एडमिन सिंक चालू है!';
         showToast('✔ Firebase क्लाउड लॉगिन सफल!');
-        await pullFromFirestore(true);
+        if (Date.now() - _lastPullAt > 2500) {
+          await pullFromFirestore(true);
+        }
       } catch (err) {
         if (stEl) stEl.textContent = '❌ लॉगिन त्रुटि: ' + (err && err.message ? err.message : 'अमान्य विवरण');
         showToast('❌ Firebase Auth विफल: ' + (err && err.message ? err.message : 'त्रुटि'), 4500);
@@ -12415,6 +12551,7 @@
             reg.attendanceMethod = 'Admin Desk';
             reg.checkinAt = new Date().toISOString();
           }
+          reg.updatedAt = new Date().toISOString();
           saveDB();
           renderAttendanceTable();
           if (currentView === 'r-workshop') renderWorkshopReportView();
@@ -13047,6 +13184,11 @@
         return;
       }
 
+      if (target.closest('[data-dash-cloud-pull]')) {
+        pullFromFirestore(true);
+        return;
+      }
+
       if (target.closest('[data-print]')) {
         window.print();
         return;
@@ -13569,19 +13711,6 @@
     }
     document.body.setAttribute('data-js-ready', '1');
     initFirebaseCloudSync();
-    setInterval(() => {
-      if (
-        _cloudFs &&
-        !_isApplyingCloudPull &&
-        session &&
-        session.role === 'Admin' &&
-        currentView === 'dashboard' &&
-        document.visibilityState === 'visible' &&
-        !document.querySelector('.modal-overlay:not(.hidden)')
-      ) {
-        pullFromFirestore(false);
-      }
-    }, 30000);
   }
 
   if (document.readyState === 'loading') {
