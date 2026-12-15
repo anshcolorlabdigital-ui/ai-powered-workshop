@@ -5425,40 +5425,99 @@
     return matches.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
   }
 
+  function showGeoResultPopup(isSuccess, titleText, badgeText, bodyHtml) {
+    const modal = $('geoStatusModal');
+    const card = $('geoStatusModalCard');
+    const hdrTitle = $('geoModalHeaderTitle');
+    const body = $('geoModalBody');
+    const retryBtn = $('geoModalRetryBtn');
+    const okBtn = $('geoModalOkBtn');
+    if (!modal || !card || !body) return;
+
+    card.classList.remove('is-success', 'is-error');
+    card.classList.add(isSuccess ? 'is-success' : 'is-error');
+    if (hdrTitle) {
+      hdrTitle.textContent = isSuccess ? '✅ उपस्थिति दर्ज कन्फर्मेशन' : '❌ उपस्थिति दर्ज नहीं हुई';
+    }
+    body.innerHTML = `
+      <div class="geo-modal-hero">
+        <div class="geo-modal-ico">${isSuccess ? '✅' : '❌'}</div>
+        <div class="geo-modal-title">${esc(titleText)}</div>
+        <div class="geo-modal-badge ${isSuccess ? 'is-success' : 'is-error'}">${esc(badgeText)}</div>
+        ${bodyHtml}
+      </div>
+    `;
+    if (retryBtn) retryBtn.classList.toggle('hidden', !!isSuccess);
+    if (okBtn) {
+      okBtn.className = isSuccess ? 'btn btn-success' : 'btn btn-outline-dark';
+      okBtn.textContent = isSuccess ? '✔ ठीक है (OK)' : 'बंद करें';
+    }
+    modal.classList.remove('hidden');
+  }
+
   async function performGeoCheckin(simulated) {
     const mobile = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '');
     const resEl = $('geoCheckinResult');
+    const btn = $('geoCheckinBtn');
     if (!resEl) return;
-    resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning');
+    resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning', 'geo-res-big', 'is-success', 'is-error', 'is-loading');
+
+    const failWithReason = (shortHeadline, reasonHtml) => {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '📍 लोकेशन से उपस्थिति दर्ज करें';
+      }
+      resEl.className = 'status-box geo-res-big is-error';
+      resEl.innerHTML = `<div class="geo-res-big-title">❌ ${esc(shortHeadline)}</div><div>${reasonHtml}</div>`;
+      showGeoResultPopup(
+        false,
+        shortHeadline,
+        'FAILED — फिर से ट्राई करें',
+        `<div class="geo-modal-reason">${reasonHtml}</div>`
+      );
+    };
 
     if (mobile.length !== 10) {
-      resEl.className = 'status-box alert-danger';
-      resEl.textContent = 'कृपया अपना 10 अंकों का रजिस्टर्ड मोबाइल नंबर दर्ज करें।';
+      failWithReason(
+        'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+        'कृपया अपना सही <strong>10 अंकों का रजिस्टर्ड मोबाइल नंबर</strong> दर्ज करें।'
+      );
       return;
     }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = '⏳ लोकेशन जाँच हो रही है...';
+    }
+    resEl.className = 'status-box geo-res-big is-loading';
+    resEl.textContent = '📡 आपकी मोबाइल GPS लोकेशन जाँची जा रही है, कृपया 2–5 सेकंड रुकें...';
+
     await syncCloudRecordsForMobile(mobile);
     const reg = findRegByMobileForCheckin(mobile);
     if (!reg) {
-      resEl.className = 'status-box alert-danger';
-      resEl.textContent = 'यह मोबाइल नंबर किसी भी वर्कशॉप / मास्टर क्लास में रजिस्टर्ड नहीं है। कृपया पहले रजिस्ट्रेशन करें।';
+      failWithReason(
+        'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+        `यह मोबाइल नंबर (<strong>${esc(mobile)}</strong>) किसी भी वर्कशॉप / मास्टर क्लास में रजिस्टर्ड नहीं मिला। कृपया नंबर जाँचें या पहले ऑनलाइन रजिस्ट्रेशन करें।`
+      );
       return;
     }
     const ws = getWorkshopById(reg.workshopId);
     if (!ws) {
-      resEl.className = 'status-box alert-danger';
-      resEl.textContent = 'वर्कशॉप विवरण नहीं मिला।';
+      failWithReason('उपस्थिति दर्ज नहीं हुई!', 'वर्कशॉप विवरण नहीं मिल पाया। कृपया एडमिन से संपर्क करें।');
       return;
     }
 
     const finalize = (lat, lng, methodLabel) => {
       const targetLat = Number(ws.lat);
       const targetLng = Number(ws.lng);
-      const radius = Number(ws.radiusMeters) || 250;
+      const radius = Number(ws.radiusMeters) || 300;
       const dist = haversineMeters(lat, lng, targetLat, targetLng);
 
       if (isCategoryOffline(ws) && dist > radius && !simulated) {
-        resEl.className = 'status-box alert-danger';
-        resEl.innerHTML = `आपकी वर्तमान लोकेशन हॉल सेंटर से लगभग <strong>${Math.round(dist)} मीटर</strong> दूर है (सीमा: ${radius} मीटर)। कृपया वर्कशॉप हॉल के अंदर पहुँचकर पुनः प्रयास करें।`;
+        failWithReason(
+          'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+          `आपकी वर्तमान लोकेशन <strong>"${esc(ws.venue || ws.city)}"</strong> हॉल से लगभग <strong>${Math.round(dist)} मीटर दूर</strong> है (अनुमत दायरा: <strong>${radius} मीटर</strong>)। कृपया वर्कशॉप हॉल के अंदर आकर फिर से ट्राई करें।`
+        );
         return;
       }
 
@@ -5468,9 +5527,36 @@
       reg.updatedAt = reg.checkinAt;
       saveDB();
 
-      resEl.className = 'status-box alert-success';
-      resEl.innerHTML = `✔ धन्यवाद <strong>${esc(reg.name)}</strong>! आपकी उपस्थिति दर्ज हो गई है (${esc(ws.city)} · ${esc(fmtDateIN(ws.date))})।`;
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '📍 लोकेशन से उपस्थिति दर्ज करें';
+      }
+
+      const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+      const distBadge = ws.mode === 'Offline' ? `हॉल से दूरी: <strong>${Math.round(dist)} मीटर</strong> · ` : '';
+
+      resEl.className = 'status-box geo-res-big is-success';
+      resEl.innerHTML =
+        `<div class="geo-res-big-title">✅ उपस्थिति सफलतापूर्वक दर्ज हो गई!</div>` +
+        `<div><strong>${esc(reg.name)}</strong> (${esc(reg.mobile)}) — <strong style="color:#15803d;">✔ PRESENT (उपस्थित)</strong><br>` +
+        `${esc(ws.title || ws.city)} · ${esc(fmtDateIN(ws.date))} · ${distBadge}समय: ${esc(timeStr)}</div>`;
+
+      showGeoResultPopup(
+        true,
+        'आपकी उपस्थिति सफलतापूर्वक दर्ज हो गई!',
+        '✔ PRESENT (उपस्थित)',
+        `<div class="geo-modal-details">` +
+          `<div><strong>👤 नाम:</strong> ${esc(reg.name)}</div>` +
+          `<div><strong>📱 मोबाइल:</strong> ${esc(reg.mobile)}</div>` +
+          `${reg.clientCity ? `<div><strong>📍 शहर:</strong> ${esc(reg.clientCity)}</div>` : ''}` +
+          `<div><strong>🎓 वर्कशॉप:</strong> ${esc(ws.title || ws.city)} (${esc(fmtDateIN(ws.date))})</div>` +
+          `<div><strong>🏛️ स्थान:</strong> ${esc(ws.venue || ws.city)}</div>` +
+          `<div><strong>📡 स्थिति:</strong> ${ws.mode === 'Offline' ? `हॉल से ${Math.round(dist)} मीटर (GPS Verified)` : 'ऑनलाइन चेक-इन'} · समय: ${esc(timeStr)}</div>` +
+        `</div>`
+      );
+
       renderAttendanceTable();
+      if (currentView === 'dashboard') renderDashboardView();
       showToast('✔ आपकी उपस्थिति (Attendance) सफलतापूर्वक दर्ज हो गई!');
     };
 
@@ -5485,20 +5571,42 @@
     }
 
     if (!navigator.geolocation) {
-      resEl.className = 'status-box alert-warning';
-      resEl.textContent = 'आपका ब्राउज़र GPS लोकेशन सपोर्ट नहीं करता। कृपया एडमिन डेस्क पर उपस्थिति दर्ज कराएं।';
+      failWithReason(
+        'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+        'आपका ब्राउज़र GPS लोकेशन सपोर्ट नहीं करता। कृपया एडमिन डेस्क पर मोबाइल नंबर बताकर उपस्थिति दर्ज कराएं।'
+      );
       return;
     }
 
-    resEl.className = 'status-box';
-    resEl.textContent = '📡 आपकी GPS लोकेशन जाँची जा रही है...';
+    const onGeoFail = err => {
+      if (err && err.code === 1) {
+        failWithReason(
+          'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+          'आपके मोबाइल / ब्राउज़र में <strong>Location (GPS) Permission बंद</strong> है। कृपया ब्राउज़र में Location "Allow" करें व फोन की Location चालू करके फिर से ट्राई करें।'
+        );
+      } else {
+        failWithReason(
+          'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+          'हॉल के अंदर GPS / नेटवर्क लोकेशन साफ़ नहीं मिल पाई। कृपया फोन की <strong>Location (High Accuracy) चालू</strong> करके 5 सेकंड रुकें और फिर से ट्राई करें।'
+        );
+      }
+    };
+
     navigator.geolocation.getCurrentPosition(
       pos => finalize(pos.coords.latitude, pos.coords.longitude, 'GPS Verified'),
-      () => {
-        resEl.className = 'status-box alert-danger';
-        resEl.textContent = 'GPS लोकेशन की अनुमति नहीं मिली। कृपया ब्राउज़र में Location Permission Allow करें या एडमिन से संपर्क करें।';
+      err => {
+        if (err && err.code === 1) {
+          onGeoFail(err);
+          return;
+        }
+        // Indoor hotel hall fallback: retry with Wi-Fi / Mobile Tower accuracy
+        navigator.geolocation.getCurrentPosition(
+          pos => finalize(pos.coords.latitude, pos.coords.longitude, 'Network GPS Verified'),
+          onGeoFail,
+          { enableHighAccuracy: false, maximumAge: 15000, timeout: 8000 }
+        );
       },
-      { enableHighAccuracy: true, timeout: 10000 }
+      { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
     );
   }
 
@@ -10986,6 +11094,10 @@
     // Attendance Geo Check-in
     $('geoCheckinBtn')?.addEventListener('click', () => performGeoCheckin(false));
     $('geoSimulateBtn')?.addEventListener('click', () => performGeoCheckin(true));
+    $('geoModalRetryBtn')?.addEventListener('click', () => {
+      $('geoStatusModal')?.classList.add('hidden');
+      $('geoCheckinMobile')?.focus();
+    });
     $('attWorkshopSelect')?.addEventListener('change', renderAttendanceTable);
     $('attSearchInput')?.addEventListener('input', renderAttendanceTable);
 

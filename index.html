@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261215v" />
+  <link rel="stylesheet" href="styles.css?v=20261215w" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -3034,8 +3034,22 @@
     </div>
   </div>
 
+  <div id="geoStatusModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div id="geoStatusModalCard" class="modal-card geo-status-modal-card">
+      <div class="modal-header">
+        <h3 id="geoModalHeaderTitle">📍 उपस्थिति स्थिति</h3>
+        <button class="modal-close" data-close-modal="geoStatusModal" type="button">✕</button>
+      </div>
+      <div class="modal-body" id="geoModalBody"></div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button id="geoModalRetryBtn" type="button" class="btn btn-primary hidden" style="min-width:170px;font-size:15px;padding:10px 20px;">🔄 फिर से ट्राई करें</button>
+        <button id="geoModalOkBtn" type="button" class="btn btn-success" data-close-modal="geoStatusModal" style="min-width:170px;font-size:15px;padding:10px 20px;">✔ ठीक है</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261215v"></script>
+  <script src="portal.js?v=20261215w"></script>
 </body>
 
 </html>

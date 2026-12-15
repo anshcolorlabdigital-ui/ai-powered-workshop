@@ -4105,6 +4105,136 @@ body.action-flash-delete .theme-card {
   font-weight: 800;
 }
 
+.status-box.geo-res-big {
+  padding: 16px 18px;
+  border-radius: 10px;
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.status-box.geo-res-big.is-success {
+  background: #dcfce7;
+  border: 2.5px solid #16a34a;
+  color: #14532d;
+}
+
+.status-box.geo-res-big.is-error {
+  background: #fee2e2;
+  border: 2.5px solid #dc2626;
+  color: #7f1d1d;
+}
+
+.status-box.geo-res-big.is-loading {
+  background: #eff6ff;
+  border: 2px solid #2563eb;
+  color: #1e3a8a;
+  font-weight: 700;
+}
+
+.geo-res-big-title {
+  font-size: 20px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+
+.geo-status-modal-card {
+  max-width: 470px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 3px solid #cbd5e1;
+}
+
+.geo-status-modal-card.is-success {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+
+.geo-status-modal-card.is-success .modal-header {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.geo-status-modal-card.is-error {
+  border-color: #dc2626;
+  background: #fef2f2;
+}
+
+.geo-status-modal-card.is-error .modal-header {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.geo-status-modal-card.is-success .modal-close,
+.geo-status-modal-card.is-error .modal-close {
+  color: #ffffff;
+}
+
+.geo-modal-hero {
+  text-align: center;
+  padding: 8px 6px 4px;
+}
+
+.geo-modal-ico {
+  font-size: 54px;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.geo-modal-title {
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.25;
+  margin-bottom: 8px;
+}
+
+.geo-status-modal-card.is-success .geo-modal-title { color: #15803d; }
+.geo-status-modal-card.is-error .geo-modal-title { color: #b91c1c; }
+
+.geo-modal-badge {
+  display: inline-block;
+  padding: 5px 16px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  margin-bottom: 10px;
+}
+
+.geo-modal-badge.is-success {
+  background: #16a34a;
+  color: #ffffff;
+}
+
+.geo-modal-badge.is-error {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.geo-modal-details {
+  background: #ffffff;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: #0f172a;
+}
+
+.geo-modal-reason {
+  background: #ffffff;
+  border: 1.5px solid #fca5a5;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #7f1d1d;
+  text-align: center;
+}
+
 @media (max-width: 1100px) {
   .ws-rep-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fu-milestone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
