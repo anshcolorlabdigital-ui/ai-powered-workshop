@@ -732,6 +732,192 @@
     });
   }
 
+  const MUNGELI_WS103_ROWS = [
+    ['2026-12-09T12:46:57', 'Dhanpat', '9399268340', 'Bilaspur', 'Bilaspur', 'Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-09T17:01:12', 'Jayanta bagal', '7869262405', 'Takhatpur', 'Takhatpur', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-09T17:26:02', 'Omkar jaiswal', '9827134719', 'Barela takhatpur', 'Barela takhatpur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-09T19:24:27', 'Vidyasagar Sahu', '9630649877', 'Bodtara Kala,Lormi', 'Bodtara Kala,Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T16:12:25', 'Rajesh dadsena', '9981169843', 'Lormi', 'Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T16:31:21', 'Lokesh Studio Pathariya', '6264939760', 'Pathariya', 'Pathariya', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:32:27', 'Rahul sahu', '6261032703', 'Mugeli', 'Mugeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:40:02', 'Chitrakant Jaiswal', '6267881926', 'Thakurikapa', 'Thakurikapa', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:41:19', 'Deepak jaiswal', '9131109043', 'Takhtpur', 'Takhtpur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:46:52', 'Nilesh sahu', '9516661688', 'Gondkhamhi', 'Gondkhamhi', 'Studio', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-10T18:48:41', 'Hariom Sahu', '9111531817', 'Bilaspur', 'Bilaspur', 'Freelancer, Video Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:49:44', 'Sanjay jaiswal', '7697202282', 'SANWADABARA, Takhatpur', 'SANWADABARA, Takhatpur', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:53:53', 'Monu', '9617486811', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T18:59:56', 'Ram kumar Sahu', '9770616123', 'Gidha', 'Gidha', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T19:01:10', 'Komal Jaiswal photography', '9340441125', 'Lormi', 'Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T19:04:32', 'Sumil Dhuri', '9977305939', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-10T19:18:04', 'Rahul Mehar', '8719071814', 'Takhatpur', 'Takhatpur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:01:33', 'RUPESH SONKAR', '9589685081', 'MUNGELI', 'MUNGELI', 'Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:14:18', 'Kittu sahu', '9981132867', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:24:10', 'AALOK JAISWAL', '8103876074', 'MUNGELI', 'MUNGELI', 'Freelancer, Studio, Album Designer, Photo Editor, Video Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:31:11', 'Dharmendra sahu', '7067048646', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:35:50', 'Pramod Dhruw', '7489179327', 'Pathariya', 'Pathariya', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:37:32', 'Abhishek', '9131366450', 'Chhattisgarh bilha', 'Chhattisgarh bilha', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T20:48:51', 'Mr album and studio', '9827304574', 'Bilaspur', 'Bilaspur', 'Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T21:13:33', 'Sanju sahu', '6265503872', 'Mungeli jarhagaon', 'Mungeli jarhagaon', 'Studio', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-10T21:14:09', 'Vikas kaushik', '7389082806', 'Bilaspur', 'Bilaspur', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T21:48:05', 'Parmeshwar sahu', '6263467948', 'Ghosarra, Chhatan', 'Ghosarra, Chhatan', 'Freelancer, Studio, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-10T22:20:49', 'KISHAN SINGH', '7974207857', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-10T22:41:02', 'Yogendra Rajput', '6267990593', 'Sambalpur', 'Sambalpur', 'Freelancer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T12:05:33', 'Rajesh Yadav', '8815884940', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T12:05:42', 'Sumit jaiswal', '9301143922', 'Takhatpur', 'Takhatpur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T12:42:56', 'Vicky Bhaskar', '9098020064', 'Takhatpur', 'Takhatpur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T13:04:09', 'Riyansh Digital Studio', '9399243545', 'Bilaspur', 'Bilaspur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T13:29:01', 'Rk studio', '9752285166', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T18:27:40', 'Ajay anant', '7772984575', 'Pandariya dist kabirdham', 'Pandariya dist kabirdham', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-11T19:27:04', 'Rajesh Yadav', '7489713796', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T07:52:54', 'Khumeshwar sahu', '9203273710', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T10:09:11', 'Eluram', '8770736992', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T11:05:53', 'Som markam', '8269751347', 'Takhatpur', 'Takhatpur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T14:46:15', 'aman jogi', '8462998664', 'pandariya', 'pandariya', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T16:16:36', 'kishan sahu', '9131611499', 'dharampura', 'dharampura', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T16:28:47', 'Sonkar Videoj Mungeli', '8109801600', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T16:44:50', 'Satish kumar', '9752621194', 'Bodhapara', 'Bodhapara', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T17:21:42', 'Laukesh photography', '9301879697', 'Mungeli', 'Mungeli', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T17:42:18', 'Nikhil sahu', '9302100449', 'Jarhagaon mungeli', 'Jarhagaon mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-12T18:51:24', 'Manish', '7909881681', 'Phulwari kala', 'Phulwari kala', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T11:25:35', 'Chandresh Kumar', '9111541457', 'Khamhi siltra', 'Khamhi siltra', 'Freelancer, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T11:42:40', 'Devi singh rajput', '9617812349', 'Jhaphal, lormi', 'Jhaphal, lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T12:59:02', 'Chhotu Sahu', '9165439500', 'Junapara (lormi)', 'Junapara (lormi)', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T13:26:58', 'Aman patel', '7805980198', 'Bilaspur', 'Bilaspur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T14:06:21', 'Sagar Patel', '8839325801', 'Baradwar', 'Baradwar', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T14:27:41', 'DASHANT SINGH BANJARE', '9131167835', 'MUNGELI', 'MUNGELI', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T14:29:06', 'Dev', '7694835206', 'Fasterpur', 'Fasterpur', 'Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T14:53:02', 'DEBOJEET PHOTOGRAPHY', '8103718494', 'MUNGELI', 'MUNGELI', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T15:53:58', 'Gulshan Patel', '9301206078', 'Bawli Sargaon', 'Bawli Sargaon', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T16:09:43', 'Ved rajput', '9893977585', 'Lormi', 'Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T16:14:19', 'Rizwan khan', '7804806083', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T16:44:08', 'Harish sahu', '9589349944', 'Mungeli', 'Mungeli', 'Freelancer, Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T16:57:31', 'Bhupendra patle', '9074748875', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor, Content Creator', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T19:33:02', 'Bandhan studio mungeli', '8269161645', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-13T20:48:49', 'Jitendra Kumar', '9589913876', 'Gram Gond khamhi Bazar, Lormi', 'Gram Gond khamhi Bazar, Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-14T08:35:22', 'Naresh kumar Banjara', '9165049198', 'Mungeli', 'Mungeli', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T10:01:28', 'Yogesh sahu', '9617534862', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T10:14:41', 'OMPRAKASH SAHU', '6264172286', 'SEMARSAL', 'SEMARSAL', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T11:22:47', 'Anish gupta', '9039369369', 'Bilaspur', 'Bilaspur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T11:41:05', 'Faleshwar sahu', '9644123770', 'Lormi,ghoghara', 'Lormi,ghoghara', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T11:54:32', 'Harsh Patel', '9144060008', 'Mungeli', 'Mungeli', 'Cinematographer Freelance', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:09:14', 'Naveen sahu', '9977265410', 'Ramgarh, Mungeli', 'Ramgarh, Mungeli', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:10:25', 'Anil Singh rajput', '7898112394', 'Lormi', 'Lormi', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:15:38', 'ARYAN PHOTOGRAPHY', '9691080655', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:15:47', 'Bunty studio Pathariya', '6262818154', 'Pathariya', 'Pathariya', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:31:51', 'Gajendra', '6260941705', 'Mungeli', 'Mungeli', 'Video Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:53:22', 'Bhupendra Verma', '7974732270', 'Sambalpur', 'Sambalpur', 'Freelancer, Studio, Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:54:03', 'Aadarsh upadhyay', '8962732884', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T12:54:09', 'Dvarika', '6267226472', 'Lormi', 'Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T13:07:26', 'Rakesh Kumar sahu', '6267639081', 'lormi', 'lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T14:35:56', 'Bhupesh jaiswal', '6261831326', 'Lormi', 'Lormi', 'Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T15:12:10', 'Prem singh', '8345955961', 'West Bengal kharagpur', 'West Bengal kharagpur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T16:57:23', 'Rajendra gendle', '9669300960', 'Pathriya mungeli', 'Pathriya mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:10:22', 'RAJA STUDIO', '9039723611', 'DASHRANGPUR', 'DASHRANGPUR', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:17:12', 'Bhairav sahu', '9630302366', 'Salhegori lormi', 'Salhegori lormi', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:19:48', 'Bhanu sahu', '9349788488', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:22:57', 'Mukesh manikpuri', '8103805923', 'Sambalpur, navagarh, bemetara 491340', 'Sambalpur, navagarh, bemetara 491340', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:26:00', 'Trishal gendle', '9691125698', 'Pathriya mungeli', 'Pathriya mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:39:52', 'Aadity Yadav', '9174573584', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:41:52', 'Umesh upadhyay', '9753006900', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T17:47:01', 'Raseshwar singh', '7489307553', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T18:00:59', 'Surendra studio', '9131040081', 'Lormi', 'Lormi', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T18:31:06', 'Nikesh Rajput', '8305323652', 'Pathariya', 'Pathariya', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-14T18:31:20', 'Satguru Digital World', '7898443442', 'Khamhariya Mungeli', 'Khamhariya Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T18:33:54', 'Khilesh Singh Rajput', '6260625898', 'Sargaon', 'Sargaon', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड (2x फॉर्म एंट्री मर्ज)'],
+    ['2026-12-14T19:04:45', 'Suraj rajput', '9174024511', 'Bemetara', 'Bemetara', 'Freelancer, Studio, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T19:18:48', 'Mukesh Singroul', '7974426340', 'Girdhauna', 'Girdhauna', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T19:36:27', 'Satish kumar', '8234052753', 'Muchhel', 'Muchhel', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T19:40:56', 'Durgesh patel studio', '7772932353', 'Dindori lormi', 'Dindori lormi', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T19:47:53', 'Rakesh Singroul', '7974443088', 'Girdhouna', 'Girdhouna', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T19:59:23', 'Kedarnath sahu', '8878430333', 'Mungeli', 'Mungeli', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T20:00:26', 'Narayan sahu', '6268517325', 'Pajaniya lorami', 'Pajaniya lorami', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T20:05:04', 'Rahul Photography', '9098116866', 'Mungeli/Jhaliyapur', 'Mungeli/Jhaliyapur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T20:06:01', 'Ambe studio KoIsta', '7770855006', 'Bilaspur', 'Bilaspur', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T20:25:07', 'Gajendra Rajput', '7999461399', 'Pendri', 'Pendri', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T20:52:01', 'Manglu Singroul', '8966054019', 'Girdhona', 'Girdhona', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T21:32:32', 'Ramavtar Rajput (Rama Digital Studio)', '7509156280', 'Lamti', 'Lamti', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T21:33:06', 'SANJIV STUDIO', '8720811876', 'KAKEDI', 'KAKEDI', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T21:36:56', 'Akshay Kashyap', '7223809676', 'Mung', 'Mung', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T21:45:55', 'Yuvraj Kumar', '9893239729', 'Lormi', 'Lormi', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T21:57:44', 'Sagar rajak', '9893209712', 'Takhatpur', 'Takhatpur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-14T22:09:35', 'Laxman', '7999512189', 'Mungeli', 'Mungeli', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T00:01:38', 'Lochan Sahu', '8963983949', 'Jarhagaon', 'Jarhagaon', 'Freelancer, Album Designer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T07:29:33', 'Pitambar kumar', '6261426774', 'Mungeli', 'Mungeli', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T07:39:17', 'Sonu Rajput', '9669375867', 'Dindori', 'Dindori', 'Freelancer, Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T07:43:50', 'Thakur singh rajput', '6267207716', 'Jhulnakaka', 'Jhulnakaka', 'Freelancer, Studio, Album Designer, Photo Editor', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T07:50:44', 'Rajesh Patel studio', '9575260290', 'Dindori Lormi', 'Dindori Lormi', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T08:01:45', 'Pradip Chandra', '9131584893', 'Amlidih', 'Amlidih', 'Studio', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T08:08:13', 'Navin Chandrakar', '8878528170', 'Bilaspur', 'Bilaspur', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T08:13:24', 'Satyanarayan sahu', '7999841724', 'Lormi', 'Lormi', 'Freelancer', 'WS-103 Mungeli Excel से अपलोड'],
+    ['2026-12-15T08:21:41', 'PINECH KUMAR', '7024909549', 'Mungeli', 'Mungeli', 'Studio', 'WS-103 Mungeli Excel से अपलोड']
+  ];
+
+  function createMungeliWs103Workshop() {
+    return {
+      id: 'WS-103',
+      categoryId: 'CAT-OFFLINE',
+      mode: 'Offline',
+      organizerType: 'Developer',
+      organizerDeveloperId: 'DEV-101',
+      organizerDealerId: '',
+      organizerName: 'SD ALBUM (मुख्य डेवलपर)',
+      contactNo: '7987498992',
+      title: 'मुंगेली AI पावर एल्बम लाइव वर्कशॉप',
+      city: 'MUNGELI',
+      duration: '4 घंटे',
+      venue: 'होटल पुनीत, मुंगेली',
+      date: '2026-12-15',
+      time: '11:00 AM - 03:00 PM',
+      lat: 22.0652,
+      lng: 81.6869,
+      radiusMeters: 300,
+      capacity: 150,
+      status: 'Open'
+    };
+  }
+
+  function buildMungeliWs103Registrations() {
+    if (!Array.isArray(MUNGELI_WS103_ROWS)) return [];
+    return MUNGELI_WS103_ROWS.map((row, idx) => {
+      const [createdAt, name, mobile, addr, clientCity, bizType, note] = row;
+      const id = 'WS103-' + String(idx + 1).padStart(3, '0');
+      const pin = String(1000 + ((idx * 197 + 421) % 8999));
+      return {
+        id,
+        name: name || '',
+        mobile: mobile || '',
+        clientCity: clientCity || 'Mungeli',
+        address: addr || clientCity || 'Mungeli',
+        state: 'CHHATTISGARH',
+        email: '',
+        studio: '',
+        businessType: bizType || 'Studio',
+        workshopId: 'WS-103',
+        mode: 'Offline',
+        city: 'MUNGELI',
+        date: '2026-12-15',
+        time: '11:00 AM - 03:00 PM',
+        userId: mobile || id,
+        pin,
+        status: 'Registered',
+        attendanceMethod: '',
+        checkinAt: '',
+        purchased: false,
+        finalAmount: 0,
+        paidAmount: 0,
+        balanceAmount: 0,
+        payMode: '',
+        dealerId: '',
+        commissionAmount: 0,
+        licenseKey: '',
+        rescheduledFrom: '',
+        note: note || 'WS-103 Mungeli Excel से अपलोड',
+        regDate: String(createdAt || '2026-12-15').slice(0, 10),
+        createdAt: createdAt || '2026-12-15T10:00:00'
+      };
+    });
+  }
+
   function createDefaultData() {
     return {
       settings: {
@@ -742,6 +928,7 @@
         sendWelcomeEmail: true,
         bilaspurWs101Loaded: true,
         champaWs102Loaded: true,
+        mungeliWs103Loaded: true,
         sampleFutureClearedV1: true
       },
       pricing: {
@@ -797,11 +984,13 @@
       ],
       workshops: [
         createBilaspurWs101Workshop(),
-        createChampaWs102Workshop()
+        createChampaWs102Workshop(),
+        createMungeliWs103Workshop()
       ],
       registrations: [
         ...buildBilaspurWs101Registrations(),
-        ...buildChampaWs102Registrations()
+        ...buildChampaWs102Registrations(),
+        ...buildMungeliWs103Registrations()
       ],
       expenseHeads: [
         { id: 'EH-1', name: 'भवन / हॉल किराया (Venue Rent)' },
@@ -1135,6 +1324,53 @@
         }
       });
       out.settings.champaWs102Loaded = true;
+    }
+
+    const alreadyLoadedMungeli = !!(parsed && parsed.settings && parsed.settings.mungeliWs103Loaded);
+    if (!alreadyLoadedMungeli) {
+      let targetWs3 =
+        out.workshops.find(w => w.id === 'WS-103') ||
+        out.workshops.find(
+          w =>
+            String(w.date || '') === '2026-12-15' &&
+            /mungeli|मुंगेली|punit|पुनीत/i.test((w.city || '') + ' ' + (w.title || '') + ' ' + (w.venue || ''))
+        ) ||
+        null;
+      if (!targetWs3) {
+        targetWs3 = createMungeliWs103Workshop();
+        out.workshops.push(targetWs3);
+      } else {
+        if ((Number(targetWs3.capacity) || 0) < 150) targetWs3.capacity = 150;
+      }
+      const existingIds3 = new Set(out.registrations.map(r => r.id));
+      const existingWs3Mobiles = new Set(
+        out.registrations
+          .filter(r => r.workshopId === targetWs3.id)
+          .map(r => String(r.mobile || '').trim())
+          .filter(m => m.length === 10)
+      );
+      const pinByMob3 = {};
+      out.registrations.forEach(r => {
+        const m = String(r.mobile || '').trim();
+        if (m.length === 10 && r.pin && !pinByMob3[m]) pinByMob3[m] = r.pin;
+      });
+      buildMungeliWs103Registrations().forEach(item => {
+        const mappedItem = Object.assign({}, item, {
+          workshopId: targetWs3.id,
+          mode: targetWs3.mode || item.mode,
+          city: targetWs3.city || item.city,
+          date: targetWs3.date || item.date,
+          time: targetWs3.time || item.time,
+          pin: item.mobile && pinByMob3[item.mobile] ? pinByMob3[item.mobile] : item.pin
+        });
+        const dupMobInWs3 = mappedItem.mobile && existingWs3Mobiles.has(mappedItem.mobile);
+        if (!existingIds3.has(mappedItem.id) && !dupMobInWs3) {
+          out.registrations.push(mappedItem);
+          existingIds3.add(mappedItem.id);
+          if (mappedItem.mobile) existingWs3Mobiles.add(mappedItem.mobile);
+        }
+      });
+      out.settings.mungeliWs103Loaded = true;
     }
     out.expenseHeads = Array.isArray(out.expenseHeads) ? out.expenseHeads.filter(Boolean) : def.expenseHeads;
     out.expenses = Array.isArray(out.expenses) ? out.expenses.filter(Boolean) : def.expenses;
