@@ -86,6 +86,7 @@
     { key: 'dlr_view_ledger', label: 'डीलर पोर्टल: लेनदेन खाता देखें' },
     { key: 'dlr_change_pass', label: 'डीलर पोर्टल: पासवर्ड बदलें' },
     { key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
+    { key: 'view_dash_banner', label: 'डैशबोर्ड बैनर (प्रमोशनल बैनर / लोगो ऑन-ऑफ)' },
     { key: 'view_dash_carousel', label: 'डैशबोर्ड स्लाइड्स — सभी एक साथ ऑन/ऑफ (मास्टर स्विच)' },
     { key: 'dash_slide_features', label: '  ↳ खास विशेषताएँ (Special Features)' },
     { key: 'dash_slide_benefits', label: '  ↳ सॉफ्टवेयर के फायदे (Software Benefits)' },
@@ -142,6 +143,7 @@
         dlr_view_ledger: false,
         dlr_change_pass: false,
         manage_installments: false,
+        view_dash_banner: true,
         view_dash_carousel: true,
         dash_slide_features: true,
         dash_slide_benefits: true,
@@ -187,6 +189,7 @@
         dlr_view_ledger: false,
         dlr_change_pass: false,
         manage_installments: false,
+        view_dash_banner: true,
         view_dash_carousel: true,
         dash_slide_features: true,
         dash_slide_benefits: true,
@@ -232,6 +235,7 @@
         dlr_view_ledger: true,
         dlr_change_pass: true,
         manage_installments: true,
+        view_dash_banner: true,
         view_dash_carousel: true,
         dash_slide_features: true,
         dash_slide_benefits: true,
@@ -277,6 +281,7 @@
         dlr_view_ledger: true,
         dlr_change_pass: true,
         manage_installments: true,
+        view_dash_banner: true,
         view_dash_carousel: true,
         dash_slide_features: true,
         dash_slide_benefits: true,
@@ -322,6 +327,7 @@
         dlr_view_ledger: true,
         dlr_change_pass: true,
         manage_installments: true,
+        view_dash_banner: true,
         view_dash_carousel: true,
         dash_slide_features: true,
         dash_slide_benefits: true,
@@ -2812,6 +2818,8 @@
   }
 
   function syncDashCarouselVisibility() {
+    const bannerCard = $('dashBannerCard');
+    if (bannerCard) bannerCard.classList.toggle('hidden', !hasPermission('view_dash_banner'));
     const box = $('dashCarouselBox');
     const bar = $('dashCarouselHiddenBar');
     const hideBtn = $('hideDashCarouselBtn');
