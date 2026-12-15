@@ -1458,12 +1458,15 @@
   let _cloudPushTimer = null;
   let _isApplyingCloudPull = false;
   let _cloudInitialPullOk = false;
+  let _cloudFullPublicColsLoaded = false;
   let _cloudQuotaExhausted = false;
   let _lastPullAt = 0;
   let _lastPubStateSig = '';
   const _sessionBootIso = new Date().toISOString();
+  const PENDING_CLOUD_KEY = 'ai_power_pending_cloud_v1';
   const _cloudKnownIds = {};
   const _cloudLastSig = {};
+  const _queriedMobilesCache = {};
 
   function docSig(item) {
     try { return JSON.stringify(item); } catch (e) { return ''; }
@@ -1474,6 +1477,102 @@
     (docs || []).forEach(d => {
       if (d && d.id) _cloudLastSig[col][String(d.id)] = docSig(d);
     });
+  }
+
+  function computeWsPublicCountsMap() {
+    const map = {};
+    (db.registrations || []).forEach(r => {
+      if (r && r.workshopId) map[r.workshopId] = (map[r.workshopId] || 0) + 1;
+    });
+    return map;
+  }
+
+  function addPendingCloudIds(col, items) {
+    try {
+      const cur = JSON.parse(localStorage.getItem(PENDING_CLOUD_KEY) || '[]');
+      const seen = new Set(cur.map(x => x.col + ':' + x.id));
+      (items || []).forEach(it => {
+        if (it && it.id) {
+          const k = col + ':' + it.id;
+          if (!seen.has(k)) {
+            seen.add(k);
+            cur.push({ col, id: String(it.id) });
+          }
+        }
+      });
+      localStorage.setItem(PENDING_CLOUD_KEY, JSON.stringify(cur.slice(-200)));
+    } catch (e) {}
+  }
+
+  function clearPendingCloudId(col, id) {
+    try {
+      const cur = JSON.parse(localStorage.getItem(PENDING_CLOUD_KEY) || '[]');
+      const next = cur.filter(x => !(x.col === col && x.id === String(id)));
+      localStorage.setItem(PENDING_CLOUD_KEY, JSON.stringify(next));
+    } catch (e) {}
+  }
+
+  async function flushPendingCloudQueue() {
+    if (!_cloudFs || _cloudQuotaExhausted) return;
+    let queue = [];
+    try { queue = JSON.parse(localStorage.getItem(PENDING_CLOUD_KEY) || '[]'); } catch (e) { queue = []; }
+    if (!Array.isArray(queue) || !queue.length) return;
+    for (let i = 0; i < queue.length; i++) {
+      const entry = queue[i];
+      if (!entry || !entry.col || !entry.id) continue;
+      const item = (Array.isArray(db[entry.col]) ? db[entry.col] : []).find(x => String(x && x.id) === String(entry.id));
+      if (!item) {
+        clearPendingCloudId(entry.col, entry.id);
+        continue;
+      }
+      try {
+        await _cloudFs.collection(entry.col).doc(String(item.id)).set(JSON.parse(JSON.stringify(item)), { merge: true });
+        if (!_cloudKnownIds[entry.col]) _cloudKnownIds[entry.col] = new Set();
+        if (!_cloudLastSig[entry.col]) _cloudLastSig[entry.col] = {};
+        _cloudKnownIds[entry.col].add(String(item.id));
+        _cloudLastSig[entry.col][String(item.id)] = docSig(item);
+        clearPendingCloudId(entry.col, entry.id);
+      } catch (err) {
+        if (isFirestoreQuotaErr(err)) {
+          _cloudQuotaExhausted = true;
+          updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+          break;
+        }
+      }
+    }
+  }
+
+  async function syncCloudRecordsForMobile(mobile, force) {
+    const mob = String(mobile || '').replace(/\D/g, '').slice(-10);
+    if (mob.length !== 10 || !_cloudFs || _cloudQuotaExhausted || _cloudFullPublicColsLoaded) return false;
+    if (!force && _queriedMobilesCache[mob]) return true;
+    try {
+      const cols = ['registrations', 'members', 'tokenBookings', 'helpRequests'];
+      for (let i = 0; i < cols.length; i++) {
+        const col = cols[i];
+        const snap = await _cloudFs.collection(col).where('mobile', '==', mob).get();
+        const docs = [];
+        if (!_cloudKnownIds[col]) _cloudKnownIds[col] = new Set();
+        snap.forEach(doc => {
+          _cloudKnownIds[col].add(doc.id);
+          docs.push(Object.assign({ id: doc.id }, doc.data()));
+        });
+        if (docs.length) {
+          recordCloudSigs(col, docs);
+          db[col] = mergeCloudDocsById(db[col], docs);
+        }
+      }
+      _queriedMobilesCache[mob] = true;
+      syncMembersFromRegistrations(db, true);
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) {}
+      return true;
+    } catch (err) {
+      if (isFirestoreQuotaErr(err)) {
+        _cloudQuotaExhausted = true;
+        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+      }
+      return false;
+    }
   }
 
   function isFirestoreQuotaErr(err) {
@@ -1638,17 +1737,19 @@
     return Object.values(map);
   }
 
-  async function pullFromFirestore(showFeedback) {
+  async function pullFromFirestore(showFeedback, fullSync) {
     if (!_cloudFs) return false;
     try {
       _lastPullAt = Date.now();
-      const publicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
-      const adminCols = _cloudAuth && _cloudAuth.currentUser
+      const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
+      const doFullCols = isFbAdminPull || !!fullSync;
+      const lightPublicCols = ['categories', 'workshops'];
+      const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
+      const adminCols = isFbAdminPull
         ? ['followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
         : [];
-      const colsToFetch = publicCols.concat(adminCols);
+      const colsToFetch = (doFullCols ? fullPublicCols : lightPublicCols).concat(adminCols);
 
-      const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
       let cloudHadMatchingVerifiers = false;
       let quotaHit = false;
       const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
@@ -1705,35 +1806,47 @@
 
       _cloudQuotaExhausted = false;
       _cloudInitialPullOk = true;
-      if (isFbAdminPull && (!cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings && db.settings.adminAuthVerifiers))) {
-        refreshLocalAdminVerifiers();
-        try {
-          const stPayload = {
-            settings: db.settings || {},
-            pricing: db.pricing || {},
-            workshopPricing: db.workshopPricing || {},
-            rolePermissions: db.rolePermissions || {},
-            updatedAt: new Date().toISOString()
-          };
-          await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
-          _lastPubStateSig = docSig({
-            settings: stPayload.settings,
-            pricing: stPayload.pricing,
-            workshopPricing: stPayload.workshopPricing,
-            rolePermissions: stPayload.rolePermissions
-          });
-        } catch (vPushErr) {}
+      if (doFullCols) _cloudFullPublicColsLoaded = true;
+      if (!doFullCols && session && session.role === 'End User' && session.mobile) {
+        await syncCloudRecordsForMobile(session.mobile);
+      }
+
+      if (isFbAdminPull) {
+        db.settings = db.settings || {};
+        const nextCounts = computeWsPublicCountsMap();
+        const countsChanged = docSig(nextCounts) !== docSig(db.settings.wsPublicCounts || {});
+        if (countsChanged) db.settings.wsPublicCounts = nextCounts;
+        if (countsChanged || !cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings.adminAuthVerifiers)) {
+          refreshLocalAdminVerifiers();
+          try {
+            const stPayload = {
+              settings: db.settings || {},
+              pricing: db.pricing || {},
+              workshopPricing: db.workshopPricing || {},
+              rolePermissions: db.rolePermissions || {},
+              updatedAt: new Date().toISOString()
+            };
+            await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
+            _lastPubStateSig = docSig({
+              settings: stPayload.settings,
+              pricing: stPayload.pricing,
+              workshopPricing: stPayload.workshopPricing,
+              rolePermissions: stPayload.rolePermissions
+            });
+          } catch (vPushErr) {}
+        }
       }
       syncMembersFromRegistrations(db, true);
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
       } catch (e) {}
       _isApplyingCloudPull = false;
+      await flushPendingCloudQueue();
       applyThemeAndPermissions();
       renderCurrentView();
-      _cloudSyncState = _cloudAuth && _cloudAuth.currentUser ? 'synced' : 'public_synced';
+      _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
       updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
-      if (showFeedback) showToast('✔ क्लाउड से ताज़ा डेटा सफलतापूर्वक सिंक हो गया!');
+      if (showFeedback) showToast(doFullCols ? '✔ क्लाउड से पूरा ताज़ा डेटा सिंक हो गया!' : '✔ लाइव वर्कशॉप व संख्या सिंक हो गई!');
       return true;
     } catch (e) {
       _isApplyingCloudPull = false;
@@ -1759,6 +1872,8 @@
         : ['registrations', 'members', 'helpRequests', 'tokenBookings'];
 
       if (isFbAdmin) {
+        db.settings = db.settings || {};
+        db.settings.wsPublicCounts = computeWsPublicCountsMap();
         refreshLocalAdminVerifiers();
         const pubObj = {
           settings: db.settings || {},
@@ -1809,12 +1924,12 @@
         if (!_cloudKnownIds[col]) _cloudKnownIds[col] = new Set();
         if (!_cloudLastSig[col]) _cloudLastSig[col] = {};
 
-        // Differential write: push ONLY new or modified docs (99.5% fewer Firestore writes!)
+        // Differential write: push ONLY new/modified docs (in Light Mode, never re-push unqueried historical rows)
         const dirtyItems = items.filter(item => {
           if (!item || !item.id) return false;
           const sid = String(item.id);
           if (forceAll) return true;
-          if (!_cloudInitialPullOk) {
+          if (!_cloudInitialPullOk || (!isFbAdmin && !_cloudFullPublicColsLoaded && !_cloudKnownIds[col].has(sid))) {
             const touchTs = String(item.updatedAt || item.createdAt || '');
             return touchTs >= _sessionBootIso;
           }
@@ -1823,7 +1938,10 @@
         });
 
         for (let i = 0; i < dirtyItems.length; i += 350) {
-          if (quotaHit) break;
+          if (quotaHit) {
+            addPendingCloudIds(col, dirtyItems.slice(i));
+            break;
+          }
           const batch = _cloudFs.batch();
           const slice = dirtyItems.slice(i, i + 350);
           let batchCount = 0;
@@ -1839,11 +1957,16 @@
               const sid = String(item.id);
               _cloudKnownIds[col].add(sid);
               _cloudLastSig[col][sid] = docSig(item);
+              clearPendingCloudId(col, sid);
             });
             totalWritten += batchCount;
             if (col === 'registrations') syncedRegsCnt += batchCount;
           } catch (batchErr) {
-            if (isFirestoreQuotaErr(batchErr)) { quotaHit = true; break; }
+            if (isFirestoreQuotaErr(batchErr)) {
+              quotaHit = true;
+              addPendingCloudIds(col, slice);
+              break;
+            }
             for (let j = 0; j < slice.length; j++) {
               const it = slice[j];
               try {
@@ -1851,10 +1974,15 @@
                 const sid = String(it.id);
                 _cloudKnownIds[col].add(sid);
                 _cloudLastSig[col][sid] = docSig(it);
+                clearPendingCloudId(col, sid);
                 totalWritten++;
                 if (col === 'registrations') syncedRegsCnt++;
               } catch (singleErr) {
-                if (isFirestoreQuotaErr(singleErr)) { quotaHit = true; break; }
+                if (isFirestoreQuotaErr(singleErr)) {
+                  quotaHit = true;
+                  addPendingCloudIds(col, slice.slice(j));
+                  break;
+                }
                 console.warn('Cloud skip doc', col, it.id, singleErr && singleErr.message);
               }
             }
@@ -2415,7 +2543,12 @@
   }
 
   function getBookedCount(wsId) {
-    return db.registrations.filter(r => r.workshopId === wsId).length;
+    const localCnt = db.registrations.filter(r => r.workshopId === wsId).length;
+    if (!_cloudFullPublicColsLoaded) {
+      const cloudHint = Number(db.settings && db.settings.wsPublicCounts && db.settings.wsPublicCounts[wsId]) || 0;
+      return Math.max(localCnt, cloudHint);
+    }
+    return localCnt;
   }
 
   function getWorkshopById(wsId) {
@@ -3915,6 +4048,13 @@
       _lastDupPopupMobile = '';
       _lastPrefilledRepeatMobile = '';
     }
+    if (val.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[val]) {
+      syncCloudRecordsForMobile(val).then(ok => {
+        if (ok && $('regMobile') && $('regMobile').value.replace(/\D/g, '') === val) {
+          validateMobileLive(evt);
+        }
+      });
+    }
     const wsId = $('regTime')?.value || '';
     const existingMember = val.length === 10 ? findRegByMobile(val) : null;
     const isSameWsDup = !!(existingMember && wsId && findRegByMobileAndWorkshop(val, wsId));
@@ -4094,7 +4234,7 @@
     });
   }
 
-  function handleRegistrationSubmit(e) {
+  async function handleRegistrationSubmit(e) {
     e.preventDefault();
     const name = ($('regName')?.value || '').trim();
     const mobile = ($('regMobile')?.value || '').replace(/\D/g, '');
@@ -4120,6 +4260,9 @@
       return;
     }
 
+    if (mobile.length === 10) {
+      await syncCloudRecordsForMobile(mobile);
+    }
     const prevMember = findRegByMobile(mobile);
     const wsIdForCheck = $('regTime')?.value;
     if (findRegByMobileAndWorkshop(mobile, wsIdForCheck)) {
@@ -4189,6 +4332,13 @@
 
     db.registrations.push(newReg);
     syncMembersFromRegistrations(db, true);
+    if (!_cloudFullPublicColsLoaded) {
+      db.settings = db.settings || {};
+      db.settings.wsPublicCounts = db.settings.wsPublicCounts || {};
+      const prevHint = Number(db.settings.wsPublicCounts[ws.id]) || 0;
+      const locCnt = db.registrations.filter(r => r.workshopId === ws.id).length;
+      db.settings.wsPublicCounts[ws.id] = Math.max(locCnt, prevHint + 1);
+    }
     saveDB();
     activePassRegId = newReg.id;
 
@@ -5238,7 +5388,7 @@
     return matches.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))[0];
   }
 
-  function performGeoCheckin(simulated) {
+  async function performGeoCheckin(simulated) {
     const mobile = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '');
     const resEl = $('geoCheckinResult');
     if (!resEl) return;
@@ -5249,6 +5399,7 @@
       resEl.textContent = 'कृपया अपना 10 अंकों का रजिस्टर्ड मोबाइल नंबर दर्ज करें।';
       return;
     }
+    await syncCloudRecordsForMobile(mobile);
     const reg = findRegByMobileForCheckin(mobile);
     if (!reg) {
       resEl.className = 'status-box alert-danger';
@@ -5499,7 +5650,7 @@
     setTimeout(() => $('regName')?.focus(), 80);
   }
 
-  function checkRegistrationGateAndProceed() {
+  async function checkRegistrationGateAndProceed() {
     const mob = String($('bnGateMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
     if ($('bnGateMobile')) $('bnGateMobile').value = mob;
     if (!/^\d{10}$/.test(mob)) {
@@ -5507,6 +5658,7 @@
       $('bnGateMobile')?.focus();
       return;
     }
+    await syncCloudRecordsForMobile(mob);
     const reg = findRegByMobile(mob);
     if (!reg) {
       $('bnRegRequiredBox')?.classList.remove('hidden');
@@ -10605,7 +10757,7 @@
       box.classList.toggle('hidden');
       if (!box.classList.contains('hidden')) $('regQuickPassMobile')?.focus();
     });
-    $('regQuickPassFindBtn')?.addEventListener('click', () => {
+    $('regQuickPassFindBtn')?.addEventListener('click', async () => {
       const mob = String($('regQuickPassMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
       const msg = $('regQuickPassMsg');
       if (mob.length !== 10) {
@@ -10615,6 +10767,7 @@
         }
         return;
       }
+      await syncCloudRecordsForMobile(mob);
       const reg = findRegByMobileForCheckin(mob) || (db.registrations || []).find(r => String(r.mobile || '').trim() === mob);
       if (!reg) {
         if (msg) {
@@ -12105,6 +12258,9 @@
         return;
       }
 
+      if (/^\d{10}$/.test(uid)) {
+        await syncCloudRecordsForMobile(uid);
+      }
       const eu = db.registrations.find(
         r => (r.userId === uid || r.mobile === uid) && String(r.pin) === pwd
       ) || (db.members || []).find(
@@ -12228,7 +12384,7 @@
       showToast('✔ आपकी प्रोफ़ाइल (ईमेल / स्टूडियो / पता) सफलतापूर्वक अपडेट हो गई!');
     });
 
-    $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true));
+    $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true, true));
     $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
     $('fbAdminAuthBtn')?.addEventListener('click', async () => {
       const em = ($('fbAdminEmailInput')?.value || '').trim();
@@ -12293,6 +12449,12 @@
     });
 
     $('forgotLookupInput')?.addEventListener('input', () => {
+      const rawQ = String($('forgotLookupInput').value || '').replace(/\D/g, '');
+      if (rawQ.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[rawQ]) {
+        syncCloudRecordsForMobile(rawQ).then(ok => {
+          if (ok) $('forgotLookupInput')?.dispatchEvent(new Event('input'));
+        });
+      }
       const matched = findPartyByLookup($('forgotLookupInput').value);
       if (matched) {
         if ($('forgotGuestName')) $('forgotGuestName').value = matched.name || '';
@@ -13500,7 +13662,12 @@
     });
     $('bnCheckAttendanceBtn')?.addEventListener('click', evaluateBookNowAttendance);
     $('bnLookupMobile')?.addEventListener('input', () => {
-      const val = String($('bnLookupMobile').value || '').trim();
+      const val = String($('bnLookupMobile').value || '').replace(/\D/g, '').trim();
+      if (val.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[val]) {
+        syncCloudRecordsForMobile(val).then(ok => {
+          if (ok) evaluateBookNowAttendance();
+        });
+      }
       if (val.length === 10 || val.length === 0) evaluateBookNowAttendance();
     });
     $('bnGoAttendanceBtn')?.addEventListener('click', () => {
