@@ -3209,7 +3209,7 @@
         const admName = (liveAdm && liveAdm.name) || session.name || session.userId;
         const admUid = (liveAdm && liveAdm.userId) || session.userId || '';
         const admRoleLbl = formatUserMasterRoleLabel((liveAdm && liveAdm.role) || session.adminRoleLabel || session.role);
-        themeCls = 'theme-admin';
+        themeCls = isAdminOrSuper(session.role) ? 'theme-admin' : 'theme-guest';
         roleTitle = admRoleLbl;
         welcomeLine = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
         headerPill = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
@@ -3314,7 +3314,7 @@
   function renderGroupTopSubNavBar() {
     const bar = $('groupTopSubNavBar');
     const activeGroup = findGroupForView(currentView);
-    document.querySelectorAll('.sidebar [data-open-group]').forEach(btn => {
+    document.querySelectorAll('.sidebar [data-open-group], #topRoleNavBar [data-open-group]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-open-group') === activeGroup);
     });
     if (!bar) return;
@@ -3343,7 +3343,7 @@
   }
 
   function renderTopRoleNavBar() {
-    const isPublicOrUser = !session || session.role === 'End User';
+    const isPublicOrUser = !session || session.role === 'End User' || (session.authSource === 'user_master' && !isAdminOrSuper(session.role));
     const topNav = $('topRoleNavBar');
     const sideTopIcons = $('sidebarTopMirrorIcons');
     if (sideTopIcons) {
@@ -3384,6 +3384,18 @@
       { view: 'user', ico: '👤', label: 'मेरा यूज़र', cls: '' }
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
+    const activeGroup = findGroupForView(currentView);
+    const groupButtonsHtml = ['transaction', 'master', 'report']
+      .filter(gName => getGroupPermittedItems(gName).length > 0)
+      .map(gName => {
+        const meta = SIDEBAR_GROUP_META[gName];
+        return `<button type="button" class="top-nav-btn ${activeGroup === gName ? 'active' : ''}" data-open-group="${esc(gName)}">${esc(meta.title)}</button>`;
+      })
+      .join('');
+    const backupBtnHtml = hasPermission(VIEW_PERM_MAP.backup)
+      ? `<button type="button" class="top-nav-btn ${currentView === 'backup' ? 'active' : ''}" data-view="backup">⚙️ बैकअप व सेटिंग्स</button>`
+      : '';
+
     const primaryHtml = primaryItems.length
       ? `<div class="top-nav-primary-row">${primaryItems
         .map(
@@ -3393,13 +3405,15 @@
         .join('')}</div>`
       : '';
 
-    const restHtml = restItems.length
-      ? `<div class="top-nav-rest-row">${restItems
-        .map(
-          it =>
-            `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
-        )
-        .join('')}</div>`
+    const restButtonsHtml = restItems
+      .map(
+        it =>
+          `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
+      )
+      .join('') + groupButtonsHtml + backupBtnHtml;
+
+    const restHtml = restButtonsHtml
+      ? `<div class="top-nav-rest-row">${restButtonsHtml}</div>`
       : '';
 
     topNav.innerHTML = primaryHtml + restHtml;
