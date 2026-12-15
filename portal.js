@@ -9880,7 +9880,7 @@
         return Math.max(11, Math.min(44, maxLen + 3));
       });
 
-      const colsXml = '<cols>' + colWidths.map((w, i) => `< col min = "${i + 1}" max = "${i + 1}" width = "${w}" customWidth = "1" /> `).join('') + '</cols>';
+      const colsXml = '<cols>' + colWidths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
       const rowsXml = allRows.map((row, ri) => {
         const rNum = ri + 1;
         const styleId = ri === 0 ? '1' : '0';
@@ -9888,15 +9888,15 @@
           const val = row ? row[ci] : '';
           const ref = colName(ci) + rNum;
           if (ri > 0 && typeof val === 'number' && Number.isFinite(val)) {
-            return `< c r = "${ref}" s = "0" > <v>${val}</v></c > `;
+            return `<c r="${ref}" s="0"><v>${val}</v></c>`;
           }
           if (ri > 0 && typeof val === 'boolean') {
-            return `< c r = "${ref}" t = "b" s = "0" > <v>${val ? 1 : 0}</v></c > `;
+            return `<c r="${ref}" t="b" s="0"><v>${val ? 1 : 0}</v></c>`;
           }
           const strVal = val === null || val === undefined ? '' : String(val);
-          return `< c r = "${ref}" t = "inlineStr" s = "${styleId}" > <is><t xml:space="preserve">${xmlEsc(strVal)}</t></is></c > `;
+          return `<c r="${ref}" t="inlineStr" s="${styleId}"><is><t xml:space="preserve">${xmlEsc(strVal)}</t></is></c>`;
         }).join('');
-        return `< row r = "${rNum}" > ${ cellsXml }</row > `;
+        return `<row r="${rNum}">${cellsXml}</row>`;
       }).join('');
 
       return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -9985,7 +9985,7 @@
 
     function buildXlsxBlob(rawSheets) {
       const sheets = sanitizeSheetNames(rawSheets && rawSheets.length ? rawSheets : [{ name: 'Data', headers: ['Info'], rows: [] }]);
-      const overrides = sheets.map((_, i) => `< Override PartName = "/xl/worksheets/sheet${i + 1}.xml" ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml" /> `).join('');
+      const overrides = sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('');
       const contentTypes = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
         '<Default Extension="rels" ContentType="application/vnd.openxmlformats-officedocument.relationships+xml"/>' +
@@ -10001,13 +10001,13 @@
 
       const wbRels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
-        sheets.map((_, i) => `< Relationship Id = "rId${i + 1}" Type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target = "worksheets/sheet${i + 1}.xml" /> `).join('') +
-        `< Relationship Id = "rId${sheets.length + 1}" Type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target = "styles.xml" /> ` +
+        sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') +
+        `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
         '</Relationships>';
 
       const workbookXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
         '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' +
-        sheets.map((s, i) => `< sheet name = "${xmlEsc(s.safeName)}" sheetId = "${i + 1}" r: id = "rId${i + 1}" /> `).join('') +
+        sheets.map((s, i) => `<sheet name="${xmlEsc(s.safeName)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
         '</sheets></workbook>';
 
       const stylesXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
@@ -11772,9 +11772,9 @@
     }
     if ($('maintCtaButtons')) {
       $('maintCtaButtons').innerHTML = isSandbox
-        ? `< button type = "button" id = "maintRestoreSnapBtn" class="bk-cta-btn green" >↩️ Turn OFF & amp; Restore Original Snapshot</button >
+        ? `<button type="button" id="maintRestoreSnapBtn" class="bk-cta-btn green">↩️ Turn OFF &amp; Restore Original Snapshot</button>
             <button type="button" id="maintCommitExitBtn" class="bk-cta-btn amber-soft">⚡ बदलाव पक्का रखें और बाहर निकलें</button>`
-        : `< button type = "button" id = "maintStartBtn" class="bk-cta-btn navy-solid" style = "background:#0284c7;" >🔧 Turn ON Maintenance Mode</button > `;
+        : `<button type="button" id="maintStartBtn" class="bk-cta-btn navy-solid" style="background:#0284c7;">🔧 Turn ON Maintenance Mode</button>`;
     }
   }
 
@@ -11783,7 +11783,7 @@
       const checked = selectedSet.has(def.key);
       const { rows } = def.getRows(bounds);
       const cnt = rows.length;
-      return `< label class="bk-check-item ${checked ? '' : 'unchecked'}" >
+      return `<label class="bk-check-item ${checked ? '' : 'unchecked'}">
           <span class="bk-check-left">
             <input type="checkbox" data-${gridMode}chk="${esc(def.key)}" ${checked ? 'checked' : ''} />
             <span class="bk-check-title">${esc(def.label)}</span>
@@ -11792,7 +11792,7 @@
             <span class="bk-count-pill ${cnt === 0 ? 'zero' : ''}">${cnt}</span>
             ${includeQuickDl ? `<button type="button" class="bk-mini-dl-btn" data-export-excel="${esc(def.key)}" title="इस एक हेड का अलग .xlsx डाउनलोड करें">↓</button>` : ''}
           </span>
-        </label > `;
+        </label>`;
     }).join('');
   }
 
