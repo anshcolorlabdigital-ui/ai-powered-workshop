@@ -2775,7 +2775,11 @@
         <div class="sch-org-col">
           <div><strong>${esc(orgHindi(ws.organizerType))}</strong></div>
           <div>${esc(ws.organizerName)}</div>
-          <div class="muted-note">संपर्क: ${esc(ws.contactNo)} | उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></div>
+          <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
+          <div class="sch-reg-stats">
+            <span class="sch-reg-count-pill">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></span>
+            <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
+          </div>
         </div>
         <div>
           <button type="button" class="btn-register-pink" data-select-ws="${esc(ws.id)}" ${closed ? 'disabled' : ''}>
@@ -3285,7 +3289,8 @@
               ${isPast
             ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
-            : `<div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
+            : `<div class="sch-reg-count-pill" style="margin-bottom:4px;">👥 कुल रजिस्ट्रेशन: <strong>${booked}</strong></div>
+                   <div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
                    <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
           }
             </div>
