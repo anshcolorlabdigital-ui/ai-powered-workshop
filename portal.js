@@ -2937,8 +2937,10 @@
 
     const unifiedBtn = document.querySelector('#dashSlideTabs .slide-tab-btn[data-slide="2"]');
     if (unifiedBtn) {
-      if ((map.allowLaunch || map.allowMrp) && map.allowWsOffer) {
+      if (map.allowLaunch && map.allowWsOffer) {
         unifiedBtn.textContent = '🎁 सॉफ्टवेयर लॉन्चिंग ऑफर एवं वर्कशॉप डे स्पेशल ऑफर';
+      } else if (map.allowMrp && map.allowWsOffer) {
+        unifiedBtn.textContent = '🎁 MRP एवं वर्कशॉप डे स्पेशल ऑफर';
       } else if (map.allowWsOffer) {
         unifiedBtn.textContent = '🎁 वर्कशॉप डे स्पेशल ऑफर';
       } else if (map.allowLaunch) {
@@ -2948,7 +2950,11 @@
       }
     }
 
-    $('dashLaunchBookBtn')?.classList.toggle('hidden', !(map.allowLaunch || map.allowMrp));
+    const launchBookBtn = $('dashLaunchBookBtn');
+    if (launchBookBtn) {
+      launchBookBtn.classList.toggle('hidden', !(map.allowLaunch || map.allowMrp));
+      launchBookBtn.textContent = map.allowLaunch ? '🛒 लॉन्चिंग ऑफर पर बुक करें' : '🛒 अभी बुक करें';
+    }
     $('dashWsOfferBookBtn')?.classList.toggle('hidden', !map.allowWsOffer);
 
     if (!permAllows) {
@@ -3603,12 +3609,17 @@
     return `
       <div class="mrp-wing-stage mrp-wing-mrp">
         <div class="mrp-wing-stack">
-          ${showMrp ? `
+          ${showMrp ? (showLaunch ? `
           <div class="mrp-cut-stamp is-compact">
             <div class="mrp-cut-badge">✦ SOFTWARE MRP ✦</div>
             <div class="mrp-cut-lbl">MRP</div>
             <div class="mrp-cut-num">₹${mrpVal}</div>
-          </div>` : ''}
+          </div>` : `
+          <div class="mrp-cut-stamp is-full-mrp">
+            <div class="mrp-cut-badge">✦ SOFTWARE MRP ✦</div>
+            <div class="mrp-cut-lbl">पूर्ण MRP कीमत</div>
+            <div class="mrp-cut-num">₹${mrpVal}/-</div>
+          </div>`) : ''}
           ${showLaunch ? `
           <div class="mrp-launch-stamp">
             <div class="mrp-launch-badge">★ ऑफर 1: ${esc(calc.discountName || 'सॉफ्टवेयर लॉन्चिंग ऑफर')} ${calc.discPct}% ${esc(calc.discountBadge || 'लिमिटेड टाइम')} ★</div>
@@ -3662,14 +3673,14 @@
       ? buildOfferWingHtml(showMrp ? `★ कुल बचत ₹${totalSaving} ★` : '★ वर्कशॉप डे स्पेशल ★', 'वर्कशॉप डे स्पेशल प्राइस', finalWsVal)
       : (showLaunch
         ? buildOfferWingHtml(`★ ${calc.discPct}% OFF · सीमित समय ★`, 'सॉफ्टवेयर लॉन्चिंग कीमत', launchVal)
-        : '<div></div>');
+        : buildOfferWingHtml('★ SOFTWARE MRP ★', 'सॉफ्टवेयर MRP कीमत', mrpVal));
 
     return `
       <div class="mrp-slide-trio">
         ${buildMrpWithLaunchWingHtml(calc, showMrp, showLaunch)}
 
         <div class="ws-offer-special-card" style="width:100%;">
-          <div class="ws-offer-card-head" style="text-align:center;">${showWsOffer ? '🎁 वर्कशॉप डे स्पेशल ऑफर' : '💰 सॉफ्टवेयर लॉन्चिंग ऑफर'}</div>
+          <div class="ws-offer-card-head" style="text-align:center;">${showWsOffer ? '🎁 वर्कशॉप डे स्पेशल ऑफर' : (showLaunch ? '💰 सॉफ्टवेयर लॉन्चिंग ऑफर' : '🏷️ सॉफ्टवेयर एमआरपी (MRP)')}</div>
           ${showWsOffer ? (calc.offerEnabled ? `
             <div style="text-align:center;font-size:11px;font-weight:700;color:#475569;margin-bottom:5px;">वर्कशॉप डे ऑफर केवल उपस्थित सदस्यों हेतु</div>
             <div class="ws-offer-price-row">
@@ -3696,12 +3707,17 @@
               <div class="ws-final-price-big">🏆 वर्कशॉप फाइनल प्राइस: ₹${finalWsVal} Rs.</div>
               ${showMrp ? `<div class="ws-total-saving-sub">✨ कुल बचत: ₹${totalSaving} Rs.</div>` : ''}
             </div>
-          ` : '<p class="muted-note" style="text-align:center;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — सॉफ्टवेयर लॉन्चिंग ऑफर ₹' + launchVal + ' लागू।</p>') : `
+          ` : '<p class="muted-note" style="text-align:center;">अभी वर्कशॉप डे स्पेशल ऑफर बंद है — सॉफ्टवेयर लॉन्चिंग ऑफर ₹' + launchVal + ' लागू।</p>') : (showLaunch ? `
             <div class="ws-offer-final-pill">
               <div class="ws-final-price-big">💰 सॉफ्टवेयर लॉन्चिंग कीमत: ₹${launchVal} Rs.</div>
               ${showMrp ? `<div class="ws-total-saving-sub">✨ कुल बचत: ₹${Math.round(calc.discAmt)} Rs. (${calc.discPct}% OFF)</div>` : ''}
             </div>
-          `}
+          ` : `
+            <div class="ws-offer-final-pill">
+              <div class="ws-final-price-big">🏷️ सॉफ्टवेयर MRP कीमत: ₹${mrpVal} Rs.</div>
+              <div class="ws-total-saving-sub">पूर्ण एमआरपी — सॉफ्टवेयर की मानक कीमत</div>
+            </div>
+          `)}
         </div>
 
         ${rightWingHtml}

@@ -1157,6 +1157,35 @@ body {
   height: 3px;
 }
 
+/* Full Un-cut MRP display when Software Launching Offer is OFF */
+.mrp-cut-stamp.is-full-mrp {
+  transform: none;
+  background: linear-gradient(135deg, #ffffff 0%, #eff6ff 100%);
+  border: 1.5px solid #93c5fd;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 3px 10px rgba(30, 58, 138, 0.08);
+  width: 100%;
+}
+
+.mrp-cut-stamp.is-full-mrp .mrp-cut-badge {
+  color: #1e3a8a;
+  border-color: #93c5fd;
+}
+
+.mrp-cut-stamp.is-full-mrp .mrp-cut-lbl {
+  color: #1e3a8a;
+}
+
+.mrp-cut-stamp.is-full-mrp .mrp-cut-num {
+  color: #0f172a;
+  font-size: 32px;
+}
+
+.mrp-cut-stamp.is-full-mrp .mrp-cut-num::after {
+  display: none;
+}
+
 .mrp-launch-stamp {
   transform: rotate(-6deg) skewX(-5deg);
   text-align: center;
