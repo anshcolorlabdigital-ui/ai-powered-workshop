@@ -2001,8 +2001,8 @@
       if (!prev) {
         map[docItem.id] = docItem;
       } else {
-        const pt = String(prev.updatedAt || prev.createdAt || '');
-        const ct = String(docItem.updatedAt || docItem.createdAt || '');
+        const pt = String(prev.updatedAt || prev.checkinAt || prev.createdAt || '');
+        const ct = String(docItem.updatedAt || docItem.checkinAt || docItem.createdAt || '');
         map[docItem.id] = ct >= pt ? Object.assign({}, prev, docItem) : Object.assign({}, docItem, prev);
       }
     });
@@ -2069,7 +2069,8 @@
     try {
       _lastPullAt = Date.now();
       const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
-      const doFullCols = isFbAdminPull || !!fullSync;
+      const isPrivilegedSess = !!(session && (isPrivilegedDeskRole(session.role) || session.role === 'Dealer'));
+      const doFullCols = isFbAdminPull || !!fullSync || isPrivilegedSess;
       const lightPublicCols = ['categories', 'workshops'];
       const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
       const adminCols = isFbAdminPull
@@ -3159,6 +3160,10 @@
     return key !== 'Public' && key !== 'End User';
   }
 
+  function canViewLiveWorkshopStats() {
+    return !!(session && (isAdminOrSuper(session.role) || hasPermission('view_r_workshop') || hasPermission('view_attendance')));
+  }
+
   function getFirstAllowedView() {
     const keys = Object.keys(VIEW_PERM_MAP);
     for (let i = 0; i < keys.length; i++) {
@@ -3933,7 +3938,7 @@
     const rem = Math.max(0, (Number(ws.capacity) || 0) - booked);
     const closed = !isWsOpen(ws) || rem <= 0;
     const cat = getWorkshopCategory(ws);
-    const isAdminRole = !!(session && isAdminOrSuper(session.role));
+    const isAdminRole = canViewLiveWorkshopStats();
     const attStats = isAdminRole ? getAdminWorkshopAttendanceStats(ws.id) : null;
     return `
       <div class="schedule-row">
@@ -4522,7 +4527,7 @@
       return;
     }
 
-    const isAdminSess = !!(session && isAdminOrSuper(session.role));
+    const isAdminSess = canViewLiveWorkshopStats();
     const visitStatsWs = isAdminSess ? getMemberVisitStatsMap() : null;
     wrap.innerHTML = list
       .map(ws => {
@@ -5935,6 +5940,7 @@
     targetReg.status = 'Attended';
     targetReg.attendanceMethod = 'QR Pass Scan';
     targetReg.checkinAt = new Date().toISOString();
+    targetReg.updatedAt = targetReg.checkinAt;
     saveDB();
     renderAttendanceTable();
     if (currentView === 'r-workshop') renderWorkshopReportView();
@@ -14283,6 +14289,9 @@
             saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
             applyThemeAndPermissions();
             navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+            if (!_cloudFullPublicColsLoaded && _cloudFs) {
+              pullFromFirestore(false, true);
+            }
             if (_cloudAuth && !_cloudAuth.currentUser) {
               showToast(`✔ ${roleLbl} लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)`, 4600);
             } else {
@@ -15330,7 +15339,7 @@
           }
 
           if (target.closest('[data-dash-cloud-pull]')) {
-            pullFromFirestore(true);
+            pullFromFirestore(true, true);
             return;
           }
 
