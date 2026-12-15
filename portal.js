@@ -1502,6 +1502,22 @@
   const _cloudLastSig = {};
   const _queriedMobilesCache = {};
 
+  const PUBLIC_REG_UPDATE_KEYS = [
+    'status', 'attendanceMethod', 'checkinAt', 'pin', 'email', 'studio',
+    'address', 'clientCity', 'state', 'tokenPending', 'tokenPaid', 'tokenAmount',
+    'tokenUtr', 'purchased', 'finalAmount', 'paidAmount', 'balanceAmount',
+    'allowInstallment', 'installmentCount', 'installmentDurationDays',
+    'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate'
+  ];
+
+  function pickPublicRegUpdateFields(item) {
+    const out = {};
+    PUBLIC_REG_UPDATE_KEYS.forEach(k => {
+      if (item && item[k] !== undefined) out[k] = JSON.parse(JSON.stringify(item[k]));
+    });
+    return out;
+  }
+
   function docSig(item) {
     try { return JSON.stringify(item); } catch (e) { return ''; }
   }
@@ -1560,7 +1576,21 @@
         continue;
       }
       try {
-        await _cloudFs.collection(entry.col).doc(String(item.id)).set(JSON.parse(JSON.stringify(item)), { merge: true });
+        const ref = _cloudFs.collection(entry.col).doc(String(item.id));
+        const isFbAdmQ = !!(_cloudAuth && _cloudAuth.currentUser);
+        if (!isFbAdmQ && entry.col === 'registrations') {
+          try {
+            await ref.update(pickPublicRegUpdateFields(item));
+          } catch (uErr) {
+            if (uErr && uErr.code === 'not-found') {
+              await ref.set(JSON.parse(JSON.stringify(item)), { merge: true });
+            } else {
+              throw uErr;
+            }
+          }
+        } else {
+          await ref.set(JSON.parse(JSON.stringify(item)), { merge: true });
+        }
         if (!_cloudKnownIds[entry.col]) _cloudKnownIds[entry.col] = new Set();
         if (!_cloudLastSig[entry.col]) _cloudLastSig[entry.col] = {};
         _cloudKnownIds[entry.col].add(String(item.id));
@@ -1965,7 +1995,7 @@
           const sid = String(item.id);
           if (forceAll) return true;
           if (!_cloudInitialPullOk || (!isFbAdmin && !_cloudFullPublicColsLoaded && !_cloudKnownIds[col].has(sid))) {
-            const touchTs = String(item.updatedAt || item.createdAt || '');
+            const touchTs = String(item.updatedAt || item.checkinAt || item.createdAt || '');
             return touchTs >= _sessionBootIso;
           }
           if (!_cloudKnownIds[col].has(sid)) return true;
@@ -1981,8 +2011,13 @@
           const slice = dirtyItems.slice(i, i + 350);
           let batchCount = 0;
           slice.forEach(item => {
-            const ref = _cloudFs.collection(col).doc(String(item.id));
-            batch.set(ref, JSON.parse(JSON.stringify(item)), { merge: true });
+            const sid = String(item.id);
+            const ref = _cloudFs.collection(col).doc(sid);
+            if (!isFbAdmin && col === 'registrations' && _cloudKnownIds[col].has(sid)) {
+              batch.update(ref, pickPublicRegUpdateFields(item));
+            } else {
+              batch.set(ref, JSON.parse(JSON.stringify(item)), { merge: true });
+            }
             batchCount++;
           });
           if (!batchCount) continue;
@@ -2005,8 +2040,13 @@
             for (let j = 0; j < slice.length; j++) {
               const it = slice[j];
               try {
-                await _cloudFs.collection(col).doc(String(it.id)).set(JSON.parse(JSON.stringify(it)), { merge: true });
                 const sid = String(it.id);
+                const ref = _cloudFs.collection(col).doc(sid);
+                if (!isFbAdmin && col === 'registrations' && _cloudKnownIds[col].has(sid)) {
+                  await ref.update(pickPublicRegUpdateFields(it));
+                } else {
+                  await ref.set(JSON.parse(JSON.stringify(it)), { merge: true });
+                }
                 _cloudKnownIds[col].add(sid);
                 _cloudLastSig[col][sid] = docSig(it);
                 clearPendingCloudId(col, sid);
@@ -5507,13 +5547,24 @@
       return;
     }
 
-    const finalize = (lat, lng, methodLabel) => {
+    const finalize = async (lat, lng, methodLabel) => {
       const targetLat = Number(ws.lat);
       const targetLng = Number(ws.lng);
       const radius = Number(ws.radiusMeters) || 300;
       const dist = haversineMeters(lat, lng, targetLat, targetLng);
 
       if (isCategoryOffline(ws) && dist > radius && !simulated) {
+        const todayIso = getTodayIsoLocal();
+        const todayWs = String(ws.date || '') < todayIso
+          ? (db.workshops || []).find(w => String(w.date || '') === todayIso && isWsOpen(w) && isCategoryOffline(w))
+          : null;
+        if (todayWs) {
+          failWithReason(
+            'आज के मुंगेली वर्कशॉप में रजिस्ट्रेशन नहीं मिला!',
+            `आपका मोबाइल नंबर (<strong>${esc(mobile)}</strong>) पुरानी वर्कशॉप (<strong>${esc(ws.city)} · ${esc(fmtDateIN(ws.date))}</strong>) में दर्ज है, आज की <strong>${esc(todayWs.city)} (${esc(fmtDateIN(todayWs.date))})</strong> वर्कशॉप में नहीं! कृपया पहले आज के बैच में <strong>ऑनलाइन रजिस्ट्रेशन</strong> करें या एडमिन डेस्क से जुड़वाएँ।`
+          );
+          return;
+        }
         failWithReason(
           'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
           `आपकी वर्तमान लोकेशन <strong>"${esc(ws.venue || ws.city)}"</strong> हॉल से लगभग <strong>${Math.round(dist)} मीटर दूर</strong> है (अनुमत दायरा: <strong>${radius} मीटर</strong>)। कृपया वर्कशॉप हॉल के अंदर आकर फिर से ट्राई करें।`
@@ -5524,7 +5575,27 @@
       reg.status = 'Attended';
       reg.attendanceMethod = methodLabel + (ws.mode === 'Offline' ? ' (' + Math.round(dist) + 'm)' : ' (ऑनलाइन)');
       reg.checkinAt = new Date().toISOString();
-      reg.updatedAt = reg.checkinAt;
+
+      let cloudSyncedNow = !_cloudFs;
+      if (_cloudFs) {
+        try {
+          await _cloudFs.collection('registrations').doc(String(reg.id)).update({
+            status: reg.status,
+            attendanceMethod: reg.attendanceMethod,
+            checkinAt: reg.checkinAt
+          });
+          if (!_cloudKnownIds.registrations) _cloudKnownIds.registrations = new Set();
+          if (!_cloudLastSig.registrations) _cloudLastSig.registrations = {};
+          _cloudKnownIds.registrations.add(String(reg.id));
+          _cloudLastSig.registrations[String(reg.id)] = docSig(reg);
+          clearPendingCloudId('registrations', String(reg.id));
+          cloudSyncedNow = true;
+        } catch (upErr) {
+          addPendingCloudIds('registrations', [reg]);
+          if (isFirestoreQuotaErr(upErr)) _cloudQuotaExhausted = true;
+          cloudSyncedNow = false;
+        }
+      }
       saveDB();
 
       if (btn) {
@@ -5534,24 +5605,28 @@
 
       const timeStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
       const distBadge = ws.mode === 'Offline' ? `हॉल से दूरी: <strong>${Math.round(dist)} मीटर</strong> · ` : '';
+      const cloudNote = _cloudFs
+        ? (cloudSyncedNow ? '<span style="color:#15803d;font-weight:800;">☁️ क्लाउड सिंक: ✔ तुरंत सेव</span>' : '<span style="color:#b45309;font-weight:700;">⚠️ फोन पर सेव (क्लाउड सिंक लंबित)</span>')
+        : '';
 
       resEl.className = 'status-box geo-res-big is-success';
       resEl.innerHTML =
         `<div class="geo-res-big-title">✅ उपस्थिति सफलतापूर्वक दर्ज हो गई!</div>` +
         `<div><strong>${esc(reg.name)}</strong> (${esc(reg.mobile)}) — <strong style="color:#15803d;">✔ PRESENT (उपस्थित)</strong><br>` +
-        `${esc(ws.title || ws.city)} · ${esc(fmtDateIN(ws.date))} · ${distBadge}समय: ${esc(timeStr)}</div>`;
+        `${esc(ws.title || ws.city)} · ${esc(fmtDateIN(ws.date))} · ${distBadge}समय: ${esc(timeStr)}${cloudNote ? '<br>' + cloudNote : ''}</div>`;
 
       showGeoResultPopup(
         true,
         'आपकी उपस्थिति सफलतापूर्वक दर्ज हो गई!',
         '✔ PRESENT (उपस्थित)',
         `<div class="geo-modal-details">` +
-          `<div><strong>👤 नाम:</strong> ${esc(reg.name)}</div>` +
-          `<div><strong>📱 मोबाइल:</strong> ${esc(reg.mobile)}</div>` +
-          `${reg.clientCity ? `<div><strong>📍 शहर:</strong> ${esc(reg.clientCity)}</div>` : ''}` +
-          `<div><strong>🎓 वर्कशॉप:</strong> ${esc(ws.title || ws.city)} (${esc(fmtDateIN(ws.date))})</div>` +
-          `<div><strong>🏛️ स्थान:</strong> ${esc(ws.venue || ws.city)}</div>` +
-          `<div><strong>📡 स्थिति:</strong> ${ws.mode === 'Offline' ? `हॉल से ${Math.round(dist)} मीटर (GPS Verified)` : 'ऑनलाइन चेक-इन'} · समय: ${esc(timeStr)}</div>` +
+        `<div><strong>👤 नाम:</strong> ${esc(reg.name)}</div>` +
+        `<div><strong>📱 मोबाइल:</strong> ${esc(reg.mobile)}</div>` +
+        `${reg.clientCity ? `<div><strong>📍 शहर:</strong> ${esc(reg.clientCity)}</div>` : ''}` +
+        `<div><strong>🎓 वर्कशॉप:</strong> ${esc(ws.title || ws.city)} (${esc(fmtDateIN(ws.date))})</div>` +
+        `<div><strong>🏛️ स्थान:</strong> ${esc(ws.venue || ws.city)}</div>` +
+        `<div><strong>📡 स्थिति:</strong> ${ws.mode === 'Offline' ? `हॉल से ${Math.round(dist)} मीटर (GPS Verified)` : 'ऑनलाइन चेक-इन'} · समय: ${esc(timeStr)}</div>` +
+        `${cloudNote ? `<div style="margin-top:4px;">${cloudNote}</div>` : ''}` +
         `</div>`
       );
 
