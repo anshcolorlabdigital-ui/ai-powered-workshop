@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216d" />
+  <link rel="stylesheet" href="styles.css?v=20261216l" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -142,16 +142,16 @@
           </button>
         </div>
         <div class="group-items" id="group-master">
-          <button class="sub-side-btn" data-view="m-category" type="button">वर्कशॉप कैटेगरी (ऑन/ऑफ)</button>
+          <button class="sub-side-btn" data-view="m-category" type="button">वर्कशॉप कैटेगरी</button>
           <button class="sub-side-btn" data-view="m-workshop" type="button">वर्कशॉप मास्टर / मास्टर क्लास</button>
           <button class="sub-side-btn" data-view="m-exphead" type="button">एक्सपेंस हेड मास्टर</button>
           <button class="sub-side-btn" data-view="m-price" type="button">प्राइस व ऑफर मास्टर</button>
           <button class="sub-side-btn" data-view="m-dealer" type="button">डीलर मास्टर</button>
           <button class="sub-side-btn" data-view="m-developer" type="button">डेवलपर मास्टर</button>
-          <button class="sub-side-btn" data-view="m-partner" type="button">प्रमोटर मास्टर (शेयर %)</button>
+          <button class="sub-side-btn" data-view="m-partner" type="button">मैनेजर मास्टर</button>
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
-          <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-member" type="button">मेंबर मास्टर (Member)</button>
+          <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
       </div>
@@ -354,11 +354,19 @@
               <h3>लाइव सॉफ्टवेयर प्राइस व वर्कशॉप स्पेशल ऑफर</h3>
               <span id="swOfferBadge" class="badge badge-offer">ऑफर सक्रिय</span>
             </div>
-            <div class="form-group mb-10">
-              <label for="swPricingWsSelect">वर्कशॉप / क्लास के अनुसार प्राइस देखें:</label>
-              <select id="swPricingWsSelect"></select>
+            <div class="form-row-2 mb-10">
+              <div class="form-group">
+                <label for="swPricingItemSelect">📦 आइटम / मॉडल चुनें:</label>
+                <select id="swPricingItemSelect"></select>
+              </div>
+              <div class="form-group">
+                <label for="swPricingWsSelect">वर्कशॉप / क्लास के अनुसार प्राइस देखें:</label>
+                <select id="swPricingWsSelect"></select>
+              </div>
             </div>
+            <div id="swDealerMyPriceBox" class="offer-tier-box hidden" style="background:#f0fdf4;border-color:#86efac;margin-bottom:10px;"></div>
             <div id="swPricingBody"></div>
+            <div id="swMultiItemCompareBox" class="mt-12 hidden"></div>
             <div class="card-actions-row">
               <button class="btn btn-book-now" data-open-booknow="1" type="button">🛒 बुक नाउ (Book Now)</button>
               <button class="btn btn-outline-blue" data-jump="registration" type="button">ऑनलाइन रजिस्ट्रेशन
@@ -780,9 +788,15 @@
             </div>
             <form id="directSaleForm" class="styled-form">
               <input id="editSaleRegId" type="hidden" value="" />
-              <div class="form-group">
-                <label for="dsRegId">रजिस्टर्ड क्लाइंट चुनें *</label>
-                <select id="dsRegId" required></select>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="dsRegId">रजिस्टर्ड क्लाइंट चुनें *</label>
+                  <select id="dsRegId" required></select>
+                </div>
+                <div class="form-group">
+                  <label for="dsItemId">आइटम / मॉडल चुनें *</label>
+                  <select id="dsItemId"></select>
+                </div>
               </div>
               <div class="form-group checkbox-inline">
                 <input id="dsApplyOffer" type="checkbox" checked />
@@ -805,6 +819,7 @@
                 <div class="form-group">
                   <label for="dsDealerId">डीलर / डेवलपर माध्यम</label>
                   <select id="dsDealerId"></select>
+                  <div id="dsDealerRateHint" class="muted-note hidden" style="margin-top:4px;"></div>
                 </div>
                 <div class="form-group">
                   <label for="dsAmount">अंतिम सेल मूल्य / 1st भुगतान (₹) *</label>
@@ -1062,7 +1077,7 @@
       <!-- ==================== 8. MASTERS ==================== -->
       <!-- 8.0: WORKSHOP CATEGORY MASTER (ON/OFF + DEVELOPER/DEALER RULES) -->
       <section id="view-m-category" class="view-section">
-        <h2 class="section-red-heading left-align">वर्कशॉप कैटेगरी मास्टर (ऑन / ऑफ व आयोजक नियंत्रण)</h2>
+        <h2 class="section-red-heading left-align">वर्कशॉप कैटेगरी मास्टर (आयोजक नियंत्रण)</h2>
         <div class="admin-split-grid">
           <div class="theme-card">
             <div class="card-header-bar">
@@ -1274,15 +1289,61 @@
       <!-- 8C: PRICE MASTER -->
       <section id="view-m-price" class="view-section">
         <h2 class="section-red-heading left-align">प्राइस एवं ऑफर मास्टर (Price &amp; Offer Master)</h2>
+
+        <!-- Multi-Item / Model Selector Bar -->
+        <div class="theme-card mb-12" style="padding:12px 14px;">
+          <div class="price-item-topbar">
+            <div class="form-group" style="flex:1;min-width:220px;margin:0;">
+              <label for="priceItemSelect"><strong>📦 आइटम / मॉडल चुनें (जिसका प्राइस सेट करना है):</strong></label>
+              <select id="priceItemSelect"></select>
+            </div>
+            <div class="table-actions" style="align-self:end;">
+              <button type="button" id="addPriceItemBtn" class="btn btn-primary btn-sm">➕ नया आइटम जोड़ें</button>
+              <button type="button" id="editPriceItemMetaBtn" class="btn btn-outline-blue btn-sm">✎ नाम / स्टेटस बदलें</button>
+              <button type="button" id="deletePriceItemBtn" class="btn btn-red btn-sm hidden">🗑️ आइटम हटाएं</button>
+            </div>
+          </div>
+          <div id="priceItemMetaBox" class="offer-tier-box hidden" style="margin-top:10px;background:#f0f9ff;border-color:#7dd3fc;">
+            <input type="hidden" id="priceItemMetaMode" value="add" />
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="priceItemNameInput">आइटम / मॉडल नाम *</label>
+                <input id="priceItemNameInput" type="text" placeholder="जैसे: AI POWER ALBUM PRO" />
+              </div>
+              <div class="form-group">
+                <label for="priceItemCodeInput">मॉडल कोड (वैकल्पिक)</label>
+                <input id="priceItemCodeInput" type="text" placeholder="जैसे: SD-PRO-2026" />
+              </div>
+              <div class="form-group checkbox-inline" style="align-self:end;">
+                <input id="priceItemEnabledChk" type="checkbox" checked />
+                <label for="priceItemEnabledChk"><strong>सक्रिय (Active)</strong></label>
+              </div>
+            </div>
+            <div class="table-actions mt-8">
+              <button type="button" id="savePriceItemMetaBtn" class="btn btn-primary btn-sm">💾 आइटम सेव करें</button>
+              <button type="button" id="cancelPriceItemMetaBtn" class="btn btn-outline-dark btn-sm">रद्द करें</button>
+            </div>
+          </div>
+        </div>
+
         <div class="admin-split-grid">
           <div class="theme-card">
-            <div class="card-header-bar">
-              <h3>MRP, % डिस्काउंट और वर्कशॉप डे स्पेशल ऑफर</h3>
+            <div class="card-header-bar" style="margin-bottom:8px;">
+              <h3>दो-स्तरीय प्राइस सेटअप: एंड यूज़र व डीलर</h3>
+              <span id="priceActiveItemBadge" class="badge badge-blue">मुख्य आइटम</span>
             </div>
+
+            <!-- Two Price Mode Subtabs -->
+            <div class="subtabs-bar" id="priceModeTabs">
+              <button type="button" class="subtab-btn active" data-pricetab="enduser">👤 एंड यूज़र प्राइस (MRP व ऑफर 1–6)</button>
+              <button type="button" class="subtab-btn" data-pricetab="dealer">🤝 डीलर प्राइस (कॉमन + पर्टिकुलर रेट)</button>
+            </div>
+
+            <!-- TAB 1: END USER PRICING (MRP + Offers 1-6) -->
             <form id="adminPricingForm" class="styled-form">
-              <div class="offer-tier-box" style="background:#eff6ff; border-color:#93c5fd;">
+              <div class="offer-tier-box" style="background:#eff6ff; border-color:#93c5fd; margin-top:0;">
                 <div class="form-group">
-                  <label for="priceTargetWsId"><strong>🎯 किसके लिए प्राइस व ऑफर सेट करना है?</strong></label>
+                  <label for="priceTargetWsId"><strong>🎯 किसके लिए एंड यूज़र प्राइस व ऑफर सेट करना है?</strong></label>
                   <select id="priceTargetWsId"></select>
                 </div>
                 <div id="priceTargetBanner" class="muted-note" style="margin-top:4px; font-weight:700; color:#1e40af;">
@@ -1293,12 +1354,18 @@
                 </div>
               </div>
               <div class="form-group">
-                <label for="priceMrp"><strong>सॉफ्टवेयर MRP (₹) *</strong></label>
+                <label for="priceMrp"><strong>एंड यूज़र सॉफ्टवेयर MRP (₹) *</strong></label>
                 <input id="priceMrp" type="number" min="0" required />
               </div>
 
-              <div class="offer-tier-box">
-                <h4>1. ऑफर 1: सॉफ्टवेयर लॉन्चिंग / सामान्य डिस्काउंट (नाम बदल सकते हैं)</h4>
+              <div class="offer-tier-box" id="offer1TierBox">
+                <div class="form-group checkbox-inline" style="margin-bottom:8px;">
+                  <input id="priceOffer1Enabled" type="checkbox" checked />
+                  <label for="priceOffer1Enabled"><strong>1. ऑफर 1: सॉफ्टवेयर लॉन्चिंग / सामान्य डिस्काउंट चालू करें (ON / OFF)</strong></label>
+                </div>
+                <div id="offer1OffNotice" class="muted-note hidden" style="color:#b91c1c;font-weight:700;margin-bottom:6px;">
+                  ⚠️ ऑफर 1 अभी बंद (OFF) है — ग्राहक को बिना किसी लॉन्चिंग छूट के पूर्ण MRP लागू होगा।
+                </div>
                 <div class="form-row-3">
                   <div class="form-group">
                     <label for="priceDiscountName">ऑफर 1 नाम (बदल सकते हैं) *</label>
@@ -1470,17 +1537,73 @@
                 <label for="offerNote">अतिरिक्त फुटर नोट (वैकल्पिक)</label>
                 <input id="offerNote" type="text" />
               </div>
-              <button type="submit" class="btn btn-primary btn-block">💾 प्राइसिंग व ऑफर अपडेट करें</button>
+              <button type="submit" class="btn btn-primary btn-block">💾 एंड यूज़र प्राइसिंग व ऑफर सेव करें</button>
             </form>
+
+            <!-- TAB 2: DEALER PRICING (Common + Selective Dealer Override) -->
+            <div id="priceDealerPanel" class="hidden">
+              <form id="dealerCommonPriceForm" class="styled-form">
+                <div class="offer-tier-box" style="background:#f0fdf4; border-color:#86efac; margin-top:0;">
+                  <h4>1. कॉमन डीलर प्राइस (सभी डीलरों के लिए सामान्य रेट)</h4>
+                  <p class="muted-note" style="margin-bottom:8px;">जिस डीलर के लिए नीचे कोई पर्टिकुलर/स्पेशल प्राइस नहीं सेट होगा, उसे यही कॉमन डीलर प्राइस लागू होगा।</p>
+                  <div class="form-row-2">
+                    <div class="form-group">
+                      <label for="dealerCommonPriceInput"><strong>कॉमन डीलर प्राइस (₹) *</strong></label>
+                      <input id="dealerCommonPriceInput" type="number" min="0" required placeholder="जैसे: 5000" />
+                    </div>
+                    <div class="form-group" style="align-self:end;">
+                      <button type="submit" class="btn btn-success btn-block">💾 कॉमन डीलर प्राइस सेव करें</button>
+                    </div>
+                  </div>
+                  <div id="dealerCommonMarginHint" class="muted-note" style="margin-top:6px;font-weight:700;color:#166534;"></div>
+                </div>
+              </form>
+
+              <hr class="form-divider" />
+
+              <form id="selectiveDealerPriceForm" class="styled-form">
+                <div class="offer-tier-box" style="background:#fffbeb; border-color:#fcd34d;">
+                  <h4>2. पर्टिकुलर / सेलेक्टिव डीलर प्राइस (परफॉर्मेंस के अनुसार कम या ज़्यादा रेट)</h4>
+                  <p class="muted-note" style="margin-bottom:8px;">अच्छा परफॉर्मेंस करने वाले या किसी खास डीलर के लिए अलग डीलर प्राइस यहाँ से सेट करें।</p>
+                  <div class="form-row-3">
+                    <div class="form-group">
+                      <label for="selectiveDealerSelect">डीलर चुनें *</label>
+                      <select id="selectiveDealerSelect" required></select>
+                    </div>
+                    <div class="form-group">
+                      <label for="selectiveDealerPriceInput">स्पेशल डीलर प्राइस (₹) *</label>
+                      <input id="selectiveDealerPriceInput" type="number" min="0" required placeholder="जैसे: 4500" />
+                    </div>
+                    <div class="form-group">
+                      <label for="selectiveDealerNoteInput">कारण / टिप्पणी (वैकल्पिक)</label>
+                      <input id="selectiveDealerNoteInput" type="text" placeholder="जैसे: बेस्ट परफॉर्मर रेट" />
+                    </div>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-block mt-8">⭐ पर्टिकुलर डीलर प्राइस सेव करें</button>
+                </div>
+              </form>
+
+              <div class="mt-12">
+                <h4 style="margin:0 0 8px;color:#113b94;">📋 इस आइटम के सभी डीलरों का लागू प्राइस</h4>
+                <div id="selectiveDealerPriceTableWrap" class="table-responsive"></div>
+              </div>
+            </div>
           </div>
+
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3>लाइव प्राइस कैलकुलेशन प्रीव्यू</h3>
+              <h3>लाइव प्राइस प्रीव्यू (एंड यूज़र + डीलर)</h3>
             </div>
             <div id="adminPricingPreview"></div>
+            <div id="adminDealerPricingPreview" class="mt-12"></div>
             <hr class="form-divider" />
             <div class="card-header-bar">
-              <h3>वर्कशॉप-वार कस्टम प्राइस व ऑफर सूची</h3>
+              <h3>📦 सभी आइटम्स व प्राइसिंग सारणी</h3>
+            </div>
+            <div id="allItemsPriceSummaryWrap" class="table-responsive"></div>
+            <hr class="form-divider" />
+            <div class="card-header-bar">
+              <h3>वर्कशॉप-वार कस्टम एंड यूज़र प्राइस सूची</h3>
             </div>
             <div id="wsCustomPricingListWrap" class="table-responsive"></div>
           </div>
@@ -1613,20 +1736,20 @@
         </div>
       </section>
 
-      <!-- 8E: PROMOTER MASTER -->
+      <!-- 8E: MANAGER MASTER -->
       <section id="view-m-partner" class="view-section">
-        <h2 class="section-red-heading left-align">प्रमोटर मास्टर व प्रॉफिट शेयर (Promoter Master)</h2>
+        <h2 class="section-red-heading left-align">मैनेजर मास्टर एवं प्रॉफिट शेयर (Manager Master)</h2>
         <div class="admin-split-grid">
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3 id="partnerFormHeading">प्रमोटर जोड़ें</h3>
+              <h3 id="partnerFormHeading">मैनेजर जोड़ें</h3>
               <span id="partnerShareTotalBadge" class="badge badge-blue">कुल शेयर: 100%</span>
               <button id="resetPartnerFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
             </div>
             <form id="adminPartnerForm" class="styled-form">
               <input type="hidden" id="editPartnerId" />
               <div class="form-group">
-                <label for="partnerName">प्रमोटर का नाम *</label>
+                <label for="partnerName">मैनेजर का नाम *</label>
                 <input id="partnerName" type="text" required />
               </div>
               <div class="form-row-2">
@@ -1643,12 +1766,12 @@
                 <label for="partnerRoleNote">भूमिका</label>
                 <input id="partnerRoleNote" type="text" />
               </div>
-              <button id="partnerSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 प्रमोटर सेव करें</button>
+              <button id="partnerSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 मैनेजर सेव करें</button>
             </form>
           </div>
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3>प्रमोटर प्रॉफिट शेयर शीट</h3>
+              <h3>मैनेजर प्रॉफिट शेयर शीट</h3>
             </div>
             <div id="adminPartnersSummaryWrap" class="table-responsive"></div>
           </div>
@@ -1698,57 +1821,6 @@
               <h3>स्टाफ सूची</h3>
             </div>
             <div id="adminStaffTableWrap" class="table-responsive"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 8G: ADMIN MASTER -->
-      <section id="view-m-admin" class="view-section">
-        <h2 class="section-red-heading left-align">यूज़र मास्टर (User Master)</h2>
-        <div class="admin-split-grid">
-          <div class="theme-card">
-            <div class="card-header-bar">
-              <h3 id="adminFormHeading">नया एडमिन कैंडिडेट बनाएं</h3>
-              <button id="resetAdminFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
-            </div>
-            <form id="adminCreateUserForm" class="styled-form">
-              <input type="hidden" id="editAdminId" />
-              <div class="form-group">
-                <label for="newAdminName">नाम *</label>
-                <input id="newAdminName" type="text" required />
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="newAdminId">यूज़र ID *</label>
-                  <input id="newAdminId" type="text" required />
-                </div>
-                <div class="form-group">
-                  <label for="newAdminPass">पासवर्ड *</label>
-                  <input id="newAdminPass" type="text" minlength="4" required />
-                </div>
-              </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="newAdminRole">रोल</label>
-                  <select id="newAdminRole">
-                    <option value="वर्कशॉप एडमिन">वर्कशॉप एडमिन</option>
-                    <option value="सुपर एडमिन">सुपर एडमिन</option>
-                    <option value="रिपोर्ट प्रमोटर">रिपोर्ट प्रमोटर</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="newAdminCity">शहर</label>
-                  <input id="newAdminCity" type="text" placeholder="सभी" />
-                </div>
-              </div>
-              <button id="adminSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 एडमिन सेव करें</button>
-            </form>
-          </div>
-          <div class="theme-card">
-            <div class="card-header-bar">
-              <h3>एडमिन अकाउंट सूची</h3>
-            </div>
-            <div id="adminUsersTableWrap" class="table-responsive"></div>
           </div>
         </div>
       </section>
@@ -1900,18 +1972,98 @@
         </div>
       </section>
 
-      <!-- 8H: USER MANAGEMENT & GRANULAR ROLE PERMISSIONS -->
+      <!-- 8H: USER MANAGEMENT (USER MASTER + GRANULAR ROLE PERMISSIONS) -->
       <section id="view-m-permissions" class="view-section">
-        <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट एवं सूक्ष्म रोल परमिशन (Tick ON / OFF)</h2>
-        <div class="theme-card">
+        <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट (यूज़र मास्टर एवं रोल परमिशन)</h2>
+
+        <div class="subtabs-bar" id="userMgmtTabs">
+          <button type="button" class="subtab-btn active" data-umtab="permissions">🛡️ रोल परमिशन (Tick ON / OFF)</button>
+          <button type="button" class="subtab-btn" data-umtab="users">👤 यूज़र मास्टर (User Master)</button>
+        </div>
+
+        <div id="umPermissionsPanel" class="theme-card">
           <div class="card-header-bar">
             <h3>🛡️ हर पैनल व छोटे से छोटे कार्य को यूज़र-वाइज़ डिफाइन करें</h3>
-            <button id="saveRolePermissionsBtn" class="btn btn-primary" type="button">💾 परमिशन सेव करें</button>
+            <div class="table-actions">
+              <button id="jumpToRoleMgrBtn" class="btn btn-outline-blue" type="button">🏷️ नया रोल जोड़ें / नाम बदलें</button>
+              <button id="saveRolePermissionsBtn" class="btn btn-primary" type="button">💾 परमिशन सेव करें</button>
+            </div>
           </div>
-          <p class="muted-text">जिस यूज़र रोल (पब्लिक मोड, एंड यूज़र, प्रमोटर, डीलर, एडमिन) के लिए जो पैनल या काम चालू
-            रखना हो उस पर टिक (✓)
-            लगाएं, बाकी को बंद करें।</p>
+          <p class="muted-text">नीचे दिए गए सभी रोल (पब्लिक मोड, यूज़र, प्रमोटर, डीलर, एडमिन व आपके बनाए अतिरिक्त रोल) की परमिशन ऑन/ऑफ करें। "यूज़र मास्टर" टैब से नया रोल जोड़ने या नाम बदलने पर यहाँ कॉलम अपने-आप अपडेट हो जाता है।</p>
           <div id="rolePermissionsMatrixWrap" class="table-responsive"></div>
+        </div>
+
+        <div id="umUsersPanel" class="hidden">
+          <!-- Synced Role Manager (Create Extra Roles / Rename Roles -> Auto-Syncs with Permission Matrix & User Master) -->
+          <div id="roleSyncManagerCard" class="theme-card mb-12" style="background:#f8fafc;border:1.5px solid #bfdbfe;">
+            <div class="card-header-bar">
+              <h3 id="roleMgrHeading">🏷️ रोल मास्टर (नया रोल जोड़ें / नाम बदलें — परमिशन से ऑटो-सिंक)</h3>
+              <button id="roleResetBtn" class="btn-link hidden" type="button">✖ नया रोल</button>
+            </div>
+            <form id="roleManageForm" class="styled-form">
+              <input type="hidden" id="editRoleKey" />
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="roleLabelInput">रोल का नाम (Display Name) *</label>
+                  <input id="roleLabelInput" type="text" required placeholder="जैसे: प्रमोटर, सुपरवाइजर, ऑपरेटर" />
+                </div>
+                <div class="form-group">
+                  <label for="roleLoginScopeInput">लॉगिन प्रकार (किस टैब से लॉगिन हो)</label>
+                  <select id="roleLoginScopeInput">
+                    <option value="user">👤 यूज़र लॉगिन (परमिशन के अनुसार)</option>
+                    <option value="admin">🛡️ एडमिन लॉगिन (एडमिन पैनल)</option>
+                  </select>
+                </div>
+                <div class="form-group" style="align-self:end;">
+                  <button id="roleSaveBtn" type="submit" class="btn btn-primary btn-block">➕ नया रोल जोड़ें</button>
+                </div>
+              </div>
+            </form>
+            <div id="rolesManageListWrap" class="table-responsive mt-8"></div>
+          </div>
+
+          <div class="admin-split-grid">
+            <div class="theme-card">
+              <div class="card-header-bar">
+                <h3 id="adminFormHeading">नया यूज़र / एडमिन बनाएं</h3>
+                <button id="resetAdminFormBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+              </div>
+              <form id="adminCreateUserForm" class="styled-form">
+                <input type="hidden" id="editAdminId" />
+                <div class="form-group">
+                  <label for="newAdminName">नाम *</label>
+                  <input id="newAdminName" type="text" required />
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="newAdminId">यूज़र ID *</label>
+                    <input id="newAdminId" type="text" required />
+                  </div>
+                  <div class="form-group">
+                    <label for="newAdminPass">पासवर्ड *</label>
+                    <input id="newAdminPass" type="text" minlength="4" required />
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-group">
+                    <label for="newAdminRole">रोल (यूज़र मैनेजमेंट परमिशन से सिंक)</label>
+                    <select id="newAdminRole"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="newAdminCity">शहर</label>
+                    <input id="newAdminCity" type="text" placeholder="सभी" />
+                  </div>
+                </div>
+                <button id="adminSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 यूज़र सेव करें</button>
+              </form>
+            </div>
+            <div class="theme-card">
+              <div class="card-header-bar">
+                <h3>यूज़र / एडमिन अकाउंट सूची</h3>
+              </div>
+              <div id="adminUsersTableWrap" class="table-responsive"></div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -2179,7 +2331,7 @@
                       <option value="pricing">💲 प्राइस व ऑफर मास्टर</option>
                       <option value="dealers">🤝 डीलर मास्टर</option>
                       <option value="developers">🛠️ डेवलपर मास्टर</option>
-                      <option value="partners">📊 प्रमोटर मास्टर %</option>
+                      <option value="partners">📊 मैनेजर मास्टर</option>
                       <option value="staff">👥 स्टाफ मास्टर</option>
                       <option value="admins">🛡️ यूज़र मास्टर</option>
                       <option value="rolePermissions">🔐 यूज़र मैनेजमेंट परमिशन</option>
@@ -2473,6 +2625,12 @@
             <button id="dlrLogoutBtn" class="btn btn-outline-dark" type="button">🚪 लॉगआउट</button>
           </div>
           <div id="dlrKpiGrid" class="kpi-grid"></div>
+          <div class="theme-card mb-12" id="dlrPriceListCard">
+            <div class="card-header-bar">
+              <h3>🤝 मेरा डीलर प्राइस (आइटम-वार स्पेशल व कॉमन रेट)</h3>
+            </div>
+            <div id="dlrPriceListTableWrap" class="table-responsive"></div>
+          </div>
           <div class="user-portal-grid">
             <div class="theme-card" id="dlrSalesModuleCard">
               <div class="card-header-bar">
@@ -2503,24 +2661,24 @@
         <div class="admin-login-wrapper" style="max-width:540px;">
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3>🔐 पोर्टल लॉगिन (एडमिन / डीलर / एंड यूज़र)</h3>
+              <h3>🔐 पोर्टल लॉगिन (यूज़र लॉगिन / एडमिन लॉगिन)</h3>
               <button id="refreshLoginFormBtn" type="button" class="btn btn-sm btn-outline-blue"
                 title="लॉगिन फॉर्म का भरा डेटा साफ़ करें">🔄 रिफ्रेश करें</button>
             </div>
             <div class="subtabs-bar" id="loginModeTabs">
-              <button class="subtab-btn active" data-ltab="portal" type="button">👤 एंड यूज़र / डीलर लॉगिन</button>
+              <button class="subtab-btn active" data-ltab="portal" type="button">👤 यूज़र लॉगिन</button>
               <button class="subtab-btn" data-ltab="admin" type="button">🛡️ एडमिन लॉगिन</button>
             </div>
 
-            <!-- Tab A: End User / Dealer -->
+            <!-- Tab A: User Login (End User / Dealer / Promoter / Staff / Workshop Admin) -->
             <form id="userPortalLoginForm" class="styled-form">
               <div class="form-group">
-                <label for="portalUserId">यूज़र आईडी (मोबाइल नंबर / डीलर ID) *</label>
-                <input id="portalUserId" type="text" required placeholder="जैसे: 9876543212 या DLR101" />
+                <label for="portalUserId">यूज़र आईडी (मोबाइल / डीलर / प्रमोटर / स्टाफ / वर्कशॉप एडमिन ID) *</label>
+                <input id="portalUserId" type="text" required placeholder="जैसे: 9876543212, DLR101, या अपना User ID" />
               </div>
               <div class="form-group">
-                <label for="portalPassword">पासवर्ड *</label>
-                <input id="portalPassword" type="password" required placeholder="4-अंक पिन या डीलर पासवर्ड" />
+                <label for="portalPassword">पासवर्ड / PIN *</label>
+                <input id="portalPassword" type="password" required placeholder="4-अंक PIN या पासवर्ड दर्ज करें" />
               </div>
               <div id="portalLoginError" class="error-banner hidden"></div>
               <div class="card-actions-row">
@@ -2560,15 +2718,15 @@
               </div>
 
               <div class="setup-hint-box">
-                <strong>डेमो:</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | डीलर <code>DLR101</code>
-                / <code>dealer123</code>
+                <strong>यूज़र लॉगिन (सभी यूज़र):</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | डीलर <code>DLR101</code>
+                / <code>dealer123</code> | प्रमोटर, स्टाफ व वर्कशॉप एडमिन भी यहीं लॉगिन करें।
               </div>
             </form>
 
-            <!-- Tab B: Admin -->
+            <!-- Tab B: Admin & Super Admin Only -->
             <form id="adminLoginForm" class="styled-form hidden">
               <div class="form-group">
-                <label for="loginUserId">एडमिन यूज़र आईडी *</label>
+                <label for="loginUserId">एडमिन / सुपर एडमिन यूज़र आईडी *</label>
                 <input id="loginUserId" type="text" required placeholder="जैसे: admin" />
               </div>
               <div class="form-group">
@@ -2578,7 +2736,7 @@
               <div id="loginErrorMsg" class="error-banner hidden"></div>
               <button type="submit" class="btn btn-primary btn-block">🛡️ एडमिन लॉगिन करें</button>
               <div class="setup-hint-box">
-                <strong>डिफ़ॉल्ट सुपर एडमिन:</strong> ID <code>admin</code> | पासवर्ड <code>admin123</code>
+                <strong>केवल एडमिन व सुपर एडमिन:</strong> डिफ़ॉल्ट सुपर एडमिन ID <code>admin</code> | पासवर्ड <code>admin123</code> (अन्य सभी यूज़र "👤 यूज़र लॉगिन" टैब से लॉगिन करें)
               </div>
             </form>
           </div>
@@ -2652,6 +2810,10 @@
       <form id="purchaseForm" class="modal-body styled-form">
         <input type="hidden" id="purchRegId" />
         <div id="purchClientInfo" class="selected-ws-box"></div>
+        <div class="form-group">
+          <label for="purchItemId">आइटम / मॉडल चुनें *</label>
+          <select id="purchItemId"></select>
+        </div>
         <div class="form-group checkbox-inline">
           <input id="purchApplyWorkshopOffer" type="checkbox" checked />
           <label for="purchApplyWorkshopOffer"><strong>ऑफर 2: वर्कशॉप डे स्पेशल ऑफर लागू करें</strong></label>
@@ -2673,6 +2835,7 @@
           <div class="form-group">
             <label for="purchDealerId">डीलर / माध्यम चुनें</label>
             <select id="purchDealerId"></select>
+            <div id="purchDealerRateHint" class="muted-note hidden" style="margin-top:4px;"></div>
           </div>
           <div class="form-group">
             <label for="purchDealerCommPreview">डीलर कमीशन (₹)</label>
@@ -2786,6 +2949,11 @@
               <input id="bnClientMobile" type="tel" required readonly class="readonly-input"
                 placeholder="10 अंक मोबाइल" />
             </div>
+          </div>
+
+          <div class="form-group mt-8">
+            <label for="bnItemId"><strong>📦 आइटम / मॉडल चुनें *</strong></label>
+            <select id="bnItemId"></select>
           </div>
 
           <!-- Red Bordered Price Summary Card matching Uploaded Mockup -->
@@ -3049,7 +3217,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216d"></script>
+  <script src="portal.js?v=20261216l"></script>
 </body>
 
 </html>

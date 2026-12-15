@@ -4505,3 +4505,47 @@ body.action-flash-delete .theme-card {
     padding: 6px 7px;
   }
 }
+
+.price-item-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.offer-tier-box.is-disabled-box {
+  background: #fef2f2;
+  border-color: #fca5a5;
+}
+
+.dealer-rate-summary-card {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.dealer-rate-summary-card h4 {
+  margin: 0 0 8px;
+  color: #166534;
+  font-size: 14px;
+}
+
+.sw-multi-item-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.sw-item-mini-card {
+  border: 1.5px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #f8fafc;
+}
+
+.sw-item-mini-card.is-selected {
+  border-color: var(--royal-blue);
+  background: #eff6ff;
+}
