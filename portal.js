@@ -10084,19 +10084,21 @@
               <div class="fu-head-banner">
                 <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
                 <div class="fu-head-center">
-                  <div style="font-size:17px;font-weight:800;color:#0f172a;">
+                  <div style="font-size:19px;font-weight:900;color:#0f172a;line-height:1.25;">
                     ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
-                    ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:11.5px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+                    ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:12px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
                   </div>
-                  <div style="font-size:12.5px;color:#334155;font-weight:700;margin-top:2px;">
-                    📱 ${esc(g.mobile || '-')} · 📍 ${esc(g.address ? g.address + ' · ' : '')}${esc(g.city)} (${esc(g.state)})${g.businessType ? ' · 💼 ' + esc(g.businessType) : ''}
+                  <div style="font-size:14px;color:#1e293b;font-weight:800;margin-top:4px;line-height:1.4;">
+                    📱 <span>${esc(g.mobile || '-')}</span>
+                    ${g.businessType ? ` · <span style="color:#113b94;">💼 ${esc(g.businessType)}</span>` : ''}
                   </div>
-                  <div class="fu-head-actions">
-                    ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नया बैच जोड़ें (Repeat)</button>` : ''}
-                    ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-                    ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
-                    ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
+                  <div style="font-size:13.5px;color:#334155;font-weight:700;margin-top:2px;">
+                    📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
                   </div>
+                </div>
+                <div class="fu-wa-call-stack">
+                  ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
                 </div>
                 <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
               </div>

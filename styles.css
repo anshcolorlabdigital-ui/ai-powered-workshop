@@ -4080,14 +4080,15 @@ body.action-flash-delete .theme-card {
 
 .fu-head-banner {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: #fef9c3;
   border: 1.5px solid #94a3b8;
-  border-radius: 6px;
-  padding: 6px 10px;
-  margin-bottom: 8px;
+  border-radius: 7px;
+  padding: 10px 14px;
+  min-height: 82px;
+  margin-bottom: 10px;
 }
 
 .fu-head-center {
@@ -4095,12 +4096,18 @@ body.action-flash-delete .theme-card {
   min-width: 0;
 }
 
-.fu-head-actions {
+.fu-wa-call-stack {
   display: flex;
+  flex-direction: column;
   gap: 5px;
-  flex-wrap: wrap;
+  align-items: stretch;
+  min-width: 115px;
+}
+
+.fu-wa-call-stack .btn {
   justify-content: center;
-  margin-top: 4px;
+  padding: 5px 10px;
+  font-size: 12px;
 }
 
 .fu-nav-arrow-btn {
@@ -4226,6 +4233,10 @@ body.action-flash-delete .theme-card {
     gap: 8px;
   }
   .fu-nav-arrow-btn {
+    justify-content: center;
+  }
+  .fu-wa-call-stack {
+    flex-direction: row;
     justify-content: center;
   }
   .fu-dir-controls input {
