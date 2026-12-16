@@ -1713,6 +1713,8 @@
   let _cloudInitialPullOk = false;
   let _cloudFullPublicColsLoaded = false;
   let _cloudQuotaExhausted = false;
+  let _cloudLastColError = '';
+  let _cloudLastRegCount = null;
   let _lastPullAt = 0;
   let _lastPubStateSig = '';
   const _sessionBootIso = new Date().toISOString();
@@ -2100,6 +2102,7 @@
 
         let cloudHadMatchingVerifiers = false;
         let quotaHit = false;
+        _cloudLastColError = '';
         const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
         _isApplyingCloudPull = true;
         if (pubStateDoc.exists) {
@@ -2128,6 +2131,7 @@
             });
             _cloudKnownIds[col] = idSet;
             recordCloudSigs(col, docs);
+            if (col === 'registrations') _cloudLastRegCount = docs.length;
             if (docs.length) {
               db[col] = mergeCloudDocsById(db[col], docs);
             }
@@ -2135,6 +2139,10 @@
             if (isFirestoreQuotaErr(colErr)) {
               quotaHit = true;
               break;
+            }
+            const errCode = (colErr && (colErr.code || colErr.message)) || 'Read failed';
+            if (!_cloudLastColError || col === 'registrations') {
+              _cloudLastColError = `${col}: ${errCode}`;
             }
           }
         }
@@ -3220,7 +3228,7 @@
       (def && def.key) || '',
       (def && def.label) || ''
     ].join(' ').toLowerCase();
-    return text.includes('developer') || text.includes('डेवलपर');
+    return /dev[e]?l[o]?p|डेवलपर|डवलपर/i.test(text);
   }
 
   function shouldFlattenTopNavGroups() {
@@ -9122,10 +9130,38 @@
       ? '<div class="rule-alert-note mb-8" style="background:#fffbeb;border-color:#f59e0b;color:#92400e;">⚠️ Firebase फ्री क्लाउड कोटा समाप्त होने के कारण अभी लोकल डेटाबेस दिखाया जा रहा है (1:30 PM IST के बाद ऊपर <strong>🔄 ताज़ा डेटा लाएं</strong> दबाएँ)।</div>'
       : '';
     if (!rows.length) {
-      const loadingHint = (_cloudFs && _cloudPullPromise && !_cloudFullPublicColsLoaded)
-        ? '⏳ क्लाउड से ताज़ा डेटा लाया जा रहा है...'
-        : 'चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला। सभी रिकॉर्ड्स देखने के लिए ऊपर <strong>"🔄 ताज़ा डेटा लाएं"</strong> दबाएँ।';
-      wrap.innerHTML = quotaNoticeHtml + `<div class="card"><p class="muted-note">${loadingHint}</p></div>`;
+      let diagHtml = '';
+      if (!baseVisible.length) {
+        let reasonMsg = '';
+        if (_cloudQuotaExhausted) {
+          reasonMsg = '⚠️ <strong>कारण:</strong> Firebase फ्री दैनिक कोटा समाप्त हो गया है और इस ब्राउज़र के लोकल डेटाबेस में 0 रजिस्ट्रेशन सेव हैं।';
+        } else if (_cloudLastColError) {
+          reasonMsg = `⚠️ <strong>क्लाउड सिंक एरर:</strong> <code>${esc(_cloudLastColError)}</code>`;
+        } else if (!_cloudFs) {
+          reasonMsg = 'ℹ️ <strong>कारण:</strong> पोर्टल अभी ऑफ़लाइन (<code>file:///</code>) मोड में खुला है और इस ब्राउज़र में पहले डेटा साफ किया गया था (लोकल रजिस्ट्रेशन = 0)। लाइव क्लाउड डेटा देखने के लिए ऑनलाइन वेबसाइट लिंक खोलें या नीचे बटन से डिफ़ॉल्ट वर्कशॉप डेटा लोड करें।';
+        } else if (_cloudFs && _cloudPullPromise && !_cloudFullPublicColsLoaded) {
+          reasonMsg = '⏳ क्लाउड से ताज़ा रजिस्ट्रेशन व सेल डेटा लाया जा रहा है... कृपया 2 सेकंड प्रतीक्षा करें।';
+        } else if (_cloudFullPublicColsLoaded && _cloudLastRegCount === 0) {
+          reasonMsg = '⚠️ <strong>कारण:</strong> क्लाउड (Firebase Firestore) के <code>registrations</code> डेटाबेस में अभी <strong>0 रिकॉर्ड</strong> हैं — एडमिन ब्राउज़र से <strong>बैकअप व सेटिंग्स → Firebase Auth (Email/Password)</strong> में लॉगिन करके <strong>☁️ Cloud Push</strong> करने पर ही सभी डिवाइस में डेटा दिखेगा।';
+        } else {
+          reasonMsg = 'ℹ️ इस ब्राउज़र के डेटाबेस में अभी 0 रजिस्ट्रेशन हैं।';
+        }
+        diagHtml = `
+          <div class="card">
+            <p class="muted-note" style="margin-bottom:10px;color:#0f172a;">${reasonMsg}</p>
+            <div class="table-actions">
+              ${_cloudFs ? '<button type="button" class="btn btn-primary btn-sm" data-rep-retry-cloud="1">🔄 क्लाउड से फिर लाएं</button>' : ''}
+              <button type="button" class="btn btn-outline-blue btn-sm" data-rep-load-default="1">📥 डिफ़ॉल्ट वर्कशॉप डेटा लोड करें</button>
+            </div>
+          </div>
+        `;
+      } else {
+        const loadingHint = (_cloudFs && _cloudPullPromise && !_cloudFullPublicColsLoaded)
+          ? '⏳ क्लाउड से ताज़ा डेटा लाया जा रहा है...'
+          : 'चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला। सभी रिकॉर्ड्स देखने के लिए ऊपर <strong>"🔄 ताज़ा डेटा लाएं"</strong> दबाएँ।';
+        diagHtml = `<div class="card"><p class="muted-note">${loadingHint}</p></div>`;
+      }
+      wrap.innerHTML = quotaNoticeHtml + diagHtml;
       return;
     }
 
@@ -15511,6 +15547,29 @@
                 showToast(`✔ ${inst.label} किस्त (${fmtMoney(inst.amount)}) जमा हो गई।`);
               });
             }
+            return;
+          }
+
+          if (target.closest('[data-rep-retry-cloud]')) {
+            _repAutoPullAttempted = false;
+            pullFromFirestore(true, true);
+            return;
+          }
+
+          if (target.closest('[data-rep-load-default]')) {
+            const def = createDefaultData();
+            if (Array.isArray(def.workshops) && def.workshops.length) {
+              db.workshops = mergeCloudDocsById(db.workshops, def.workshops);
+            }
+            if (Array.isArray(def.registrations) && def.registrations.length) {
+              db.registrations = mergeCloudDocsById(db.registrations, def.registrations);
+            }
+            syncMembersFromRegistrations(db, true);
+            saveDB(db);
+            renderWorkshopReportView();
+            if (currentView === 'dashboard') renderDashboardView();
+            flashScreen('save');
+            showToast(`✔ डिफ़ॉल्ट वर्कशॉप डेटा (${(db.registrations || []).length} रजिस्ट्रेशन) लोड हो गया!`);
             return;
           }
 
