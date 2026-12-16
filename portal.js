@@ -2103,23 +2103,31 @@
         let cloudHadMatchingVerifiers = false;
         let quotaHit = false;
         _cloudLastColError = '';
-        const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
         _isApplyingCloudPull = true;
-        if (pubStateDoc.exists) {
-          const d = pubStateDoc.data() || {};
-          cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
-          applyPublicStateSnapshot(d, true);
-          _lastPubStateSig = docSig({
-            settings: db.settings || {},
-            pricing: db.pricing || {},
-            workshopPricing: db.workshopPricing || {},
-            items: db.items || [],
-            roles: db.roles || [],
-            rolePermissions: db.rolePermissions || {}
-          });
+        try {
+          const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
+          if (pubStateDoc.exists) {
+            const d = pubStateDoc.data() || {};
+            cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
+            applyPublicStateSnapshot(d, true);
+            _lastPubStateSig = docSig({
+              settings: db.settings || {},
+              pricing: db.pricing || {},
+              workshopPricing: db.workshopPricing || {},
+              items: db.items || [],
+              roles: db.roles || [],
+              rolePermissions: db.rolePermissions || {}
+            });
+          }
+        } catch (stateErr) {
+          if (isFirestoreQuotaErr(stateErr)) {
+            quotaHit = true;
+          } else {
+            _cloudLastColError = 'state: ' + ((stateErr && (stateErr.code || stateErr.message)) || 'Read error');
+          }
         }
 
-        for (let i = 0; i < colsToFetch.length; i++) {
+        for (let i = 0; !quotaHit && i < colsToFetch.length; i++) {
           const col = colsToFetch[i];
           try {
             const snap = await _cloudFs.collection(col).get();
@@ -2217,8 +2225,10 @@
           updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
           if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त है — 1:30 PM IST पर रीसेट होगा या Blaze प्लान सक्रिय करें।', 6000);
         } else {
+          _cloudLastColError = (e && (e.code || e.message || String(e))) || 'Cloud sync failed';
           _cloudSyncState = 'error';
           updateCloudSyncBadges('⚠️ Cloud Read Error (Local Active)', 'badge-amber');
+          if (showFeedback) showToast('❌ क्लाउड सिंक असफल: ' + _cloudLastColError, 5500);
         }
         renderCurrentView();
         return false;
@@ -9146,9 +9156,11 @@
         } else {
           reasonMsg = 'ℹ️ इस ब्राउज़र के डेटाबेस में अभी 0 रजिस्ट्रेशन हैं।';
         }
+        const statusMeta = `स्थिति: <code>${esc(_cloudSyncState)}</code> · Cloud Regs: <strong>${_cloudLastRegCount !== null ? _cloudLastRegCount : 'जाँच नहीं हुई'}</strong>${_cloudLastColError ? ` · त्रुटि: <code>${esc(_cloudLastColError)}</code>` : ''}`;
         diagHtml = `
           <div class="card">
-            <p class="muted-note" style="margin-bottom:10px;color:#0f172a;">${reasonMsg}</p>
+            <p class="muted-note" style="margin-bottom:6px;color:#0f172a;">${reasonMsg}</p>
+            <p class="muted-note" style="margin-bottom:10px;font-size:11.5px;">${statusMeta}</p>
             <div class="table-actions">
               ${_cloudFs ? '<button type="button" class="btn btn-primary btn-sm" data-rep-retry-cloud="1">🔄 क्लाउड से फिर लाएं</button>' : ''}
               <button type="button" class="btn btn-outline-blue btn-sm" data-rep-load-default="1">📥 डिफ़ॉल्ट वर्कशॉप डेटा लोड करें</button>
@@ -9440,61 +9452,6 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नए बैच में जोड़ें (Repeat)</button>` : ''}
                   ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
-                  ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
-                </div>
-              </div>
-
-              <div class="fu-milestone-grid">
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">पहला रजिस्ट्रेशन</div>
-                  <div class="fu-mini-val">${esc(fmtDateIN(g.firstRegDate))}</div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">पहली वर्कशॉप</div>
-                  <div class="fu-mini-val" style="font-size:12.5px;">${esc(g.firstWorkshopLabel)}</div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">कुल वर्कशॉप (उपस्थित)</div>
-                  <div class="fu-mini-val">${g.regs.length} <span style="color:#16a34a;font-size:13px;">(P: ${g.attendedCount})</span></div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">सॉफ्टवेयर स्थिति</div>
-                  <div class="fu-mini-val" style="color:${g.isPurchased ? '#16a34a' : '#dc2626'};">
-                    ${g.isPurchased ? `खरीदा (${fmtMoney(g.primaryPurch.finalAmount || g.totalPaid)})` : 'खरीद बाकी'}
-                  </div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">इंस्टॉल स्टेटस</div>
-                  <div class="fu-mini-val" style="color:${g.isInstalled ? '#16a34a' : (g.isPurchased ? '#dc2626' : '#64748b')};">
-                    ${g.isPurchased ? (g.isInstalled ? 'Yes (Installed)' : 'NO (Pending)') : '-'}
-                  </div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">कुल फॉलोअप / कॉल</div>
-                  <div class="fu-mini-val" style="color:#113b94;">${g.logs.length} बार</div>
-                </div>
-              </div>
-
-              <div class="fu-two-col">
-                <div class="fu-panel-box">
-                  <h4 class="fu-panel-title">🗓️ वर्कशॉप व सॉफ्टवेयर सफर (${g.regs.length})</h4>
-                  <div class="table-scroll">
-                    <table class="ws-mockup-table">
-                      <thead>
-                        <tr>
-                          <th>रजि. दि.</th>
-                          <th>वर्कशॉप / शहर</th>
-                          <th>उपस्थिति</th>
-                          <th>सॉफ्टवेयर / पेमेंट</th>
-                          <th>इंस्टॉल</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${g.regs.map(r => {
-          const ws = getWorkshopById(r.workshopId);
-          const pPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
-          const pDue = r.purchased ? Number(r.balanceAmount) || 0 : 0;
           const attTxt = r.status === 'Attended' ? '<span class="ws-yn-big is-yes">P</span>' : (r.status === 'Absent' ? '<span class="ws-yn-big is-no">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
           return `<tr>
                             <td>${esc(fmtDateIN(r.regDate || (r.createdAt || '').slice(0, 10) || r.date))}</td>
