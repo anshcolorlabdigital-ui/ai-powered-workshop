@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216s" />
+  <link rel="stylesheet" href="styles.css?v=20261216t" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -102,10 +102,10 @@
         <small>HELP / REQUEST</small>
       </button>
 
-      <button class="side-btn side-btn-sky" data-view="attendance" type="button" title="उपस्थिति (लोकेशन सहित)">
+      <button class="side-btn side-btn-sky" data-view="attendance" type="button" title="उपस्थिति (Attendance)">
         <i class="sb-ico" aria-hidden="true">📍</i>
         <em class="sb-mini-lbl">उपस्थिति</em>
-        <span>उपस्थिति (लोकेशन सहित)</span>
+        <span>उपस्थिति (Attendance)</span>
         <small>ATTENDANCE</small>
       </button>
 
@@ -712,67 +712,30 @@
         </div>
       </section>
 
-      <!-- ==================== 6. ATTENDANCE (GEO-LOCATION + DESK) ==================== -->
+      <!-- ==================== 6. ATTENDANCE (उपस्थिति / Attendance) ==================== -->
       <section id="view-attendance" class="view-section">
-        <h2 class="section-red-heading left-align">उपस्थिति — ऑनलाइन लोकेशन आधारित (Geo Attendance)</h2>
+        <h2 class="section-red-heading left-align">उपस्थिति (Attendance)</h2>
 
-        <!-- Client Self Check-In via GPS Lat/Lng -->
+        <!-- Attendance Check-In Card (Admin/Permitted = Direct Mobile No. without Location; User/Member = Mobile + Location Verify) -->
         <div class="theme-card">
           <div class="card-header-bar">
-            <h3>📍 हॉल / ऑनलाइन लोकेशन से उपस्थिति दर्ज करें</h3>
-            <span class="badge badge-green">GPS अक्षांश व देशांतर जाँच</span>
+            <h3>📍 उपस्थिति दर्ज करें (Attendance)</h3>
+            <span id="attModeBadge" class="badge badge-green">📡 मोबाइल नंबर + लोकेशन वेरिफिकेशन</span>
           </div>
-          <p class="muted-text">
-            वर्कशॉप हॉल में पहुँचकर अपना रजिस्टर्ड मोबाइल नंबर डालें और <strong>"मेरी लोकेशन से उपस्थिति दर्ज
-              करें"</strong> दबाएँ। सॉफ्टवेयर हॉल के Google Latitude/Longitude से आपकी दूरी जांचकर उपस्थिति दर्ज कर
-            देगा।
+          <p id="attModeDesc" class="muted-text">
+            वर्कशॉप हॉल में पहुँचकर अपना रजिस्टर्ड 10 अंकों का मोबाइल नंबर डालें और बटन दबाएँ — मोबाइल नंबर व लोकेशन वेरिफाई करने के बाद उपस्थिति दर्ज हो जाएगी।
           </p>
           <div class="geo-checkin-panel">
-            <label for="geoCheckinMobile" class="geo-mobile-label">📱 यहाँ अपना रजिस्टर्ड 10 अंकों का मोबाइल नंबर दर्ज करें:</label>
+            <label for="geoCheckinMobile" class="geo-mobile-label">📱 10 अंकों का मोबाइल नंबर दर्ज करें:</label>
             <div class="lookup-inline-form geo-checkin-form">
               <input id="geoCheckinMobile" class="geo-mobile-input" type="tel" inputmode="numeric" maxlength="10"
                 placeholder="10 अंकों का मोबाइल नंबर यहाँ लिखें (जैसे: 9876543210)" />
               <div class="geo-checkin-actions">
-                <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन से उपस्थिति दर्ज करें</button>
-                <button id="geoSimulateBtn" class="btn btn-outline-blue hidden" type="button"
-                  title="एडमिन टेस्ट हेतु हॉल लोकेशन सिमुलेट करें">🧪 हॉल लोकेशन टेस्ट (एडमिन)</button>
+                <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज करें</button>
               </div>
             </div>
           </div>
           <div id="geoCheckinResult" class="hidden mt-12"></div>
-        </div>
-
-        <!-- Admin / Staff Attendance Desk -->
-        <div id="attendanceAdminDeskCard" class="theme-card mt-16 hidden">
-          <div class="card-header-bar" style="flex-wrap:wrap;gap:8px;">
-            <h3>📋 एडमिन / स्टाफ उपस्थिति एवं रिशेड्यूल डेस्क</h3>
-            <div class="inline-controls">
-              <button id="attToggleQrScanBtn" type="button" class="btn btn-success btn-sm">📷 QR स्कैन कर उपस्थिति लगाएं</button>
-              <select id="attWorkshopSelect" class="compact-select"></select>
-              <input id="attSearchInput" type="text" class="compact-input" placeholder="नाम या मोबाइल खोजें..." />
-            </div>
-          </div>
-          <div id="attQrScannerBox" class="selected-ws-box mt-10 hidden" style="border:2px dashed #16a34a;background:#f0fdf4;">
-            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-              <strong>📷 ई-पास QR कोड स्कैनर (1-सेकंड अटेंडेंस)</strong>
-              <button id="attCloseQrScanBtn" type="button" class="btn btn-sm btn-outline-dark">✕ स्कैनर बंद करें</button>
-            </div>
-            <div class="admin-split-grid" style="grid-template-columns:220px 1fr;gap:12px;align-items:start;">
-              <div style="text-align:center;background:#0f172a;border-radius:8px;padding:6px;">
-                <video id="attQrVideo" playsinline muted style="width:100%;max-height:170px;border-radius:6px;display:block;"></video>
-                <div id="attQrCamHint" style="font-size:11px;color:#e2e8f0;margin-top:4px;">कैमरा प्रारंभ हो रहा है...</div>
-              </div>
-              <div>
-                <label for="attQrManualInput"><strong>हैंडहेल्ड स्कैनर / QR कोड टेक्स्ट या रजि. ID / मोबाइल:</strong></label>
-                <div class="lookup-inline-form mt-6">
-                  <input id="attQrManualInput" type="text" placeholder="QR स्कैन टेक्स्ट या REG-ID / 10-अंक मोबाइल डालकर Enter दबाएं..." />
-                  <button id="attQrManualSubmitBtn" type="button" class="btn btn-primary btn-sm">✔ उपस्थित मार्क करें</button>
-                </div>
-                <div id="attQrScanResult" class="muted-note mt-8" style="font-weight:700;"></div>
-              </div>
-            </div>
-          </div>
-          <div id="adminAttendanceTableWrap" class="table-responsive mt-12"></div>
         </div>
       </section>
 
@@ -3223,7 +3186,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216s"></script>
+  <script src="portal.js?v=20261216t"></script>
 </body>
 
 </html>
