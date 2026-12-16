@@ -4555,3 +4555,135 @@ body.action-flash-delete .theme-card {
   border-color: var(--royal-blue);
   background: #eff6ff;
 }
+
+/* ==================== STICKY REPORT SCROLL & PARTY MASTER EXCEL GRID ==================== */
+.table-scroll,
+.report-table-scroll,
+.party-sheet-scroll {
+  overflow: auto;
+  max-height: calc(100vh - 295px);
+  min-height: 260px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.report-scroll-body {
+  overflow-y: auto;
+  max-height: calc(100vh - 265px);
+  min-height: 260px;
+  padding-right: 4px;
+}
+
+.table-scroll thead th,
+.report-table-scroll thead th,
+.party-sheet-scroll thead th,
+.report-scroll-body table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+}
+
+table.party-grid-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11.5px;
+  background: #ffffff;
+  color: #0f172a;
+}
+
+table.party-grid-table thead th {
+  background: #e2e8f0;
+  color: #0f172a;
+  font-weight: 800;
+  padding: 5px 7px;
+  border: 1px solid #94a3b8;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 11px;
+}
+
+table.party-grid-table tbody td {
+  padding: 3px 6px;
+  border: 1px solid #cbd5e1;
+  vertical-align: middle;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+table.party-grid-table tbody tr:nth-child(even) {
+  background: #f8fafc;
+}
+
+table.party-grid-table tbody tr:hover {
+  background: #eff6ff;
+}
+
+table.party-grid-table td.pg-sr,
+table.party-grid-table th.pg-sr {
+  background: #f1f5f9;
+  color: #475569;
+  font-weight: 800;
+  text-align: center;
+  min-width: 34px;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+}
+
+table.party-grid-table thead th.pg-sr {
+  z-index: 6;
+  background: #cbd5e1;
+}
+
+table.party-grid-table td.pg-clip {
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.party-grid-table td.pg-addr {
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.party-grid-table td.pg-center {
+  text-align: center;
+}
+
+table.party-grid-table .pg-act-btn {
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 11px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #0f172a;
+}
+
+table.party-grid-table .pg-act-btn:hover {
+  background: #e0f2fe;
+  border-color: #3b82f6;
+}
+
+table.party-grid-table .pg-src-pill {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .table-scroll,
+  .report-table-scroll,
+  .party-sheet-scroll,
+  .report-scroll-body {
+    max-height: 68vh;
+  }
+}

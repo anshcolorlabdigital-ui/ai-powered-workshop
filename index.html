@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216z" />
+  <link rel="stylesheet" href="styles.css?v=20261216aa" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1812,21 +1812,23 @@
         <div class="view-header-bar">
           <h2 class="section-red-heading left-align">पार्टी मास्टर (Party Master)</h2>
           <div class="report-export-actions">
+            <button id="toggleMemberFormBtn" class="btn btn-primary btn-sm" type="button">➕ नया पार्टी जोड़ें</button>
             <button id="partyExcelImportBtn" class="btn btn-green btn-sm" type="button">📤 Excel इम्पोर्ट (.xlsx / .csv)</button>
-            <input id="partyExcelImportInput" type="file" accept=".xlsx,.xls,.csv" hidden />
             <button id="partyExcelSampleBtn" class="btn btn-outline-dark btn-sm" type="button" title="Excel इम्पोर्ट टेम्पलेट डाउनलोड करें">📄 सैंपल Excel</button>
-            <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 सभी रजिस्ट्रेशन से सिंक
-              करें</button>
+            <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 रजिस्ट्रेशन से कंपाइल / सिंक</button>
             <button class="btn btn-outline-blue btn-sm" data-export-csv="members" type="button">⬇ एक्सेल / CSV</button>
           </div>
         </div>
         <div id="partyExcelImportStatus" class="muted-note mb-8 hidden" style="font-weight:700;color:#15803d;"></div>
-        <div id="memberMasterKpiGrid" class="kpi-grid mb-12"></div>
+        <div id="memberMasterKpiGrid" class="kpi-grid mb-10"></div>
         <div class="admin-split-grid">
-          <div class="theme-card">
+          <div id="memberFormCard" class="theme-card hidden">
             <div class="card-header-bar">
               <h3 id="memberFormHeading">नया पार्टी जोड़ें / एडिट करें</h3>
-              <button id="resetMemberFormBtn" class="btn-link hidden" type="button">+ नया पार्टी</button>
+              <div class="table-actions">
+                <button id="resetMemberFormBtn" class="btn-link hidden" type="button">+ नया पार्टी</button>
+                <button id="closeMemberFormBtn" class="btn btn-outline-dark btn-sm" type="button">✕ बंद करें</button>
+              </div>
             </div>
             <form id="adminMemberForm" class="styled-form">
               <input type="hidden" id="editMemberId" />
@@ -1932,6 +1934,22 @@
                   </select>
                 </div>
               </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="memDataSource">डेटा सोर्स (पार्टी कहाँ से आई?) *</label>
+                  <select id="memDataSource">
+                    <option value="Registration">📝 ऑनलाइन / वर्कशॉप रजिस्ट्रेशन</option>
+                    <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
+                    <option value="Photographer Sangh">🤝 फोटोग्राफर संघ (Association)</option>
+                    <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
+                    <option value="Manual Entry">✍️ मैन्युअल / डायरेक्ट एंट्री</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="memSourceDetail">सोर्स का नाम (संघ / ग्रुप / शहर)</label>
+                  <input id="memSourceDetail" type="text" placeholder="जैसे: बिलासपुर फोटोग्राफर संघ / CG Wedding Group" />
+                </div>
+              </div>
               <div class="form-group">
                 <label for="memNote">नोट / टिप्पणी</label>
                 <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
@@ -1940,12 +1958,13 @@
             </form>
           </div>
 
-          <div class="theme-card">
-            <div class="card-header-bar">
-              <h3>पार्टी सूची (<span id="memberFilteredCountBadge">0</span>)</h3>
+          <div class="theme-card" style="padding:10px 12px;">
+            <div class="card-header-bar" style="margin-bottom:8px;">
+              <h3>पार्टी लिस्ट (<span id="memberFilteredCountBadge">0</span> यूनिक पार्टी)</h3>
+              <span class="muted-note" style="font-size:11.5px;">ऊपर टाइटल व फ़िल्टर फिक्स रहेंगे, नीचे की लिस्ट स्क्रॉल करें</span>
             </div>
-            <div class="ws-rep-filter-bar" style="grid-template-columns:1.4fr 1fr 1fr 1fr;margin-bottom:10px;">
-              <input id="memberSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, ईमेल, शहर खोजें..." />
+            <div class="ws-rep-filter-bar" style="grid-template-columns:1.3fr 1fr 1fr 0.9fr 0.9fr;margin-bottom:8px;">
+              <input id="memberSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, ईमेल, शहर, सोर्स खोजें..." />
               <select id="memberFilterStatus">
                 <option value="all">सभी पार्टी</option>
                 <option value="no_email">⚠️ ईमेल बाकी (No Email)</option>
@@ -1954,6 +1973,14 @@
                 <option value="not_purchased">⏳ खरीद बाकी (NO)</option>
                 <option value="repeat">🔁 रिपीट पार्टी (2+)</option>
               </select>
+              <select id="memberFilterSource">
+                <option value="all">डेटा सोर्स (सभी)</option>
+                <option value="Registration">📝 रजिस्ट्रेशन</option>
+                <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
+                <option value="Photographer Sangh">🤝 फोटोग्राफर संघ</option>
+                <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
+                <option value="Manual Entry">✍️ मैन्युअल एंट्री</option>
+              </select>
               <select id="memberFilterState">
                 <option value="all">राज्य (सभी)</option>
               </select>
@@ -1961,7 +1988,7 @@
                 <option value="all">शहर (सभी)</option>
               </select>
             </div>
-            <div id="adminMembersTableWrap" class="table-responsive" style="max-height:680px;overflow:auto;"></div>
+            <div id="adminMembersTableWrap" class="party-sheet-scroll"></div>
           </div>
         </div>
       </section>
@@ -2178,7 +2205,7 @@
           <h2 class="section-red-heading left-align">सभी यूज़र ID व पासवर्ड लिस्ट रिपोर्ट</h2>
           <input id="credSearchInput" type="text" class="compact-input" placeholder="नाम, मोबाइल या ID खोजें..." />
         </div>
-        <div id="adminCredentialsTableWrap" class="table-responsive"></div>
+        <div id="adminCredentialsTableWrap" class="table-responsive table-scroll report-table-scroll"></div>
       </section>
 
       <!-- ==================== 10. BACKUP, RESTORE, MAINTENANCE, DELETE & COMPANY PROFILE ==================== -->
@@ -3237,8 +3264,42 @@
     </div>
   </div>
 
+  <div id="partyImportModal" class="modal-overlay hidden" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:520px;">
+      <div class="modal-header">
+        <h3>📤 पार्टी मास्टर Excel इम्पोर्ट (डेटा सोर्स सहित)</h3>
+        <button class="modal-close" data-close-modal="partyImportModal" type="button">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label for="partyImpSourceType">डेटा सोर्स चुनें (यह लिस्ट कहाँ से मिली?) *</label>
+          <select id="partyImpSourceType">
+            <option value="Photographer Sangh">🤝 फोटोग्राफर संघ (Association Excel)</option>
+            <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
+            <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
+            <option value="Registration">📝 ऑनलाइन / वर्कशॉप रजिस्ट्रेशन</option>
+            <option value="Manual Entry">✍️ मैन्युअल / अन्य स्रोत</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="partyImpSourceDetail">संघ / WhatsApp ग्रुप / स्रोत का नाम (वैकल्पिक)</label>
+          <input id="partyImpSourceDetail" type="text" placeholder="जैसे: रायपुर फोटोग्राफर संघ / CG Album WhatsApp Group" />
+        </div>
+        <div class="form-group">
+          <label for="partyExcelImportInput">Excel / CSV फ़ाइल चुनें (.xlsx या .csv) *</label>
+          <input id="partyExcelImportInput" type="file" accept=".xlsx,.csv" />
+          <p class="muted-note mt-6" style="font-size:11.5px;">टिप: फ़ाइल में कम से कम <strong>Name</strong> (या Studio) और 10 अंकों का <strong>Mobile</strong> कॉलम होना चाहिए।</p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="partyImpSampleBtn" type="button" class="btn btn-outline-dark btn-sm">📄 सैंपल Excel</button>
+        <button id="partyImpConfirmBtn" type="button" class="btn btn-green">📥 फ़ाइल पढ़ें व इम्पोर्ट करें</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216z"></script>
+  <script src="portal.js?v=20261216aa"></script>
 </body>
 
 </html>

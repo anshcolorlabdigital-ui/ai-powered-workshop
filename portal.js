@@ -1645,6 +1645,7 @@
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
     out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
     syncMembersFromRegistrations(out, true);
+    deduplicateMembersList(out);
 
     // Never auto-delete workshops in existing user DBs; auto-recover any missing workshop referenced by existing registrations!
     const existingWsIds = new Set(out.workshops.map(w => w.id));
@@ -2144,6 +2145,7 @@
             if (col === 'registrations') _cloudLastRegCount = docs.length;
             if (docs.length) {
               db[col] = mergeCloudDocsById(db[col], docs);
+              if (col === 'members') deduplicateMembersList(db);
             }
           } catch (colErr) {
             if (isFirestoreQuotaErr(colErr)) {
@@ -4722,10 +4724,97 @@
   /* ==========================================================================
      ONLINE REGISTRATION VIEW & DEDUP / AUTO-PIN / EMAIL
      ========================================================================== */
+  const PARTY_SOURCE_DEFS = {
+    'Registration': { label: 'वर्कशॉप / डायरेक्ट रजिस्ट्रेशन', short: 'Registration', style: 'background:#dbeafe;color:#1e40af;' },
+    'WhatsApp Registration': { label: 'WhatsApp रजिस्ट्रेशन', short: 'WA Reg', style: 'background:#dcfce7;color:#166534;' },
+    'Photographer Sangh': { label: 'फोटोग्राफर संघ (Association)', short: 'फोटोग्राफर संघ', style: 'background:#fef3c7;color:#92400e;' },
+    'WhatsApp Group': { label: 'WhatsApp ग्रुप', short: 'WA ग्रुप', style: 'background:#e0f2fe;color:#0369a1;' },
+    'Manual Entry': { label: 'मैन्युअल / अन्य एंट्री', short: 'Manual', style: 'background:#f1f5f9;color:#475569;' }
+  };
+
+  /** Normalize varied party data source strings into canonical PARTY_SOURCE_DEFS keys. */
+  function normalizePartyDataSource(raw) {
+    const s = String(raw || '').trim();
+    if (s && PARTY_SOURCE_DEFS[s]) return s;
+    const low = s.toLowerCase();
+    if (/sangh|association|union|संघ/.test(low)) return 'Photographer Sangh';
+    if (/wa\s*group|whatsapp\s*group|group|ग्रुप/.test(low)) return 'WhatsApp Group';
+    if (/whatsapp|wa\s*reg/.test(low)) return 'WhatsApp Registration';
+    if (/manual|direct\s*entry|मैन्युअल/.test(low)) return 'Manual Entry';
+    return 'Registration';
+  }
+
+  /** Return badge label and inline style for a party data source. */
+  function getPartySourceMeta(raw) {
+    const key = normalizePartyDataSource(raw);
+    return Object.assign({ key }, PARTY_SOURCE_DEFS[key] || PARTY_SOURCE_DEFS['Registration']);
+  }
+
+  /** Deduplicate db.members by normalized 10-digit mobile so compiled count never exceeds unique mobiles. */
+  function deduplicateMembersList(targetDb) {
+    const src = targetDb || db;
+    if (!src || !Array.isArray(src.members)) return 0;
+    const byKey = {};
+    const order = [];
+    const pickStr = (a, b) => (String(a || '').trim() ? a : (b || ''));
+
+    src.members.forEach(raw => {
+      if (!raw) return;
+      const mob = String(raw.mobile || '').replace(/\D/g, '').slice(-10);
+      const key = mob.length === 10 ? mob : ('ID:' + String(raw.id || ''));
+      if (!key || key === 'ID:') return;
+
+      const canonicalId = mob.length === 10 ? ('MBR-' + mob) : String(raw.id);
+      const curSrc = raw.dataSource ? normalizePartyDataSource(raw.dataSource) : '';
+      const existing = byKey[key];
+
+      if (!existing) {
+        const clone = Object.assign({}, raw);
+        if (mob.length === 10) {
+          clone.mobile = mob;
+          if (!clone.userId) clone.userId = mob;
+        }
+        if (curSrc) clone.dataSource = curSrc;
+        byKey[key] = clone;
+        order.push(key);
+      } else {
+        const preferIncomingId = String(raw.id || '') === canonicalId && String(existing.id || '') !== canonicalId;
+        const base = preferIncomingId ? existing : raw;
+        const pri = preferIncomingId ? raw : existing;
+        const merged = Object.assign({}, base, pri, {
+          id: (String(raw.id || '') === canonicalId || String(existing.id || '') === canonicalId) ? canonicalId : existing.id,
+          name: pickStr(pri.name, base.name),
+          studio: pickStr(pri.studio, base.studio),
+          address: pickStr(pri.address, base.address),
+          clientCity: pickStr(pri.clientCity, base.clientCity),
+          state: pickStr(pri.state, base.state),
+          email: pickStr(pri.email, base.email),
+          pin: /^\d{4}$/.test(String(pri.pin || '')) ? pri.pin : (/^\d{4}$/.test(String(base.pin || '')) ? base.pin : ''),
+          businessType: pickStr(pri.businessType, base.businessType),
+          businessTypes: (Array.isArray(pri.businessTypes) && pri.businessTypes.length) ? pri.businessTypes : (Array.isArray(base.businessTypes) ? base.businessTypes : []),
+          dealerId: pickStr(pri.dealerId, base.dealerId),
+          note: pickStr(pri.note, base.note),
+          dataSource: pickStr(pri.dataSource ? normalizePartyDataSource(pri.dataSource) : '', base.dataSource ? normalizePartyDataSource(base.dataSource) : ''),
+          sourceDetail: pickStr(pri.sourceDetail, base.sourceDetail),
+          status: pri.status || base.status || 'Active',
+          joinedDate: (existing.joinedDate && raw.joinedDate) ? (existing.joinedDate <= raw.joinedDate ? existing.joinedDate : raw.joinedDate) : pickStr(existing.joinedDate, raw.joinedDate),
+          createdAt: (existing.createdAt && raw.createdAt) ? (existing.createdAt <= raw.createdAt ? existing.createdAt : raw.createdAt) : pickStr(existing.createdAt, raw.createdAt),
+          updatedAt: (existing.updatedAt || '') >= (raw.updatedAt || '') ? existing.updatedAt : raw.updatedAt
+        });
+        byKey[key] = merged;
+      }
+    });
+
+    const beforeLen = src.members.length;
+    src.members = order.map(k => byKey[k]);
+    return Math.max(0, beforeLen - src.members.length);
+  }
+
   function syncMembersFromRegistrations(targetDb, upsertMissing) {
     const src = targetDb || db;
     if (!src) return;
     if (!Array.isArray(src.members)) src.members = [];
+    deduplicateMembersList(src);
     const byMob = {};
     src.members.forEach(m => {
       const k = String(m.mobile || '').replace(/\D/g, '').slice(-10) || String(m.id || '');
@@ -4738,6 +4827,8 @@
       if (!key) return;
       const ws = (src.workshops || []).find(w => w.id === r.workshopId);
       const stGuess = r.state ? String(r.state).trim().toUpperCase() : extractStateFromRecord(r, ws);
+      const regSrc = normalizePartyDataSource(r.dataSource || (/whatsapp/i.test(String(r.note || '') + ' ' + String(r.sourceDetail || '')) ? 'WhatsApp Registration' : 'Registration'));
+      const regSrcDet = String(r.sourceDetail || (ws ? `${ws.city || ''} (${fmtDateIN(ws.date)})`.trim() : 'Direct / Online')).trim();
       const existing = byMob[key];
       if (!existing) {
         if (!upsertMissing) return;
@@ -4759,6 +4850,8 @@
           businessTypes: Array.isArray(r.businessTypes) ? r.businessTypes.slice() : [],
           businessOther: String(r.businessOther || '').trim(),
           dealerId: String(r.dealerId || '').trim(),
+          dataSource: regSrc,
+          sourceDetail: regSrcDet,
           status: 'Active',
           note: String(r.note || '').trim(),
           joinedDate: normalizeExcelDate(r.regDate || r.createdAt || r.date) || getTodayIsoLocal(),
@@ -4775,8 +4868,11 @@
         if (!existing.businessType && r.businessType) existing.businessType = String(r.businessType).trim();
         if (!existing.dealerId && r.dealerId) existing.dealerId = String(r.dealerId).trim();
         if (!existing.pin && r.pin) existing.pin = String(r.pin);
+        if (!existing.dataSource) existing.dataSource = regSrc;
+        if (!existing.sourceDetail && regSrcDet) existing.sourceDetail = regSrcDet;
       }
     });
+    deduplicateMembersList(src);
   }
 
   function findRegByMobile(mobile) {
@@ -8574,6 +8670,8 @@
       const installed = regs.some(r => !!r.purchased && !!r.softwareInstalled);
       const cityNorm = String(mem.clientCity || '').trim().toUpperCase();
       const stateNorm = String(mem.state || extractStateFromRecord(mem, null)).trim().toUpperCase();
+      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : 'Manual Entry'));
+      const srcMeta = getPartySourceMeta(srcNorm);
       return Object.assign({}, mem, {
         regs,
         wsCount,
@@ -8582,6 +8680,11 @@
         installed,
         cityNorm,
         stateNorm,
+        dataSource: srcNorm,
+        sourceLabel: srcMeta.label,
+        sourceShort: srcMeta.short,
+        sourceStyle: srcMeta.style,
+        sourceDetail: String(mem.sourceDetail || '').trim(),
         hasEmail: !!(mem.email && String(mem.email).trim())
       });
     });
@@ -8590,6 +8693,7 @@
   function getFilteredMemberMasterRows(allRows) {
     const q = ($('memberSearchInput')?.value || '').trim().toLowerCase();
     const stFilter = $('memberFilterStatus')?.value || 'all';
+    const srcFilter = $('memberFilterSource')?.value || 'all';
     const stateFilter = $('memberFilterState')?.value || 'all';
     const cityFilter = $('memberFilterCity')?.value || 'all';
 
@@ -8599,10 +8703,11 @@
       if (stFilter === 'purchased' && !m.purchased) return false;
       if (stFilter === 'not_purchased' && m.purchased) return false;
       if (stFilter === 'repeat' && m.wsCount < 2) return false;
+      if (srcFilter !== 'all' && m.dataSource !== srcFilter) return false;
       if (stateFilter !== 'all' && m.stateNorm !== stateFilter) return false;
       if (cityFilter !== 'all' && m.cityNorm !== cityFilter) return false;
       if (q) {
-        const hay = [m.name, m.mobile, m.studio, m.email, m.clientCity, m.stateNorm, m.address, m.businessType].join(' ').toLowerCase();
+        const hay = [m.name, m.mobile, m.studio, m.email, m.clientCity, m.stateNorm, m.address, m.businessType, m.sourceLabel, m.sourceDetail, m.userId].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -8612,6 +8717,8 @@
   function loadMemberIntoForm(id) {
     const m = (db.members || []).find(x => x.id === id);
     if (!m) return;
+    $('memberFormCard')?.classList.remove('hidden');
+    if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '✕ फॉर्म बंद करें';
     if ($('editMemberId')) $('editMemberId').value = m.id;
     if ($('memberFormHeading')) $('memberFormHeading').textContent = 'पार्टी एडिट करें: ' + m.name;
     $('resetMemberFormBtn')?.classList.remove('hidden');
@@ -8628,6 +8735,8 @@
     if ($('memPin')) $('memPin').value = m.pin || gen4DigitPin();
     if ($('memDealerId')) $('memDealerId').value = m.dealerId || '';
     if ($('memStatus')) $('memStatus').value = m.status || 'Active';
+    if ($('memDataSource')) $('memDataSource').value = normalizePartyDataSource(m.dataSource || 'Registration');
+    if ($('memSourceDetail')) $('memSourceDetail').value = m.sourceDetail || '';
     if ($('memNote')) $('memNote').value = m.note || '';
 
     const bList = Array.isArray(m.businessTypes) && m.businessTypes.length
@@ -8705,45 +8814,55 @@
     }
 
     wrap.innerHTML = `
-      <table class="data-table">
+      <table class="party-grid-table">
         <thead>
           <tr>
-            <th>पार्टी व स्टूडियो</th>
-            <th>मोबाइल / PIN</th>
-            <th>शहर व स्टेट</th>
-            <th>ईमेल आईडी</th>
-            <th>वर्कशॉप व खरीद</th>
-            <th>एक्शन</th>
+            <th class="pg-sr">#</th>
+            <th>Studio / Firm</th>
+            <th>City</th>
+            <th>State</th>
+            <th>Type</th>
+            <th>Party Name</th>
+            <th>Mobile</th>
+            <th>Address</th>
+            <th>Data Source</th>
+            <th>E-Mail</th>
+            <th>User Id</th>
+            <th>PIN</th>
+            <th>WS</th>
+            <th>Buy</th>
+            <th>Status</th>
+            <th>Action</th>
           </tr>
         </thead>
         <tbody>
-          ${rows.map(m => {
+          ${rows.map((m, idx) => {
       const waText = encodeURIComponent(`नमस्ते ${m.name} जी,\nAI POWER ALBUM पोर्टल लॉगिन:\nUser ID: ${m.mobile}\nPIN: ${m.pin}`);
+      const studioShow = m.studio ? String(m.studio).trim() : (m.name || '-');
+      const typeShort = String(m.businessType || '-').replace(/Album Designer/gi, 'Designer').replace(/Freelancer/gi, 'FL').replace(/Video Editor/gi, 'Video');
+      const addrShow = String(m.address || '-').trim();
+      const srcTooltip = m.sourceDetail ? `${m.sourceLabel} — ${m.sourceDetail}` : m.sourceLabel;
       return `<tr>
+              <td class="pg-sr">${idx + 1}</td>
+              <td class="pg-clip" title="${esc(studioShow)}"><strong>${esc(studioShow)}</strong></td>
+              <td>${esc(m.clientCity || '-')}</td>
+              <td>${esc(m.stateNorm || '-')}</td>
+              <td class="pg-clip" title="${esc(m.businessType || '')}">${esc(typeShort || '-')}</td>
+              <td class="pg-clip" title="${esc(m.name || '')}">${esc(m.name || '-')}</td>
+              <td><strong>${esc(m.mobile || '-')}</strong></td>
+              <td class="pg-addr" title="${esc(addrShow)}">${esc(addrShow || '-')}</td>
+              <td title="${esc(srcTooltip)}"><span class="pg-src-pill" style="${m.sourceStyle}">${esc(m.sourceShort)}</span>${m.sourceDetail ? ` <span class="muted-note" style="font-size:10.5px;">${esc(m.sourceDetail)}</span>` : ''}</td>
+              <td class="pg-clip" title="${esc(m.email || '')}">${m.hasEmail ? `<span style="color:#15803d;font-weight:700;">${esc(m.email)}</span>` : '<span style="color:#b45309;">Pending</span>'}</td>
+              <td><code>${esc(m.userId || m.mobile || '-')}</code></td>
+              <td><code>${esc(m.pin || '-')}</code></td>
+              <td class="pg-center">${m.wsCount > 0 ? m.wsCount : '0'}</td>
+              <td class="pg-center">${m.purchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#94a3b8;">-</span>'}</td>
+              <td class="pg-center">${m.status === 'Inactive' ? '<span style="color:#dc2626;font-weight:800;">OFF</span>' : '<span style="color:#16a34a;font-weight:800;">✔</span>'}</td>
               <td>
-                <strong>${esc(m.name)}</strong>${m.status === 'Inactive' ? ' <span class="badge badge-red">Inactive</span>' : ''}
-                ${m.studio ? `<br><span class="muted-note">🏪 ${esc(m.studio)}</span>` : ''}
-                ${m.businessType ? `<br><span class="muted-note">💼 ${esc(m.businessType)}</span>` : ''}
-              </td>
-              <td>
-                <strong>${esc(m.mobile || '-')}</strong><br>
-                <span class="muted-note">PIN: <code>${esc(m.pin || '-')}</code></span>
-              </td>
-              <td>
-                <strong>${esc(m.clientCity || '-')}</strong><br>
-                <span class="muted-note">${esc(m.stateNorm || '-')}</span>
-                ${m.address && m.address !== m.clientCity ? `<br><span class="muted-note">📍 ${esc(m.address)}</span>` : ''}
-              </td>
-              <td>${m.hasEmail ? `<span style="color:#15803d;font-weight:700;">📧 ${esc(m.email)}</span>` : '<span class="badge badge-amber">ईमेल बाकी</span>'}</td>
-              <td>
-                <span class="badge ${m.wsCount > 1 ? 'badge-blue' : 'badge-slate'}">${m.wsCount > 1 ? `🔁 ${m.wsCount} बैच` : (m.wsCount === 1 ? '1 बैच' : 'Direct')}</span>
-                <span class="badge ${m.purchased ? 'badge-green' : 'badge-red'}" style="margin-left:3px;">${m.purchased ? '✔ ग्राहक' : 'Lead'}</span>
-              </td>
-              <td class="table-actions">
-                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-member="${esc(m.id)}" title="विवरण/ईमेल एडिट करें">✎ एडिट</button>
-                <button type="button" class="btn btn-sm btn-outline-blue" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="पार्टी हिस्ट्री व फॉलोअप">👁️ हिस्ट्री</button>
-                ${m.mobile ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/91${esc(m.mobile)}?text=${waText}" title="WhatsApp पर ID/PIN भेजें">💬 WA</a>` : ''}
-                <button type="button" class="btn btn-sm btn-red" data-del-member="${esc(m.id)}" title="पार्टी हटाएं">🗑</button>
+                <button type="button" class="pg-act-btn" data-edit-member="${esc(m.id)}" title="विवरण/सोर्स एडिट करें">✎</button>
+                <button type="button" class="pg-act-btn" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="पार्टी हिस्ट्री व फॉलोअप">👁️</button>
+                ${m.mobile ? `<a class="pg-act-btn" target="_blank" rel="noopener" href="https://wa.me/91${esc(m.mobile)}?text=${waText}" title="WhatsApp पर ID/PIN भेजें" style="background:#dcfce7;color:#166534;">WA</a>` : ''}
+                <button type="button" class="pg-act-btn" data-del-member="${esc(m.id)}" title="पार्टी हटाएं" style="color:#dc2626;">🗑</button>
               </td>
             </tr>`;
     }).join('')}
@@ -8771,7 +8890,7 @@
   }
 
   /** Convert an Excel/CSV row into a normalized Party Master record; returns null if invalid. */
-  function mapExcelRowToMemberRecord(rec, idx) {
+  function mapExcelRowToMemberRecord(rec, idx, defaultMeta) {
     const rawMob = pickExcelRowField(rec, ['Mobile', 'MobileNo', 'MobileNumber', 'Phone', 'PhoneNo', 'PhoneNumber', 'WhatsApp', 'WhatsAppNumber', 'Contact', 'ContactNo', 'मोबाइल', 'मोबाइलनंबर', 'फोन']);
     const mob = String(rawMob).replace(/\D/g, '').slice(-10);
     const studio = pickExcelRowField(rec, ['Studio', 'StudioName', 'Firm', 'FirmName', 'ShopName', 'BusinessName', 'Company', 'फर्म', 'स्टूडियो']);
@@ -8785,6 +8904,8 @@
     const rawPin = pickExcelRowField(rec, ['PIN', 'PinCode', 'Password', 'पिन']).replace(/\D/g, '');
     const rawBiz = pickExcelRowField(rec, ['BusinessType', 'Business', 'Profession', 'Category', 'Work', 'व्यवसाय']);
     const rawDealerId = pickExcelRowField(rec, ['DealerID', 'Dealer', 'डीलर']);
+    const rawSource = pickExcelRowField(rec, ['DataSource', 'Source', 'सोर्स', 'डेटासोर्स']);
+    const rawSourceDetail = pickExcelRowField(rec, ['SourceDetail', 'SourceName', 'GroupName', 'Sangh', 'Association', 'सोर्सनाम', 'ग्रुप']);
     const rawStatus = pickExcelRowField(rec, ['Status', 'स्थिति']);
     const rawJoined = pickExcelRowField(rec, ['JoinedDate', 'RegisteredDate', 'Date', 'Timestamp', 'दिनांक']);
     const rawNote = pickExcelRowField(rec, ['Note', 'Remark', 'Remarks', 'नोट']);
@@ -8796,6 +8917,9 @@
     const stNorm = rawState
       ? rawState.toUpperCase()
       : extractStateFromRecord({ address: rawAddress, clientCity: rawCity, city: rawCity }, null);
+    const meta = defaultMeta || {};
+    const finalSource = normalizePartyDataSource(rawSource || meta.dataSource || 'Photographer Sangh');
+    const finalSourceDetail = rawSourceDetail || String(meta.sourceDetail || '').trim();
 
     return {
       id: rawId || ('MBR-' + mob),
@@ -8812,6 +8936,8 @@
       businessTypes: bizList,
       businessOther: '',
       dealerId: rawDealerId,
+      dataSource: finalSource,
+      sourceDetail: finalSourceDetail,
       status: /^inactive|बंद$/i.test(rawStatus) ? 'Inactive' : 'Active',
       joinedDate: normalizeExcelDate(rawJoined) || getTodayIsoLocal(),
       note: rawNote,
@@ -8820,8 +8946,26 @@
     };
   }
 
-  /** Import Party Master rows from a selected .xlsx or .csv file into db.members. */
-  async function handlePartyMasterExcelImport(file) {
+  /** Download a ready-to-fill Party Master Excel template. */
+  function downloadPartyMasterSampleXlsx() {
+    const blob = MiniXLSX.buildXlsxBlob([
+      {
+        name: 'Party_Master',
+        headers: ['Name', 'Mobile', 'Studio', 'Address', 'City', 'State', 'Email', 'PIN', 'BusinessType', 'DataSource', 'SourceDetail', 'Status', 'Note'],
+        rows: [
+          ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CHHATTISGARH', 'rahul@example.com', '1234', 'Studio', 'Photographer Sangh', 'बिलासपुर फोटोग्राफर संघ', 'Active', 'सैंपल पार्टी एंट्री']
+        ]
+      }
+    ]);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'Party_Master_Sample.xlsx';
+    a.click();
+    showToast('✔ सैंपल Excel टेम्पलेट डाउनलोड हो गया।');
+  }
+
+  /** Import Party Master rows from a selected .xlsx or .csv file into db.members with Data Source tag. */
+  async function handlePartyMasterExcelImport(file, importMeta) {
     if (!file) return;
     const fname = String(file.name || '').toLowerCase();
     if (!fname.endsWith('.xlsx') && !fname.endsWith('.csv')) {
@@ -8839,13 +8983,16 @@
       return;
     }
 
+    const srcMeta = Object.assign({ dataSource: 'Photographer Sangh', sourceDetail: file.name.replace(/\.(xlsx|csv)$/i, '') }, importMeta || {});
+    if (!srcMeta.sourceDetail) srcMeta.sourceDetail = file.name.replace(/\.(xlsx|csv)$/i, '');
+
     let totalRows = 0;
     const dedupByMob = {};
     Object.values(sheetsMap || {}).forEach(sheet => {
       const recs = (sheet && Array.isArray(sheet.records)) ? sheet.records : [];
       totalRows += recs.length;
       recs.forEach((rec, idx) => {
-        const mapped = mapExcelRowToMemberRecord(rec, idx);
+        const mapped = mapExcelRowToMemberRecord(rec, idx, srcMeta);
         if (mapped) dedupByMob[mapped.mobile] = mapped;
       });
     });
@@ -8857,6 +9004,7 @@
     }
 
     if (!Array.isArray(db.members)) db.members = [];
+    deduplicateMembersList(db);
     const existingByMob = {};
     db.members.forEach(m => {
       const mob = String(m.mobile || '').replace(/\D/g, '').slice(-10);
@@ -8870,9 +9018,10 @@
       else addCnt++;
     });
     const skippedCnt = Math.max(0, totalRows - validList.length);
+    const srcShow = getPartySourceMeta(srcMeta.dataSource).label + (srcMeta.sourceDetail ? ` (${srcMeta.sourceDetail})` : '');
 
     askConfirm(
-      `पार्टी मास्टर Excel इम्पोर्ट कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• कुल पंक्तियाँ पढ़ीं: ${totalRows}\n• नई पार्टी जुड़ेंगी: ${addCnt}\n• मौजूदा पार्टी अपडेट होंगी: ${updCnt}${skippedCnt ? `\n• छोड़ी गईं / डुप्लीकेट / अधूरी: ${skippedCnt}` : ''}`,
+      `पार्टी मास्टर Excel इम्पोर्ट कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• डेटा सोर्स: ${srcShow}\n• कुल पंक्तियाँ पढ़ीं: ${totalRows}\n• नई पार्टी जुड़ेंगी: ${addCnt}\n• मौजूदा पार्टी अपडेट होंगी: ${updCnt}${skippedCnt ? `\n• छोड़ी गईं / डुप्लीकेट / अधूरी: ${skippedCnt}` : ''}`,
       () => {
         const nowIso = new Date().toISOString();
         validList.forEach(item => {
@@ -8890,6 +9039,8 @@
               prev.businessTypes = item.businessTypes;
             }
             if (item.dealerId) prev.dealerId = item.dealerId;
+            if (item.dataSource) prev.dataSource = item.dataSource;
+            if (item.sourceDetail) prev.sourceDetail = item.sourceDetail;
             if (item.note) prev.note = item.note;
             prev.status = item.status || prev.status || 'Active';
             prev.updatedAt = nowIso;
@@ -8905,11 +9056,12 @@
             existingByMob[item.mobile] = created;
           }
         });
+        deduplicateMembersList(db);
         saveDB();
         renderAdminMembersView();
         flashScreen('save');
         const stEl = $('partyExcelImportStatus');
-        const summaryMsg = `✔ Excel इम्पोर्ट पूर्ण (${file.name}): ${addCnt} नई पार्टी जुड़ीं, ${updCnt} अपडेट हुईं।`;
+        const summaryMsg = `✔ Excel इम्पोर्ट पूर्ण (${file.name} · ${srcShow}): ${addCnt} नई पार्टी जुड़ीं, ${updCnt} अपडेट हुईं।`;
         if (stEl) {
           stEl.textContent = summaryMsg;
           stEl.classList.remove('hidden');
@@ -9807,25 +9959,27 @@
         <div class="kpi-box blue"><div class="kpi-num">${fmtMoney(totalSal)}</div><div class="kpi-lbl">मासिक वेतन दायित्व</div></div>
         <div class="kpi-box green"><div class="kpi-num">${fmtMoney(totalPaid)}</div><div class="kpi-lbl">कुल भुगतान किया</div></div>
       </div>
-      <table class="data-table">
-        <thead><tr><th>स्टाफ</th><th>पद</th><th>वेतन</th><th>कुल भुगतान</th><th>शेष</th></tr></thead>
-        <tbody>
-          ${db.staff
+      <div class="table-scroll report-table-scroll">
+        <table class="data-table">
+          <thead><tr><th>स्टाफ</th><th>पद</th><th>वेतन</th><th>कुल भुगतान</th><th>शेष</th></tr></thead>
+          <tbody>
+            ${db.staff
         .map(s => {
           const paid = db.staffPayments
             .filter(p => p.staffId === s.id)
             .reduce((acc, p) => acc + (Number(p.amount) || 0), 0);
           return `<tr>
-                <td><strong>${esc(s.name)}</strong> (${esc(s.city)})</td>
-                <td>${esc(s.role)}</td>
-                <td>${fmtMoney(s.salary)}</td>
-                <td>${fmtMoney(paid)}</td>
-                <td><strong>${fmtMoney(Math.max(0, (Number(s.salary) || 0) - paid))}</strong></td>
-              </tr>`;
+                  <td><strong>${esc(s.name)}</strong> (${esc(s.city)})</td>
+                  <td>${esc(s.role)}</td>
+                  <td>${fmtMoney(s.salary)}</td>
+                  <td>${fmtMoney(paid)}</td>
+                  <td><strong>${fmtMoney(Math.max(0, (Number(s.salary) || 0) - paid))}</strong></td>
+                </tr>`;
         })
         .join('')}
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -9877,57 +10031,59 @@
         <div class="kpi-box red"><div class="kpi-num">${fmtMoney(totalComm + totalStaffPay)}</div><div class="kpi-lbl">डीलर कमीशन + स्टाफ भुगतान</div></div>
         <div class="kpi-box ${netProfit >= 0 ? 'green' : 'red'}"><div class="kpi-num">${fmtMoney(netProfit)}</div><div class="kpi-lbl">शुद्ध लाभ (Net Profit)</div></div>
       </div>
-      <h4 class="mt-12">प्रमोटर्स के बीच शुद्ध लाभ बंटवारा</h4>
-      <table class="data-table">
-        <thead><tr><th>प्रमोटर</th><th>हिस्सा (%)</th><th>बनता लाभ</th></tr></thead>
-        <tbody>
-          ${db.partners
+      <div class="report-scroll-body">
+        <h4 class="mt-4">प्रमोटर्स के बीच शुद्ध लाभ बंटवारा</h4>
+        <table class="data-table">
+          <thead><tr><th>प्रमोटर</th><th>हिस्सा (%)</th><th>बनता लाभ</th></tr></thead>
+          <tbody>
+            ${db.partners
         .map(p => `<tr>
-              <td><strong>${esc(p.name)}</strong></td>
-              <td>${p.sharePct}%</td>
-              <td><strong>${fmtMoney(Math.round((netProfit * (Number(p.sharePct) || 0)) / 100))}</strong></td>
-            </tr>`)
+                <td><strong>${esc(p.name)}</strong></td>
+                <td>${p.sharePct}%</td>
+                <td><strong>${fmtMoney(Math.round((netProfit * (Number(p.sharePct) || 0)) / 100))}</strong></td>
+              </tr>`)
         .join('')}
-        </tbody>
-      </table>
-      <h4 class="mt-12">वर्कशॉप-वार प्रदर्शन सारांश</h4>
-      <table class="data-table">
-        <thead><tr><th>दिनांक / शहर</th><th>पंजीकृत</th><th>उपस्थित</th><th>लाइसेंस सेल</th><th>खर्च</th></tr></thead>
-        <tbody>
-          ${sortedWorkshops(db.workshops)
+          </tbody>
+        </table>
+        <h4 class="mt-12">वर्कशॉप-वार प्रदर्शन सारांश</h4>
+        <table class="data-table">
+          <thead><tr><th>दिनांक / शहर</th><th>पंजीकृत</th><th>उपस्थित</th><th>लाइसेंस सेल</th><th>खर्च</th></tr></thead>
+          <tbody>
+            ${sortedWorkshops(db.workshops)
         .map(w => {
           const regs = db.registrations.filter(r => r.workshopId === w.id);
           const pres = regs.filter(r => r.status === 'Attended').length;
           const soldAmt = regs.filter(r => r.purchased).reduce((s, r) => s + (Number(r.finalAmount) || 0), 0);
           const expAmt = db.expenses.filter(e => e.workshopId === w.id).reduce((s, e) => s + (Number(e.amount) || 0), 0);
           return `<tr>
-                <td><strong>${esc(fmtDateIN(w.date))}</strong> · ${esc(w.city)} (${esc(w.mode)})</td>
-                <td>${regs.length}</td>
-                <td>${pres}</td>
-                <td>${fmtMoney(soldAmt)}</td>
-                <td>${fmtMoney(expAmt)}</td>
-              </tr>`;
+                  <td><strong>${esc(fmtDateIN(w.date))}</strong> · ${esc(w.city)} (${esc(w.mode)})</td>
+                  <td>${regs.length}</td>
+                  <td>${pres}</td>
+                  <td>${fmtMoney(soldAmt)}</td>
+                  <td>${fmtMoney(expAmt)}</td>
+                </tr>`;
         })
         .join('')}
-        </tbody>
-      </table>
-      <h4 class="mt-16">📅 सॉफ्टवेयर इंस्टॉलमेंट एवं ड्यू शेड्यूल रिपोर्ट</h4>
-      ${instRows.length
+          </tbody>
+        </table>
+        <h4 class="mt-16">📅 सॉफ्टवेयर इंस्टॉलमेंट एवं ड्यू शेड्यूल रिपोर्ट</h4>
+        ${instRows.length
         ? `<table class="data-table"><thead><tr><th>क्लाइंट</th><th>किस्त</th><th>ड्यू दिनांक</th><th>राशि</th><th>स्थिति / ऑटो-लॉक अलर्ट</th></tr></thead><tbody>
-          ${instRows
+            ${instRows
           .map(
             x => `<tr>
-                <td><strong>${esc(x.r.name)}</strong> (${esc(x.r.mobile)})</td>
-                <td>${esc(x.inst.label)} INSTALMENT</td>
-                <td>${esc(fmtDateIN(x.inst.dueDate))}</td>
-                <td><strong>${fmtMoney(x.inst.amount)}</strong></td>
-                <td>${x.inst.paid ? `<span class="badge badge-green">✔ जमा (${esc(fmtDateIN(x.inst.paidDate))})</span>` : x.overdue ? '<span class="badge badge-red">🔒 ड्यू समाप्त — सॉफ्टवेयर ऑटो बंद जोखिम</span>' : '<span class="badge badge-amber">⏳ देय बाकी</span>'}</td>
-              </tr>`
+                  <td><strong>${esc(x.r.name)}</strong> (${esc(x.r.mobile)})</td>
+                  <td>${esc(x.inst.label)} INSTALMENT</td>
+                  <td>${esc(fmtDateIN(x.inst.dueDate))}</td>
+                  <td><strong>${fmtMoney(x.inst.amount)}</strong></td>
+                  <td>${x.inst.paid ? `<span class="badge badge-green">✔ जमा (${esc(fmtDateIN(x.inst.paidDate))})</span>` : x.overdue ? '<span class="badge badge-red">🔒 ड्यू समाप्त — सॉफ्टवेयर ऑटो बंद जोखिम</span>' : '<span class="badge badge-amber">⏳ देय बाकी</span>'}</td>
+                </tr>`
           )
           .join('')}
-        </tbody></table>`
+          </tbody></table>`
         : '<p class="muted-note">अभी कोई इंस्टॉलमेंट शेड्यूल सक्रिय नहीं है।</p>'
       }
+      </div>
     `;
   }
 
@@ -9947,22 +10103,24 @@
         <div class="kpi-box red"><div class="kpi-num">${fmtMoney(ledOut + expOut + staffOut)}</div><div class="kpi-lbl">कुल जावक (Outflow)</div></div>
         <div class="kpi-box blue"><div class="kpi-num">${fmtMoney(netCash)}</div><div class="kpi-lbl">नेट कैश बैलेंस</div></div>
       </div>
-      <table class="data-table">
-        <thead><tr><th>दिनांक</th><th>श्रेणी</th><th>पार्टी</th><th>प्रकार</th><th>राशि</th><th>विवरण</th></tr></thead>
-        <tbody>
-          ${db.ledger
+      <div class="table-scroll report-table-scroll">
+        <table class="data-table">
+          <thead><tr><th>दिनांक</th><th>श्रेणी</th><th>पार्टी</th><th>प्रकार</th><th>राशि</th><th>विवरण</th></tr></thead>
+          <tbody>
+            ${db.ledger
         .slice()
         .reverse()
         .map(l => `<tr>
-              <td>${esc(fmtDateIN(l.date))}</td>
-              <td>${esc(l.category)}</td>
-              <td>${esc(l.partyName)}</td>
-              <td>${l.type === 'Received' ? 'प्राप्त' : 'भुगतान'}</td>
-              <td><strong>${fmtMoney(l.amount)}</strong></td>
-              <td>${esc(l.note || '-')}</td>
-            </tr>`).join('')}
-        </tbody>
-      </table>
+                <td>${esc(fmtDateIN(l.date))}</td>
+                <td>${esc(l.category)}</td>
+                <td>${esc(l.partyName)}</td>
+                <td>${l.type === 'Received' ? 'प्राप्त' : 'भुगतान'}</td>
+                <td><strong>${fmtMoney(l.amount)}</strong></td>
+                <td>${esc(l.note || '-')}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
     `;
   }
 
@@ -11418,11 +11576,11 @@
       getRows() {
         syncMembersFromRegistrations(db, true);
         return {
-          headers: ['ID', 'Name', 'Mobile', 'UserID', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DealerID', 'Status', 'JoinedDate', 'Note'],
+          headers: ['ID', 'Name', 'Mobile', 'UserID', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DealerID', 'DataSource', 'SourceDetail', 'Status', 'JoinedDate', 'Note'],
           rows: (db.members || []).map(m => [
             m.id || '', m.name || '', m.mobile || '', m.userId || m.mobile || '', m.pin || '',
             m.studio || '', m.address || '', m.clientCity || '', m.state || '', m.email || '',
-            m.businessType || '', m.dealerId || '', m.status || 'Active', m.joinedDate || '', m.note || ''
+            m.businessType || '', m.dealerId || '', m.dataSource || 'Registration', m.sourceDetail || '', m.status || 'Active', m.joinedDate || '', m.note || ''
           ])
         };
       },
@@ -12423,10 +12581,10 @@
     if (kind === 'members') {
       const allRows = getMemberMasterRowsWithStats();
       const filtered = getFilteredMemberMasterRows(allRows);
-      headers = ['MemberID', 'Name', 'Mobile', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'Workshops', 'Purchased', 'Status', 'Note'];
+      headers = ['MemberID', 'Name', 'Mobile', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DataSource', 'SourceDetail', 'Workshops', 'Purchased', 'Status', 'Note'];
       rows = filtered.map(m => [
         m.id, m.name, m.mobile, m.pin, m.studio || '', m.address || '', m.clientCity || '', m.stateNorm || '', m.email || '',
-        m.businessType || '', m.wsCount, m.purchased ? 'Yes' : 'NO', m.status || 'Active', m.note || ''
+        m.businessType || '', m.sourceLabel || m.dataSource || '', m.sourceDetail || '', m.wsCount, m.purchased ? 'Yes' : 'NO', m.status || 'Active', m.note || ''
       ]);
       filename = 'party-master.csv';
     } else if (kind === 'workshop') {
@@ -14018,42 +14176,47 @@
         $('regenMemPinBtn')?.addEventListener('click', () => {
           if ($('memPin')) $('memPin').value = gen4DigitPin();
         });
-        $('syncMembersNowBtn')?.addEventListener('click', () => {
-          syncMembersFromRegistrations(db, true);
-          saveDB();
-          renderAdminMembersView();
-          showToast('✔ सभी रजिस्ट्रेशन से पार्टी डेटाबेस सिंक हो गया!');
-        });
-        $('partyExcelSampleBtn')?.addEventListener('click', () => {
-          const blob = MiniXLSX.buildXlsxBlob([
-            {
-              name: 'Party_Master',
-              headers: ['Name', 'Mobile', 'Studio', 'Address', 'City', 'State', 'Email', 'PIN', 'BusinessType', 'DealerID', 'Status', 'Note'],
-              rows: [
-                ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CHHATTISGARH', 'rahul@example.com', '1234', 'Studio', '', 'Active', 'सैंपल पार्टी एंट्री']
-              ]
-            }
-          ]);
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'Party_Master_Sample.xlsx';
-          a.click();
-          showToast('✔ सैंपल Excel टेम्पलेट डाउनलोड हो गया।');
-        });
-        $('partyExcelImportBtn')?.addEventListener('click', () => {
-          const inp = $('partyExcelImportInput');
-          if (inp) {
-            inp.value = '';
-            inp.click();
+        $('toggleMemberFormBtn')?.addEventListener('click', () => {
+          const card = $('memberFormCard');
+          if (!card) return;
+          const willShow = card.classList.contains('hidden');
+          card.classList.toggle('hidden', !willShow);
+          $('toggleMemberFormBtn').textContent = willShow ? '✕ फॉर्म बंद करें' : '➕ नया पार्टी जोड़ें';
+          if (willShow && !($('editMemberId')?.value || '').trim()) {
+            $('resetMemberFormBtn')?.click();
           }
         });
-        $('partyExcelImportInput')?.addEventListener('change', async e => {
-          const file = e.target && e.target.files && e.target.files[0];
-          if (!file) return;
-          e.target.value = '';
-          await handlePartyMasterExcelImport(file);
+        $('closeMemberFormBtn')?.addEventListener('click', () => {
+          $('memberFormCard')?.classList.add('hidden');
+          if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
+          $('resetMemberFormBtn')?.click();
         });
-        ['memberSearchInput', 'memberFilterStatus', 'memberFilterState', 'memberFilterCity'].forEach(id => {
+        $('syncMembersNowBtn')?.addEventListener('click', () => {
+          const removedDup = deduplicateMembersList(db);
+          syncMembersFromRegistrations(db, true);
+          deduplicateMembersList(db);
+          saveDB();
+          renderAdminMembersView();
+          showToast(`✔ डेटाबेस कंपाइल व सिंक पूर्ण! कुल ${(db.members || []).length} यूनिक पार्टी${removedDup ? ` (${removedDup} डुप्लीकेट हटे)` : ''}।`);
+        });
+        $('partyExcelSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
+        $('partyImpSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
+        $('partyExcelImportBtn')?.addEventListener('click', () => {
+          if ($('partyExcelImportInput')) $('partyExcelImportInput').value = '';
+          $('partyImportModal')?.classList.remove('hidden');
+        });
+        $('partyImpConfirmBtn')?.addEventListener('click', async () => {
+          const file = $('partyExcelImportInput')?.files?.[0];
+          if (!file) {
+            showToast('कृपया पहले .xlsx या .csv फ़ाइल चुनें।');
+            return;
+          }
+          const dataSource = $('partyImpSourceType')?.value || 'Photographer Sangh';
+          const sourceDetail = ($('partyImpSourceDetail')?.value || '').trim();
+          $('partyImportModal')?.classList.add('hidden');
+          await handlePartyMasterExcelImport(file, { dataSource, sourceDetail });
+        });
+        ['memberSearchInput', 'memberFilterStatus', 'memberFilterSource', 'memberFilterState', 'memberFilterCity'].forEach(id => {
           $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
         });
         $('resetMemberFormBtn')?.addEventListener('click', () => {
@@ -14063,6 +14226,8 @@
           $('resetMemberFormBtn')?.classList.add('hidden');
           $('memBizOtherWrap')?.classList.add('hidden');
           if ($('memPin')) $('memPin').value = gen4DigitPin();
+          if ($('memDataSource')) $('memDataSource').value = 'Manual Entry';
+          if ($('memSourceDetail')) $('memSourceDetail').value = '';
         });
         $('adminMemberForm')?.addEventListener('submit', e => {
           e.preventDefault();
@@ -14076,6 +14241,8 @@
           const email = ($('memEmail')?.value || '').trim();
           const pin = ($('memPin')?.value || '').replace(/\D/g, '');
           const dealerId = ($('memDealerId')?.value || '').trim();
+          const dataSource = normalizePartyDataSource($('memDataSource')?.value || 'Manual Entry');
+          const sourceDetail = ($('memSourceDetail')?.value || '').trim();
           const status = $('memStatus')?.value || 'Active';
           const note = ($('memNote')?.value || '').trim();
 
@@ -14124,6 +14291,8 @@
               businessTypes,
               businessOther: bizOtherTxt,
               dealerId,
+              dataSource,
+              sourceDetail,
               status,
               note,
               joinedDate: (existing && existing.joinedDate) || getTodayIsoLocal(),
@@ -14165,6 +14334,8 @@
 
             saveDB();
             $('resetMemberFormBtn')?.click();
+            $('memberFormCard')?.classList.add('hidden');
+            if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
             renderAdminMembersView();
             flashScreen(editId ? 'edit' : 'save');
             showToast(editId ? '✔ पार्टी प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया पार्टी मास्टर रिकॉर्ड जुड़ गया!');
