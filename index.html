@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216u" />
+  <link rel="stylesheet" href="styles.css?v=20261216v" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -35,7 +35,8 @@
       <div class="slc-top">लॉगिन स्थिति</div>
       <div id="sidebarRoleTitle" class="slc-role">पब्लिक मोड</div>
       <div id="sidebarUserWelcome" class="slc-welcome">पब्लिक एक्सेस (बिना लॉगिन)</div>
-      <div id="cloudSyncPill" class="muted-note" style="font-size:10.5px;font-weight:700;margin:2px 0 4px;color:#0369a1;">💾 लोकल मोड</div>
+      <div id="cloudSyncPill" class="muted-note"
+        style="font-size:10.5px;font-weight:700;margin:2px 0 4px;color:#0369a1;">💾 लोकल मोड</div>
       <button id="sidebarTopAuthBtn" class="slc-btn" type="button">🔐 लॉगिन करें</button>
     </div>
 
@@ -66,8 +67,7 @@
         <small>DASHBOARD</small>
       </button>
 
-      <button class="side-btn side-btn-reg-red" data-view="registration" type="button"
-        title="ऑनलाइन रजिस्ट्रेशन">
+      <button class="side-btn side-btn-reg-red" data-view="registration" type="button" title="ऑनलाइन रजिस्ट्रेशन">
         <i class="sb-ico" aria-hidden="true">📝</i>
         <em class="sb-mini-lbl">रजिस्ट्रेशन</em>
         <span>ऑनलाइन रजिस्ट्रेशन</span>
@@ -364,7 +364,8 @@
                 <select id="swPricingWsSelect"></select>
               </div>
             </div>
-            <div id="swDealerMyPriceBox" class="offer-tier-box hidden" style="background:#f0fdf4;border-color:#86efac;margin-bottom:10px;"></div>
+            <div id="swDealerMyPriceBox" class="offer-tier-box hidden"
+              style="background:#f0fdf4;border-color:#86efac;margin-bottom:10px;"></div>
             <div id="swPricingBody"></div>
             <div id="swMultiItemCompareBox" class="mt-12 hidden"></div>
             <div class="card-actions-row">
@@ -442,16 +443,19 @@
           <div class="card-header-bar" style="flex-wrap:wrap;gap:6px;">
             <h3>ऑनलाइन रजिस्ट्रेशन फॉर्म</h3>
             <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              <button id="regQuickPassToggleBtn" type="button" class="btn btn-sm btn-success">🎫 पहले से रजिस्टर्ड हैं? सीधे ई-पास निकालें</button>
+              <button id="regQuickPassToggleBtn" type="button" class="btn btn-sm btn-success">🎫 पहले से रजिस्टर्ड हैं?
+                सीधे ई-पास निकालें</button>
               <button id="refreshRegFormBtn" type="button" class="btn btn-sm btn-outline-blue"
                 title="फॉर्म का भरा हुआ डेटा क्लियर करें">🔄 रिफ्रेश करें</button>
             </div>
           </div>
 
           <div id="regQuickPassLookupBox" class="selected-ws-box mb-12 hidden">
-            <div style="font-weight:700;color:#113b94;margin-bottom:6px;">🎫 मोबाइल नंबर डालकर तुरंत अपना ई-पास देखें / डाउनलोड करें:</div>
+            <div style="font-weight:700;color:#113b94;margin-bottom:6px;">🎫 मोबाइल नंबर डालकर तुरंत अपना ई-पास देखें /
+              डाउनलोड करें:</div>
             <div class="lookup-inline-form">
-              <input id="regQuickPassMobile" type="tel" maxlength="10" placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर" />
+              <input id="regQuickPassMobile" type="tel" maxlength="10"
+                placeholder="रजिस्टर्ड 10 अंकों का मोबाइल नंबर" />
               <button id="regQuickPassFindBtn" type="button" class="btn btn-primary btn-sm">🔍 ई-पास निकालें</button>
             </div>
             <div id="regQuickPassMsg" class="muted-note mt-8"></div>
@@ -532,7 +536,8 @@
               <label for="regEmail">ईमेल आईडी</label>
               <div class="reg-inline-ctrl">
                 <input id="regEmail" type="email" placeholder="जैसे: rahul@gmail.com (वैकल्पिक)" />
-                <div class="muted-note" style="font-size:11.5px;margin-top:3px;color:#0369a1;">💡 ई-पास व पासवर्ड भूलने पर तुरंत मदद के लिए ईमेल भरना उपयोगी है।</div>
+                <div class="muted-note" style="font-size:11.5px;margin-top:3px;color:#0369a1;">💡 ई-पास व पासवर्ड भूलने
+                  पर तुरंत मदद के लिए ईमेल भरना उपयोगी है।</div>
               </div>
             </div>
 
@@ -702,8 +707,10 @@
             <div class="selected-ws-box">
               <strong>कंपनी सपोर्ट:</strong> <span id="helpCompanyInfo"></span>
               <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;">
-                <button id="helpWhatsappBtn" class="btn btn-success btn-sm" type="button">💬 कंपनी को व्हाट्सएप करें</button>
-                <button id="helpSendToAdminDashBtn" class="btn btn-primary btn-sm" type="button">📨 कंपनी के एडमिन डैशबोर्ड पर भेजें</button>
+                <button id="helpWhatsappBtn" class="btn btn-success btn-sm" type="button">💬 कंपनी को व्हाट्सएप
+                  करें</button>
+                <button id="helpSendToAdminDashBtn" class="btn btn-primary btn-sm" type="button">📨 कंपनी के एडमिन
+                  डैशबोर्ड पर भेजें</button>
               </div>
             </div>
             <div id="helpRequestsListWrap" class="table-responsive mt-12"></div>
@@ -723,7 +730,8 @@
             <span id="attModeBadge" class="badge badge-green">📡 मोबाइल नंबर + लोकेशन वेरिफिकेशन</span>
           </div>
           <p id="attModeDesc" class="muted-text">
-            वर्कशॉप हॉल में पहुँचकर अपना रजिस्टर्ड 10 अंकों का मोबाइल नंबर डालें और बटन दबाएँ — मोबाइल नंबर व लोकेशन वेरिफाई करने के बाद उपस्थिति दर्ज हो जाएगी।
+            वर्कशॉप हॉल में पहुँचकर अपना रजिस्टर्ड 10 अंकों का मोबाइल नंबर डालें और बटन दबाएँ — मोबाइल नंबर व लोकेशन
+            वेरिफाई करने के बाद उपस्थिति दर्ज हो जाएगी।
           </p>
           <div class="geo-checkin-panel">
             <label for="geoCheckinMobile" class="geo-mobile-label">📱 10 अंकों का मोबाइल नंबर दर्ज करें:</label>
@@ -731,7 +739,8 @@
               <input id="geoCheckinMobile" class="geo-mobile-input" type="tel" inputmode="numeric" maxlength="10"
                 placeholder="10 अंकों का मोबाइल नंबर यहाँ लिखें (जैसे: 9876543210)" />
               <div class="geo-checkin-actions">
-                <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज करें</button>
+                <button id="geoCheckinBtn" class="btn btn-primary" type="button">📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज
+                  करें</button>
               </div>
             </div>
           </div>
@@ -1172,7 +1181,8 @@
                 <div class="form-group">
                   <label for="wsLatLngPaste">Google Maps से "Lat, Lng" पेस्ट करें (या नीचे अलग भरें)</label>
                   <div class="pin-input-wrap">
-                    <input id="wsLatLngPaste" type="text" placeholder="22.0661, 81.6847 या 22°3'58&quot; N 81°41'5&quot; E" />
+                    <input id="wsLatLngPaste" type="text"
+                      placeholder="22.0661, 81.6847 या 22°3'58&quot; N 81°41'5&quot; E" />
                     <button id="wsFillMyLocationBtn" class="btn btn-outline-blue btn-sm" type="button">📍 मेरी लोकेशन
                       भरें</button>
                   </div>
@@ -1262,11 +1272,13 @@
             </div>
             <div class="table-actions" style="align-self:end;">
               <button type="button" id="addPriceItemBtn" class="btn btn-primary btn-sm">➕ नया आइटम जोड़ें</button>
-              <button type="button" id="editPriceItemMetaBtn" class="btn btn-outline-blue btn-sm">✎ नाम / स्टेटस बदलें</button>
+              <button type="button" id="editPriceItemMetaBtn" class="btn btn-outline-blue btn-sm">✎ नाम / स्टेटस
+                बदलें</button>
               <button type="button" id="deletePriceItemBtn" class="btn btn-red btn-sm hidden">🗑️ आइटम हटाएं</button>
             </div>
           </div>
-          <div id="priceItemMetaBox" class="offer-tier-box hidden" style="margin-top:10px;background:#f0f9ff;border-color:#7dd3fc;">
+          <div id="priceItemMetaBox" class="offer-tier-box hidden"
+            style="margin-top:10px;background:#f0f9ff;border-color:#7dd3fc;">
             <input type="hidden" id="priceItemMetaMode" value="add" />
             <div class="form-row-3">
               <div class="form-group">
@@ -1298,8 +1310,10 @@
 
             <!-- Two Price Mode Subtabs -->
             <div class="subtabs-bar" id="priceModeTabs">
-              <button type="button" class="subtab-btn active" data-pricetab="enduser">👤 एंड यूज़र प्राइस (MRP व ऑफर 1–6)</button>
-              <button type="button" class="subtab-btn" data-pricetab="dealer">🤝 डीलर प्राइस (कॉमन + पर्टिकुलर रेट)</button>
+              <button type="button" class="subtab-btn active" data-pricetab="enduser">👤 एंड यूज़र प्राइस (MRP व ऑफर
+                1–6)</button>
+              <button type="button" class="subtab-btn" data-pricetab="dealer">🤝 डीलर प्राइस (कॉमन + पर्टिकुलर
+                रेट)</button>
             </div>
 
             <!-- TAB 1: END USER PRICING (MRP + Offers 1-6) -->
@@ -1324,9 +1338,11 @@
               <div class="offer-tier-box" id="offer1TierBox">
                 <div class="form-group checkbox-inline" style="margin-bottom:8px;">
                   <input id="priceOffer1Enabled" type="checkbox" checked />
-                  <label for="priceOffer1Enabled"><strong>1. ऑफर 1: सॉफ्टवेयर लॉन्चिंग / सामान्य डिस्काउंट चालू करें (ON / OFF)</strong></label>
+                  <label for="priceOffer1Enabled"><strong>1. ऑफर 1: सॉफ्टवेयर लॉन्चिंग / सामान्य डिस्काउंट चालू करें (ON
+                      / OFF)</strong></label>
                 </div>
-                <div id="offer1OffNotice" class="muted-note hidden" style="color:#b91c1c;font-weight:700;margin-bottom:6px;">
+                <div id="offer1OffNotice" class="muted-note hidden"
+                  style="color:#b91c1c;font-weight:700;margin-bottom:6px;">
                   ⚠️ ऑफर 1 अभी बंद (OFF) है — ग्राहक को बिना किसी लॉन्चिंग छूट के पूर्ण MRP लागू होगा।
                 </div>
                 <div class="form-row-3">
@@ -1508,7 +1524,8 @@
               <form id="dealerCommonPriceForm" class="styled-form">
                 <div class="offer-tier-box" style="background:#f0fdf4; border-color:#86efac; margin-top:0;">
                   <h4>1. कॉमन डीलर प्राइस (सभी डीलरों के लिए सामान्य रेट)</h4>
-                  <p class="muted-note" style="margin-bottom:8px;">जिस डीलर के लिए नीचे कोई पर्टिकुलर/स्पेशल प्राइस नहीं सेट होगा, उसे यही कॉमन डीलर प्राइस लागू होगा।</p>
+                  <p class="muted-note" style="margin-bottom:8px;">जिस डीलर के लिए नीचे कोई पर्टिकुलर/स्पेशल प्राइस नहीं
+                    सेट होगा, उसे यही कॉमन डीलर प्राइस लागू होगा।</p>
                   <div class="form-row-2">
                     <div class="form-group">
                       <label for="dealerCommonPriceInput"><strong>कॉमन डीलर प्राइस (₹) *</strong></label>
@@ -1518,7 +1535,8 @@
                       <button type="submit" class="btn btn-success btn-block">💾 कॉमन डीलर प्राइस सेव करें</button>
                     </div>
                   </div>
-                  <div id="dealerCommonMarginHint" class="muted-note" style="margin-top:6px;font-weight:700;color:#166534;"></div>
+                  <div id="dealerCommonMarginHint" class="muted-note"
+                    style="margin-top:6px;font-weight:700;color:#166534;"></div>
                 </div>
               </form>
 
@@ -1527,7 +1545,8 @@
               <form id="selectiveDealerPriceForm" class="styled-form">
                 <div class="offer-tier-box" style="background:#fffbeb; border-color:#fcd34d;">
                   <h4>2. पर्टिकुलर / सेलेक्टिव डीलर प्राइस (परफॉर्मेंस के अनुसार कम या ज़्यादा रेट)</h4>
-                  <p class="muted-note" style="margin-bottom:8px;">अच्छा परफॉर्मेंस करने वाले या किसी खास डीलर के लिए अलग डीलर प्राइस यहाँ से सेट करें।</p>
+                  <p class="muted-note" style="margin-bottom:8px;">अच्छा परफॉर्मेंस करने वाले या किसी खास डीलर के लिए
+                    अलग डीलर प्राइस यहाँ से सेट करें।</p>
                   <div class="form-row-3">
                     <div class="form-group">
                       <label for="selectiveDealerSelect">डीलर चुनें *</label>
@@ -1793,7 +1812,8 @@
         <div class="view-header-bar">
           <h2 class="section-red-heading left-align">मेंबर मास्टर (Unified Client / Member Master)</h2>
           <div class="report-export-actions">
-            <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 सभी रजिस्ट्रेशन से सिंक करें</button>
+            <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 सभी रजिस्ट्रेशन से सिंक
+              करें</button>
             <button class="btn btn-outline-blue btn-sm" data-export-csv="members" type="button">⬇ एक्सेल / CSV</button>
           </div>
         </div>
@@ -1809,7 +1829,8 @@
               <div class="form-row-2">
                 <div class="form-group">
                   <label for="memMobile">मोबाइल नंबर (User ID) *</label>
-                  <input id="memMobile" type="tel" required pattern="[0-9]{10}" maxlength="10" placeholder="10 अंकों का मोबाइल नंबर" />
+                  <input id="memMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
+                    placeholder="10 अंकों का मोबाइल नंबर" />
                 </div>
                 <div class="form-group">
                   <label for="memName">पूरा नाम *</label>
@@ -1875,12 +1896,18 @@
               <div class="form-group">
                 <label>Business Type (व्यवसाय)</label>
                 <div class="biz-check-row">
-                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Studio" /> <span>Studio</span></label>
-                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Freelancer" /> <span>Freelancer</span></label>
-                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Album Designer" /> <span>Album Designer</span></label>
-                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Video Editor" /> <span>Video Editor</span></label>
-                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="CSC / Online Job" /> <span>CSC / Online Job</span></label>
-                  <label class="biz-chip"><input type="checkbox" id="memBizOtherChk" class="mem-biz-chk" value="Other" /> <span>Other</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Studio" />
+                    <span>Studio</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Freelancer" />
+                    <span>Freelancer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Album Designer" />
+                    <span>Album Designer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Video Editor" /> <span>Video
+                      Editor</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="CSC / Online Job" />
+                    <span>CSC / Online Job</span></label>
+                  <label class="biz-chip"><input type="checkbox" id="memBizOtherChk" class="mem-biz-chk"
+                      value="Other" /> <span>Other</span></label>
                 </div>
                 <div id="memBizOtherWrap" class="hidden mt-8">
                   <input id="memBizOtherText" type="text" placeholder="अन्य व्यवसाय लिखें..." />
@@ -1940,7 +1967,8 @@
         <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट (यूज़र मास्टर एवं रोल परमिशन)</h2>
 
         <div class="subtabs-bar" id="userMgmtTabs">
-          <button type="button" class="subtab-btn active" data-umtab="permissions">🛡️ रोल परमिशन (Tick ON / OFF)</button>
+          <button type="button" class="subtab-btn active" data-umtab="permissions">🛡️ रोल परमिशन (Tick ON /
+            OFF)</button>
           <button type="button" class="subtab-btn" data-umtab="users">👤 यूज़र मास्टर (User Master)</button>
         </div>
 
@@ -1948,11 +1976,14 @@
           <div class="card-header-bar">
             <h3>🛡️ हर पैनल व छोटे से छोटे कार्य को यूज़र-वाइज़ डिफाइन करें</h3>
             <div class="table-actions">
-              <button id="jumpToRoleMgrBtn" class="btn btn-outline-blue" type="button">🏷️ नया रोल जोड़ें / नाम बदलें</button>
+              <button id="jumpToRoleMgrBtn" class="btn btn-outline-blue" type="button">🏷️ नया रोल जोड़ें / नाम
+                बदलें</button>
               <button id="saveRolePermissionsBtn" class="btn btn-primary" type="button">💾 परमिशन सेव करें</button>
             </div>
           </div>
-          <p class="muted-text">नीचे दिए गए सभी रोल (पब्लिक मोड, यूज़र, प्रमोटर, डीलर, एडमिन व आपके बनाए अतिरिक्त रोल) की परमिशन ऑन/ऑफ करें। "यूज़र मास्टर" टैब से नया रोल जोड़ने या नाम बदलने पर यहाँ कॉलम अपने-आप अपडेट हो जाता है।</p>
+          <p class="muted-text">नीचे दिए गए सभी रोल (पब्लिक मोड, यूज़र, प्रमोटर, डीलर, एडमिन व आपके बनाए अतिरिक्त रोल)
+            की परमिशन ऑन/ऑफ करें। "यूज़र मास्टर" टैब से नया रोल जोड़ने या नाम बदलने पर यहाँ कॉलम अपने-आप अपडेट हो जाता
+            है।</p>
           <div id="rolePermissionsMatrixWrap" class="table-responsive"></div>
         </div>
 
@@ -2044,7 +2075,8 @@
             <h2 class="section-red-heading left-align">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
           </div>
           <div class="report-export-actions">
-            <button id="repRefreshCloudBtn" class="btn btn-outline-blue btn-sm" type="button" title="सभी फिल्टर रीसेट करें और क्लाउड से ताज़ा रजिस्ट्रेशन व सेल लाएं">🔄 ताज़ा डेटा लाएं</button>
+            <button id="repRefreshCloudBtn" class="btn btn-outline-blue btn-sm" type="button"
+              title="सभी फिल्टर रीसेट करें और क्लाउड से ताज़ा रजिस्ट्रेशन व सेल लाएं">🔄 ताज़ा डेटा लाएं</button>
             <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल /
               CSV</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
@@ -2476,12 +2508,16 @@
               </div>
 
               <div class="credentials-create-box mt-12" style="background:#f0fdf4;border-color:#86efac;">
-                <div class="cred-box-title">☁️ Firebase क्लाउड डेटा सिंक (Multi-Device Live Sync — ai-power-album-ii)</div>
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <div class="cred-box-title">☁️ Firebase क्लाउड डेटा सिंक (Multi-Device Live Sync — ai-power-album-ii)
+                </div>
+                <div
+                  style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
                   <span id="cloudSyncStatusBadge" class="badge badge-blue">स्टेटस: जाँच हो रही है...</span>
                   <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                    <button id="cloudPullNowBtn" type="button" class="btn btn-sm btn-outline-blue">⬇️ क्लाउड से सिंक करें</button>
-                    <button id="cloudPushNowBtn" type="button" class="btn btn-sm btn-success">⬆️ लोकल डेटा क्लाउड पर भेजें</button>
+                    <button id="cloudPullNowBtn" type="button" class="btn btn-sm btn-outline-blue">⬇️ क्लाउड से सिंक
+                      करें</button>
+                    <button id="cloudPushNowBtn" type="button" class="btn btn-sm btn-success">⬆️ लोकल डेटा क्लाउड पर
+                      भेजें</button>
                   </div>
                 </div>
                 <div class="form-row-3" style="align-items:end;">
@@ -2494,7 +2530,8 @@
                     <input id="fbAdminPassInput" type="password" placeholder="Firebase Console Auth पासवर्ड" />
                   </div>
                   <div class="form-group">
-                    <button id="fbAdminAuthBtn" type="button" class="btn btn-primary btn-sm">🔐 Firebase क्लाउड लॉगिन</button>
+                    <button id="fbAdminAuthBtn" type="button" class="btn btn-primary btn-sm">🔐 Firebase क्लाउड
+                      लॉगिन</button>
                   </div>
                 </div>
                 <div id="fbAdminAuthStatus" class="muted-note mt-6"></div>
@@ -2551,8 +2588,10 @@
               </div>
               <form id="euProfileForm" class="styled-form">
                 <div class="form-row-2">
-                  <div class="form-group"><label for="euProfEmail">ईमेल आईडी</label><input id="euProfEmail" type="email" placeholder="ईमेल अपडेट करें" /></div>
-                  <div class="form-group"><label for="euProfStudio">स्टूडियो / फर्म का नाम</label><input id="euProfStudio" type="text" placeholder="स्टूडियो नाम" /></div>
+                  <div class="form-group"><label for="euProfEmail">ईमेल आईडी</label><input id="euProfEmail" type="email"
+                      placeholder="ईमेल अपडेट करें" /></div>
+                  <div class="form-group"><label for="euProfStudio">स्टूडियो / फर्म का नाम</label><input
+                      id="euProfStudio" type="text" placeholder="स्टूडियो नाम" /></div>
                 </div>
                 <div class="form-row-2">
                   <div class="form-group"><label for="euProfCity">शहर</label><input id="euProfCity" type="text" /></div>
@@ -2571,7 +2610,8 @@
                     </select>
                   </div>
                 </div>
-                <div class="form-group"><label for="euProfAddress">पता</label><input id="euProfAddress" type="text" placeholder="पूरा पता" /></div>
+                <div class="form-group"><label for="euProfAddress">पता</label><input id="euProfAddress" type="text"
+                    placeholder="पूरा पता" /></div>
                 <button type="submit" class="btn btn-outline-blue">💾 प्रोफ़ाइल सेव करें</button>
               </form>
             </div>
@@ -2688,7 +2728,8 @@
               </div>
 
               <div class="setup-hint-box">
-                <strong>यूज़र लॉगिन (सभी यूज़र):</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | डीलर <code>DLR101</code>
+                <strong>यूज़र लॉगिन (सभी यूज़र):</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | डीलर
+                <code>DLR101</code>
                 / <code>dealer123</code> | प्रमोटर, स्टाफ व वर्कशॉप एडमिन भी यहीं लॉगिन करें।
               </div>
             </form>
@@ -2706,7 +2747,8 @@
               <div id="loginErrorMsg" class="error-banner hidden"></div>
               <button type="submit" class="btn btn-primary btn-block">🛡️ एडमिन लॉगिन करें</button>
               <div class="setup-hint-box">
-                <strong>केवल एडमिन व सुपर एडमिन:</strong> डिफ़ॉल्ट सुपर एडमिन ID <code>admin</code> | पासवर्ड <code>admin123</code> (अन्य सभी यूज़र "👤 यूज़र लॉगिन" टैब से लॉगिन करें)
+                <strong>केवल एडमिन व सुपर एडमिन:</strong> डिफ़ॉल्ट सुपर एडमिन ID <code>admin</code> | पासवर्ड
+                <code>admin123</code> (अन्य सभी यूज़र "👤 यूज़र लॉगिन" टैब से लॉगिन करें)
               </div>
             </form>
           </div>
@@ -2973,9 +3015,11 @@
                     <button id="bnCopyUpiBtn" type="button" class="btn btn-sm btn-outline-blue">📋 कॉपी</button>
                     <a id="bnUpiPayLink" href="#" class="btn btn-sm btn-primary">📲 UPI पे</a>
                   </div>
-                  <div id="bnUpiQrWrap" style="margin-top:8px;text-align:center;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:6px;">
+                  <div id="bnUpiQrWrap"
+                    style="margin-top:8px;text-align:center;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;padding:6px;">
                     <canvas id="bnUpiQrCanvas"></canvas>
-                    <div id="bnUpiQrAmtHint" style="font-size:11px;font-weight:800;color:#15803d;margin-top:2px;">स्कैन करें व पेमेंट करें</div>
+                    <div id="bnUpiQrAmtHint" style="font-size:11px;font-weight:800;color:#15803d;margin-top:2px;">स्कैन
+                      करें व पेमेंट करें</div>
                   </div>
                 </div>
               </div>
@@ -3070,7 +3114,8 @@
         <div class="bn-alert-absent">
           <div class="bn-alert-title">मोबाइल नंबर <span id="dupMobileNumText"></span> इस वर्कशॉप में पहले से ही
             (Already) रजिस्टर्ड है।</div>
-          <div class="bn-alert-msg">इसी वर्कशॉप में एक नंबर से दो बार रजिस्ट्रेशन नहीं हो सकता। यदि आप किसी दूसरी तारीख / शहर की वर्कशॉप में आना चाहते हैं, तो नीचे से दूसरी वर्कशॉप चुनें।</div>
+          <div class="bn-alert-msg">इसी वर्कशॉप में एक नंबर से दो बार रजिस्ट्रेशन नहीं हो सकता। यदि आप किसी दूसरी तारीख
+            / शहर की वर्कशॉप में आना चाहते हैं, तो नीचे से दूसरी वर्कशॉप चुनें।</div>
         </div>
 
         <div class="dup-forgot-prompt mt-12">
@@ -3180,14 +3225,16 @@
       </div>
       <div class="modal-body" id="geoModalBody"></div>
       <div class="modal-footer" style="justify-content:center;">
-        <button id="geoModalRetryBtn" type="button" class="btn btn-primary hidden" style="min-width:170px;font-size:15px;padding:10px 20px;">🔄 फिर से ट्राई करें</button>
-        <button id="geoModalOkBtn" type="button" class="btn btn-success" data-close-modal="geoStatusModal" style="min-width:170px;font-size:15px;padding:10px 20px;">✔ ठीक है</button>
+        <button id="geoModalRetryBtn" type="button" class="btn btn-primary hidden"
+          style="min-width:170px;font-size:15px;padding:10px 20px;">🔄 फिर से ट्राई करें</button>
+        <button id="geoModalOkBtn" type="button" class="btn btn-success" data-close-modal="geoStatusModal"
+          style="min-width:170px;font-size:15px;padding:10px 20px;">✔ ठीक है</button>
       </div>
     </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216u"></script>
+  <script src="portal.js?v=20261216v"></script>
 </body>
 
 </html>

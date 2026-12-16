@@ -3793,6 +3793,10 @@ body.action-flash-delete .theme-card {
   margin-bottom: 12px;
 }
 
+.ws-rep-kpi-grid.cols-6 {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .ws-rep-kpi-box {
   background: #ffffff;
   border: 1.5px solid #475569;
@@ -4333,14 +4337,16 @@ body.action-flash-delete .theme-card {
 }
 
 @media (max-width: 1100px) {
-  .ws-rep-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ws-rep-kpi-grid,
+  .ws-rep-kpi-grid.cols-6 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .fu-milestone-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .fu-two-col { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 700px) {
   .ws-rep-filter-bar { grid-template-columns: 1fr !important; }
-  .ws-rep-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ws-rep-kpi-grid,
+  .ws-rep-kpi-grid.cols-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fu-milestone-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .geo-checkin-panel { padding: 12px; }
   .geo-checkin-form {

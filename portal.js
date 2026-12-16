@@ -9076,6 +9076,11 @@
     const bookedPctBase = present > 0 ? present : total;
     const bookedPct = bookedPctBase > 0 ? ((bookedCnt / bookedPctBase) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '';
 
+    const isDevMode = isDeveloperRoleSession();
+    if (isDevMode && (wrSubTab === 'emi' || wrSubTab === 'fullpaid')) {
+      wrSubTab = 'all';
+    }
+
     const kpiItems = [
       { tab: 'all', title: 'कुल रजिस्ट्रेशन', num: total, pct: '' },
       { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
@@ -9085,9 +9090,10 @@
       { tab: 'fullpaid', title: 'फुल पेमेंट', num: fullPayCnt, pct: '' },
       { tab: 'installed', title: 'इंस्टॉल सॉफ्टवेयर', num: installedCnt, pct: '' },
       { tab: 'not_installed', title: 'बिना इंस्टॉल', num: notInstalledCnt, pct: '' }
-    ];
+    ].filter(k => !(isDevMode && (k.tab === 'emi' || k.tab === 'fullpaid')));
 
     if ($('reportKpiGrid')) {
+      $('reportKpiGrid').classList.toggle('cols-6', kpiItems.length === 6);
       $('reportKpiGrid').innerHTML = kpiItems
         .map(k => `<button type="button" class="ws-rep-kpi-box${wrSubTab === k.tab ? ' active' : ''}" data-kpi-wrtab="${esc(k.tab)}">
             <div class="ws-rep-kpi-title">${esc(k.title)}</div>
