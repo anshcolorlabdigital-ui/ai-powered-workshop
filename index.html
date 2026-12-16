@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ac" />
+  <link rel="stylesheet" href="styles.css?v=20261216ad" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1943,11 +1943,15 @@
                   <input id="memBizOtherText" type="text" placeholder="अन्य व्यवसाय लिखें..." />
                 </div>
               </div>
-              <div class="form-row-p5">
+                <div class="form-row-p5" style="grid-template-columns:1fr auto auto;">
                 <div class="form-group" style="margin-bottom:0;">
                   <label for="memNote">नोट / टिप्पणी</label>
                   <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
                 </div>
+                <label class="biz-chip" style="height:38px;padding:0 12px;background:#dcfce7;border-color:#22c55e;font-weight:800;color:#15803d;">
+                  <input id="memIsRegularClient" type="checkbox" />
+                  <span>✔ Regular Client</span>
+                </label>
                 <button id="memberSubmitBtn" type="submit" class="btn btn-primary">💾 पार्टी सेव करें</button>
               </div>
             </form>
@@ -1962,6 +1966,7 @@
               <input id="memberSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, ईमेल, शहर, सोर्स खोजें..." />
               <select id="memberFilterStatus">
                 <option value="all">सभी पार्टी</option>
+                <option value="regular_client">✔ Regular Client</option>
                 <option value="no_email">⚠️ ईमेल बाकी (No Email)</option>
                 <option value="has_email">📧 ईमेल दर्ज (Has Email)</option>
                 <option value="purchased">💳 सॉफ्टवेयर ग्राहक (Yes)</option>
@@ -3288,7 +3293,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ac"></script>
+  <script src="portal.js?v=20261216ad"></script>
 </body>
 
 </html>
