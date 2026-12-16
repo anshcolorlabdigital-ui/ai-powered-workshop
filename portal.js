@@ -9993,23 +9993,13 @@
     });
 
     const navList = filtered.length ? filtered : groups;
-    const selEl = $('followupMemberSelect');
-    if (selEl) {
-      selEl.innerHTML =
-        '<option value="">-- मेंबर चुनें (' + navList.length + ') --</option>' +
-        navList
-          .map(g => `<option value="${esc(g.memberKey)}">${esc(g.name)}${g.mobile ? ' · ' + esc(g.mobile) : ''}${g.studio ? ' (' + esc(g.studio) + ')' : ''}${g.logs.length ? ' [' + g.logs.length + ' कॉल]' : ''}</option>`)
-          .join('');
-    }
+    if ($('followupDirCountBadge')) $('followupDirCountBadge').textContent = String(filtered.length);
 
     let activeGroup = navList.find(g => g.memberKey === selectedFollowupMemberKey)
       || groups.find(g => g.memberKey === selectedFollowupMemberKey)
       || navList[0]
       || null;
     if (activeGroup) selectedFollowupMemberKey = activeGroup.memberKey;
-    if (selEl && activeGroup && Array.from(selEl.options).some(o => o.value === activeGroup.memberKey)) {
-      selEl.value = activeGroup.memberKey;
-    }
 
     const activeIdx = activeGroup ? navList.findIndex(g => g.memberKey === activeGroup.memberKey) : -1;
     const prevKey = activeIdx > 0 ? navList[activeIdx - 1].memberKey : '';
@@ -10046,30 +10036,26 @@
 
               <div class="fu-two-col">
                 <div class="fu-panel-box">
-                  <h4 class="fu-panel-title">🗓️ वर्कशॉप व सॉफ्टवेयर सफर (${g.regs.length})</h4>
-                  <div class="table-scroll">
-                    <table class="ws-mockup-table">
+                  <h4 class="fu-panel-title">🗓️ वर्कशॉप सफर (${g.regs.length})</h4>
+                  <div class="fu-inner-scroll">
+                    <table class="party-grid-table">
                       <thead>
                         <tr>
                           <th>रजि. दि.</th>
                           <th>वर्कशॉप / शहर</th>
-                          <th>उपस्थिति</th>
-                          <th>सॉफ्टवेयर / पेमेंट</th>
-                          <th>इंस्टॉल</th>
+                          <th>Att</th>
+                          <th>Purchase</th>
                         </tr>
                       </thead>
                       <tbody>
                         ${g.regs.map(r => {
           const ws = getWorkshopById(r.workshopId);
-          const pPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
-          const pDue = r.purchased ? Number(r.balanceAmount) || 0 : 0;
-          const attTxt = r.status === 'Attended' ? '<span class="ws-yn-big is-yes">P</span>' : (r.status === 'Absent' ? '<span class="ws-yn-big is-no">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
+          const attTxt = r.status === 'Attended' ? '<span style="color:#16a34a;font-weight:800;">P</span>' : (r.status === 'Absent' ? '<span style="color:#dc2626;font-weight:800;">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
           return `<tr>
                             <td>${esc(fmtDateIN(r.regDate || (r.createdAt || '').slice(0, 10) || r.date))}</td>
-                            <td class="td-left"><strong>${esc(r.workshopId || 'Direct')}</strong><br><span style="font-size:11px;color:#475569;">${esc(fmtDateIN(r.date))} · ${esc((ws && ws.city) || r.city || '-')}</span></td>
-                            <td>${attTxt}</td>
-                            <td>${r.purchased ? `<span class="ws-yn-big is-yes">Yes</span><br><span style="font-size:11px;">Paid: ${Math.round(pPaid)}${pDue > 0 ? ' · Due: ' + Math.round(pDue) : ''}</span>` : '<span class="ws-yn-big is-no">NO</span>'}</td>
-                            <td>${r.purchased ? `<button type="button" data-toggle-sw-install="${esc(r.id)}" style="background:none;border:1px dashed #cbd5e1;border-radius:4px;padding:2px 6px;cursor:pointer;"><span class="ws-yn-big ${r.softwareInstalled ? 'is-yes' : 'is-no'}">${r.softwareInstalled ? 'Yes' : 'NO'}</span></button>` : '-'}</td>
+                            <td class="pg-clip" title="${esc(r.workshopId || 'Direct')} · ${esc((ws && ws.city) || r.city || '')}"><strong>${esc(r.workshopId || 'Direct')}</strong> <span class="muted-note" style="font-size:10.5px;">${esc((ws && ws.city) || r.city || '-')}</span></td>
+                            <td class="pg-center">${attTxt}</td>
+                            <td class="pg-center">${r.purchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#dc2626;font-weight:700;">NO</span>'}</td>
                           </tr>`;
         }).join('')}
                       </tbody>
@@ -10079,7 +10065,7 @@
 
                 <div class="fu-panel-box">
                   <h4 class="fu-panel-title">📞 नया फॉलोअप दर्ज करें व कॉल हिस्ट्री</h4>
-                  <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:10px;margin-bottom:10px;">
+                  <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;margin-bottom:6px;">
                     <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
                     <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
                     <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
@@ -10115,7 +10101,7 @@
                     </div>
                   </form>
 
-                  <div class="table-scroll" style="max-height:260px;">
+                  <div class="fu-inner-scroll">
                     ${g.logs.length
             ? `<table class="ws-mockup-table">
                           <thead><tr><th>दिनांक</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th>हटाएं</th></tr></thead>
@@ -10141,44 +10127,41 @@
     const dirWrap = $('followupDirectoryWrap');
     if (dirWrap) {
       if (!filtered.length) {
-        dirWrap.innerHTML = '<div class="card"><p class="muted-note">चयनित खोज में कोई मेंबर नहीं मिला।</p></div>';
+        dirWrap.innerHTML = '<p class="muted-note" style="padding:10px;">चयनित खोज में कोई मेंबर नहीं मिला।</p>';
         return;
       }
       dirWrap.innerHTML = `
-          <div class="fu-panel-box">
-            <h4 class="fu-panel-title">📋 सभी मेंबर्स की एक्टिविटी सूची (${filtered.length})</h4>
-            <div class="table-scroll">
-              <table class="ws-mockup-table">
+              <table class="party-grid-table">
                 <thead>
                   <tr>
+                    <th class="pg-sr">#</th>
                     <th>मेंबर / स्टूडियो</th>
                     <th>मोबाइल व शहर</th>
                     <th>पहला रजि.</th>
                     <th>वर्कशॉप</th>
-                    <th>सॉफ्टवेयर</th>
-                    <th>फॉलोअप कॉल्स</th>
+                    <th>खरीद</th>
+                    <th>कॉल्स</th>
                     <th>अंतिम जवाब</th>
                     <th>एक्शन</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${filtered.map(g => {
+                  ${filtered.map((g, idx) => {
         const isActive = activeGroup && activeGroup.memberKey === g.memberKey;
-        return `<tr style="${isActive ? 'background:#eff6ff;' : ''}">
-                      <td class="td-left"><strong>${esc(g.name)}</strong>${g.studio ? `<br><span style="font-size:11px;color:#475569;">${esc(g.studio)}</span>` : ''}</td>
-                      <td><strong>${esc(g.mobile || '-')}</strong><br><span style="font-size:11px;color:#dc2626;">${esc(g.city)} (${esc(g.state)})</span></td>
+        return `<tr data-select-fu-member="${esc(g.memberKey)}" class="${isActive ? 'is-selected-row' : ''}" style="cursor:pointer;">
+                      <td class="pg-sr">${idx + 1}</td>
+                      <td class="pg-clip" title="${esc(g.name)}${g.studio ? ' — ' + esc(g.studio) : ''}"><strong>${esc(g.name)}</strong>${g.studio ? ` <span class="muted-note" style="font-size:10.5px;">(${esc(g.studio)})</span>` : ''}</td>
+                      <td><strong>${esc(g.mobile || '-')}</strong> <span style="font-size:10.5px;color:#dc2626;">${esc(g.city)}</span></td>
                       <td>${esc(fmtDateIN(g.firstRegDate))}</td>
-                      <td><strong>${g.regs.length}</strong> <span style="color:#16a34a;font-size:11px;">(P:${g.attendedCount})</span></td>
-                      <td>${g.isPurchased ? `<span class="ws-yn-big is-yes">Yes</span><br><span style="font-size:10.5px;">Install: ${g.isInstalled ? 'Yes' : 'NO'}</span>` : '<span class="ws-yn-big is-no">NO</span>'}</td>
-                      <td><strong>${g.logs.length} बार</strong></td>
-                      <td class="td-left" style="font-size:11.5px;">${g.latestLog ? `<strong>${esc(fmtDateIN(g.latestLog.date))}</strong> · ${esc(g.latestLog.outcome)}<br><span style="color:#475569;">${esc(g.latestLog.note)}</span>` : '<span class="muted-note">-</span>'}</td>
-                      <td><button type="button" class="btn-followup-box" data-select-fu-member="${esc(g.memberKey)}">देखें / कॉल दर्ज</button></td>
+                      <td class="pg-center"><strong>${g.regs.length}</strong> <span style="color:#16a34a;font-size:10.5px;">(P:${g.attendedCount})</span></td>
+                      <td class="pg-center">${g.isPurchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#dc2626;font-weight:700;">NO</span>'}</td>
+                      <td class="pg-center"><strong>${g.logs.length}</strong></td>
+                      <td class="pg-addr" title="${g.latestLog ? esc((g.latestLog.outcome ? g.latestLog.outcome + ' — ' : '') + g.latestLog.note) : ''}">${g.latestLog ? `<strong>${esc(fmtDateIN(g.latestLog.date))}</strong> ${g.latestLog.outcome ? esc(g.latestLog.outcome) + ' · ' : ''}${esc(g.latestLog.note)}` : '<span class="muted-note">-</span>'}</td>
+                      <td class="pg-center"><button type="button" class="pg-act-btn" data-select-fu-member="${esc(g.memberKey)}">चुनें / कॉल</button></td>
                     </tr>`;
       }).join('')}
                 </tbody>
               </table>
-            </div>
-          </div>
         `;
     }
   }
@@ -14691,10 +14674,6 @@
 
     $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
     $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
-    $('followupMemberSelect')?.addEventListener('change', e => {
-      selectedFollowupMemberKey = e.target.value || '';
-      renderFollowupReportView();
-    });
 
     document.addEventListener('submit', e => {
       if (e.target && e.target.id === 'followupAddForm') {
@@ -16324,7 +16303,6 @@
       if (selFuBtn) {
         selectedFollowupMemberKey = selFuBtn.getAttribute('data-select-fu-member') || '';
         renderFollowupReportView();
-        $('followupDetailPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
 

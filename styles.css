@@ -4073,21 +4073,21 @@ body.action-flash-delete .theme-card {
 .fu-shell-card {
   background: #ffffff;
   border: 1.5px solid #475569;
-  border-radius: 9px;
-  padding: 14px;
-  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+  border-radius: 8px;
+  padding: 8px 10px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
 }
 
 .fu-head-banner {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   background: #fef9c3;
   border: 1.5px solid #94a3b8;
-  border-radius: 7px;
-  padding: 10px 12px;
-  margin-bottom: 12px;
+  border-radius: 6px;
+  padding: 6px 10px;
+  margin-bottom: 8px;
 }
 
 .fu-head-center {
@@ -4097,23 +4097,23 @@ body.action-flash-delete .theme-card {
 
 .fu-head-actions {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
   justify-content: center;
-  margin-top: 6px;
+  margin-top: 4px;
 }
 
 .fu-nav-arrow-btn {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 7px 11px;
-  border-radius: 7px;
+  padding: 6px 10px;
+  border-radius: 6px;
   border: 1.5px solid #1e40af;
   background: #ffffff;
   color: #1e3a8a;
   font-weight: 800;
-  font-size: 12.5px;
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
 }
@@ -4145,6 +4145,81 @@ body.action-flash-delete .theme-card {
   color: #b91c1c;
 }
 
+.fu-two-col {
+  display: grid;
+  grid-template-columns: 0.85fr 1.35fr;
+  gap: 8px;
+  align-items: start;
+}
+
+.fu-panel-box {
+  background: #ffffff;
+  border: 1.5px solid #94a3b8;
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.fu-panel-title {
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 800;
+  color: #113b94;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 4px;
+}
+
+.fu-inner-scroll {
+  overflow: auto;
+  max-height: 155px;
+  min-height: 0;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+}
+
+.fu-inner-scroll thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
+
+.fu-dir-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+}
+
+.fu-dir-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.fu-dir-controls input,
+.fu-dir-controls select {
+  padding: 5px 9px;
+  border: 1.5px solid #64748b;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.fu-dir-controls input {
+  min-width: 230px;
+}
+
+.fu-dir-scroll {
+  max-height: calc(100vh - 430px);
+  min-height: 170px;
+}
+
 @media (max-width: 700px) {
   .fu-head-banner {
     grid-template-columns: 1fr;
@@ -4153,57 +4228,10 @@ body.action-flash-delete .theme-card {
   .fu-nav-arrow-btn {
     justify-content: center;
   }
-}
-
-.fu-milestone-grid {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.fu-mini-box {
-  background: #f8fafc;
-  border: 1.5px solid #64748b;
-  border-radius: 7px;
-  padding: 8px 6px;
-  text-align: center;
-}
-
-.fu-mini-lbl {
-  font-size: 11px;
-  font-weight: 700;
-  color: #475569;
-}
-
-.fu-mini-val {
-  font-size: 15px;
-  font-weight: 800;
-  color: #0f172a;
-  margin-top: 3px;
-}
-
-.fu-two-col {
-  display: grid;
-  grid-template-columns: 1fr 1.25fr;
-  gap: 12px;
-  align-items: start;
-}
-
-.fu-panel-box {
-  background: #ffffff;
-  border: 1.5px solid #94a3b8;
-  border-radius: 8px;
-  padding: 12px;
-}
-
-.fu-panel-title {
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 800;
-  color: #113b94;
-  border-bottom: 1px solid #e2e8f0;
-  padding-bottom: 5px;
+  .fu-dir-controls input {
+    min-width: 0;
+    width: 100%;
+  }
 }
 
 .geo-checkin-panel {
