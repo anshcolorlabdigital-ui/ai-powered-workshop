@@ -4847,6 +4847,32 @@ table.party-grid-table tbody tr.is-selected-row {
   background: #dbeafe !important;
 }
 
+table.party-grid-table th.pg-th-stack {
+  white-space: normal;
+  line-height: 1.1;
+  text-align: center;
+  padding: 3px 5px;
+  min-width: 62px;
+  max-width: 74px;
+}
+
+table.ws-rep-grid-table td.pg-clip {
+  max-width: 132px;
+}
+
+table.ws-rep-grid-table td.pg-type {
+  max-width: 72px;
+}
+
+table.ws-rep-grid-table td.pg-addr {
+  min-width: 115px;
+  max-width: 175px;
+}
+
+table.ws-rep-grid-table td.pg-email {
+  max-width: 130px;
+}
+
 @media (max-width: 900px) {
   .ws-rep-detail-strip {
     grid-template-columns: 1fr;

@@ -9641,10 +9641,7 @@
     const total = scopeRegs.length;
     const present = scopeRegs.filter(r => r.status === 'Attended').length;
     const absent = scopeRegs.filter(r => r.status === 'Absent').length;
-    const bookedArr = scopeRegs.filter(r => !!r.purchased);
-    const bookedCnt = bookedArr.length;
-    const emiCnt = bookedArr.filter(isInstallmentSaleRecord).length;
-    const fullPayCnt = bookedCnt - emiCnt;
+    const bookedCnt = scopeRegs.filter(r => !!r.purchased).length;
     const presentNotBought = scopeRegs.filter(r => r.status === 'Attended' && !r.purchased).length;
     const regularClientCnt = scopeRegs.filter(r => isRegularClientRecord(r, membersByKey)).length;
 
@@ -9653,8 +9650,7 @@
     const bookedPctBase = present > 0 ? present : total;
     const bookedPct = bookedPctBase > 0 ? ((bookedCnt / bookedPctBase) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '0%';
 
-    const isDevMode = isDeveloperRoleSession();
-    if (isDevMode && (wrSubTab === 'emi' || wrSubTab === 'fullpaid')) {
+    if (wrSubTab === 'emi' || wrSubTab === 'fullpaid') {
       wrSubTab = 'all';
     }
 
@@ -9663,11 +9659,9 @@
       { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
       { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: absentPct },
       { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
-      { tab: 'emi', title: 'किश्त पेमेंट', num: emiCnt, pct: '' },
-      { tab: 'fullpaid', title: 'फुल पेमेंट', num: fullPayCnt, pct: '' },
       { tab: 'present_not_bought', title: 'उपस्थित किन्तु खरीद बाकी', num: presentNotBought, pct: '', extraCls: ' is-amber-card' },
       { tab: 'regular_client', title: 'REGULAR CLIENT', num: regularClientCnt, pct: '', extraCls: ' is-green-card' }
-    ].filter(k => !(isDevMode && (k.tab === 'emi' || k.tab === 'fullpaid')));
+    ];
 
     if ($('reportKpiGrid')) {
       $('reportKpiGrid').innerHTML = kpiItems
@@ -9736,7 +9730,7 @@
 
     wrap.innerHTML = quotaNoticeHtml + `
       <div class="party-sheet-scroll ws-rep-sheet-scroll">
-        <table class="party-grid-table">
+        <table class="party-grid-table ws-rep-grid-table">
           <thead>
             <tr>
               <th class="pg-sr">#</th>
@@ -9744,15 +9738,13 @@
               <th>Party Name</th>
               <th>Mobile No.</th>
               <th>Type</th>
-              <th>Attendance</th>
-              <th>AI POWER</th>
-              <th>REGULAR CLIENT</th>
+              <th style="text-align:center;">Att.</th>
+              <th class="pg-th-stack">AI POWER<br>PURCHASE</th>
+              <th class="pg-th-stack">REGULAR<br>CLIENT</th>
               <th>Address</th>
               <th>Data Source</th>
               <th>E-Mail</th>
-              ${isDevMode ? '' : '<th>Sales / Paid-Due</th>'}
-              <th>Install</th>
-              <th>Follow-up</th>
+              <th style="text-align:center;">Follow-up</th>
             </tr>
           </thead>
           <tbody>
@@ -9761,7 +9753,7 @@
           const ws = getWorkshopById(r.workshopId);
           const stateShort = formatPartyStateShort(extractStateFromRecord(r, ws));
           const cityRaw = normalizeReportCityLabel(r) || (ws && ws.city ? String(ws.city).toUpperCase() : '-');
-          const cityShort = cityRaw.length > 18 ? (cityRaw.slice(0, 17) + '…') : cityRaw;
+          const cityShort = cityRaw.length > 16 ? (cityRaw.slice(0, 15) + '…') : cityRaw;
           const firmTitle = (r.studio && String(r.studio).trim()) || r.name || '-';
           const typeShort = String(r.businessType || '-')
             .replace(/Album Designer/gi, 'Designer')
@@ -9771,12 +9763,12 @@
           const addrFull = String(r.address || cityRaw || '-').trim();
 
           const attHtml = r.status === 'Attended'
-            ? `<button type="button" class="ws-att-btn-single is-p" style="padding:1px 8px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
+            ? `<button type="button" class="ws-att-btn-single is-p" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
             : (r.status === 'Absent'
-              ? `<button type="button" class="ws-att-btn-single is-a" style="padding:1px 8px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
-              : `<div class="ws-att-pair" style="gap:3px;">
-                  <button type="button" class="ws-att-pick-btn is-p" style="padding:1px 6px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
-                  <button type="button" class="ws-att-pick-btn is-a" style="padding:1px 6px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
+              ? `<button type="button" class="ws-att-btn-single is-a" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
+              : `<div class="ws-att-pair" style="gap:2px;">
+                  <button type="button" class="ws-att-pick-btn is-p" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
+                  <button type="button" class="ws-att-pick-btn is-a" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
                 </div>`);
 
           const memberKey = getMemberKeyForReg(r);
@@ -9792,19 +9784,6 @@
           const showDet = srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase();
           const emailVal = String((mem && mem.email) || r.email || '').trim();
 
-          let salesCompactTd = '';
-          if (!isDevMode) {
-            if (r.purchased) {
-              const offerPrice = Math.round(Number(r.finalAmount) || 0);
-              const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : offerPrice;
-              const balAmt = Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : offerPrice - totalPaid);
-              const isEmi = isInstallmentSaleRecord(r);
-              salesCompactTd = `<td><span style="color:#15803d;font-weight:700;">₹${Math.round(totalPaid)}</span>${balAmt > 0 ? ` / <span style="color:#dc2626;font-weight:700;">Due ₹${Math.round(balAmt)}</span>` : ' <span class="muted-note">(' + (isEmi ? 'EMI' : 'Full') + ')</span>'}</td>`;
-            } else {
-              salesCompactTd = '<td class="pg-center"><span class="muted-note">-</span></td>';
-            }
-          }
-
           const isSelected = r.id === selectedWorkshopRepRegId;
           return `<tr data-wsrep-select="${esc(r.id)}" class="${isSelected ? 'is-selected-row' : ''}" style="cursor:pointer;">
                   <td class="pg-sr">${idx + 1}</td>
@@ -9814,24 +9793,18 @@
                   <td class="pg-type" title="${esc(r.businessType || '')}">${esc(typeShort.toUpperCase() || '-')}</td>
                   <td class="pg-center">${attHtml}</td>
                   <td class="pg-center">
-                    ${r.purchased
-              ? `<button type="button" class="ws-grid-tick-btn" data-open-purch="${esc(r.id)}" title="खरीदा (विवरण देखने/बदलने हेतु क्लिक करें)">✔</button>`
-              : `<button type="button" class="ws-grid-mark-btn" data-open-purch="${esc(r.id)}" title="सॉफ्टवेयर सेल / खरीद दर्ज करें">Mark Purchased</button>`}
+                    <button type="button" class="${r.purchased ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-ai-purchase="${esc(r.id)}" title="${r.purchased ? 'AI POWER Purchased सक्रिय (हटाने हेतु क्लिक करें)' : 'AI POWER Purchase चिह्नित करें'}">
+                      ${r.purchased ? '✔' : 'Mark'}
+                    </button>
                   </td>
                   <td class="pg-center">
                     <button type="button" class="${isRegClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-regular-client="${esc(r.id)}" title="${isRegClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">
-                      ${isRegClient ? '✔' : 'Mark Regular'}
+                      ${isRegClient ? '✔' : 'Mark'}
                     </button>
                   </td>
                   <td class="pg-addr" title="${esc(addrFull)}">${esc(addrFull)}</td>
                   <td title="${esc(srcMeta.label)}${showDet ? ' — ' + esc(srcDet) : ''}"><span class="pg-src-pill" style="${srcMeta.style}">${esc(srcMeta.short)}</span>${showDet ? ` <strong>${esc(srcDet)}</strong>` : ''}</td>
                   <td class="pg-email" title="${esc(emailVal)}">${emailVal ? `<span style="color:#15803d;font-weight:700;">${esc(emailVal)}</span>` : '<span style="color:#b45309;">Pending</span>'}</td>
-                  ${salesCompactTd}
-                  <td class="pg-center">
-                    ${r.purchased
-              ? `<button type="button" class="pg-act-btn" data-toggle-sw-install="${esc(r.id)}" title="Software Install बदलें" style="font-weight:800;color:${r.softwareInstalled ? '#16a34a' : '#dc2626'};">${r.softwareInstalled ? 'Yes' : 'NO'}</button>`
-              : '<span class="muted-note">-</span>'}
-                  </td>
                   <td class="pg-center">
                     <button type="button" class="pg-act-btn" data-open-followup="${esc(memberKey)}" title="फॉलोअप / कॉल हिस्ट्री">
                       फॉलोअप${fuCount > 0 ? ` (${fuCount})` : ''}
@@ -16228,6 +16201,23 @@
               const mk = String(mem.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(mem.id || ''));
               const cur = !!(mem.isRegularClient || (db.registrations || []).some(r => getMemberKeyForReg(r) === mk && r.isRegularClient));
               toggleRegularByMemberKey(mk, cur);
+            }
+            return;
+          }
+
+          const aiPurchBtn = target.closest('[data-toggle-ai-purchase]');
+          if (aiPurchBtn) {
+            const rid = aiPurchBtn.getAttribute('data-toggle-ai-purchase');
+            const reg = (db.registrations || []).find(r => r.id === rid);
+            if (reg) {
+              reg.purchased = !reg.purchased;
+              reg.updatedAt = new Date().toISOString();
+              selectedWorkshopRepRegId = reg.id;
+              saveDB();
+              renderWorkshopReportView();
+              if (currentView === 'm-member') renderAdminMembersView();
+              flashScreen('edit');
+              showToast(reg.purchased ? '✔ AI POWER PURCHASE चिह्नित किया गया!' : 'AI POWER PURCHASE हटाया गया।');
             }
             return;
           }
