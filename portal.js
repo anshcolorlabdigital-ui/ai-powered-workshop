@@ -3175,6 +3175,22 @@
     return !usesAdminSidebarLayout(session.role);
   }
 
+  function isDeveloperRoleSession() {
+    if (!session) return false;
+    const def = getRoleDef(session.role);
+    const text = [
+      session.role || '',
+      session.adminRoleLabel || '',
+      (def && def.key) || '',
+      (def && def.label) || ''
+    ].join(' ').toLowerCase();
+    return text.includes('developer') || text.includes('डेवलपर');
+  }
+
+  function shouldFlattenTopNavGroups() {
+    return !session || isDeveloperRoleSession();
+  }
+
   function formatUserMasterRoleLabel(rawRole) {
     return getRoleDef(rawRole).label;
   }
@@ -3342,7 +3358,7 @@
       btn.classList.toggle('active', btn.getAttribute('data-open-group') === activeGroup);
     });
     if (!bar) return;
-    if (!activeGroup || (isTopNavPublicLayoutSession() && activeGroup === 'report')) {
+    if (!activeGroup || shouldFlattenTopNavGroups()) {
       bar.classList.add('hidden');
       bar.innerHTML = '';
       return;
@@ -3409,19 +3425,31 @@
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
     const activeGroup = findGroupForView(currentView);
-    const reportDirectBtnsHtml = getGroupPermittedItems('report')
-      .map(
-        it =>
-          `<button type="button" class="top-nav-btn ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">📊 ${esc(it.label)}</button>`
-      )
-      .join('');
-    const groupButtonsHtml = ['transaction', 'master']
-      .filter(gName => getGroupPermittedItems(gName).length > 0)
-      .map(gName => {
-        const meta = SIDEBAR_GROUP_META[gName];
-        return `<button type="button" class="top-nav-btn ${activeGroup === gName ? 'active' : ''}" data-open-group="${esc(gName)}">${esc(meta.title)}</button>`;
-      })
-      .join('');
+    const activeNavKey = (currentView === 'm-permissions' && activeUserMgmtTab === 'users') ? 'm-admin' : currentView;
+    const flattenAllGroups = shouldFlattenTopNavGroups();
+    const FLAT_GROUP_ICONS = { transaction: '💳', master: '🛠️', report: '📊' };
+    let groupAreaHtml = '';
+    if (flattenAllGroups) {
+      groupAreaHtml = ['transaction', 'master', 'report']
+        .map(gName => {
+          const ico = FLAT_GROUP_ICONS[gName] || '';
+          return getGroupPermittedItems(gName)
+            .map(
+              it =>
+                `<button type="button" class="top-nav-btn ${activeNavKey === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${ico} ${esc(it.label)}</button>`
+            )
+            .join('');
+        })
+        .join('');
+    } else {
+      groupAreaHtml = ['transaction', 'master', 'report']
+        .filter(gName => getGroupPermittedItems(gName).length > 0)
+        .map(gName => {
+          const meta = SIDEBAR_GROUP_META[gName];
+          return `<button type="button" class="top-nav-btn ${activeGroup === gName ? 'active' : ''}" data-open-group="${esc(gName)}">${esc(meta.title)}</button>`;
+        })
+        .join('');
+    }
     const backupBtnHtml = hasPermission(VIEW_PERM_MAP.backup)
       ? `<button type="button" class="top-nav-btn ${currentView === 'backup' ? 'active' : ''}" data-view="backup">⚙️ बैकअप व सेटिंग्स</button>`
       : '';
@@ -3440,7 +3468,7 @@
         it =>
           `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
       )
-      .join('') + reportDirectBtnsHtml + groupButtonsHtml + backupBtnHtml;
+      .join('') + groupAreaHtml + backupBtnHtml;
 
     const restHtml = restButtonsHtml
       ? `<div class="top-nav-rest-row">${restButtonsHtml}</div>`
