@@ -3131,7 +3131,7 @@
     if (byKey) return byKey;
     const byLabel = list.find(r => r.label.toLowerCase() === low);
     if (byLabel) return byLabel;
-    let aliasKey = 'Admin';
+    let aliasKey = '';
     if (low.includes('super') || low.includes('सुपर')) aliasKey = 'Super Admin';
     else if (low.includes('workshop') || low.includes('वर्कशॉप')) aliasKey = 'Workshop Admin';
     else if (low.includes('promoter') || low.includes('प्रमोटर')) aliasKey = 'Promoter';
@@ -3139,7 +3139,18 @@
     else if (low.includes('dealer') || low.includes('डीलर')) aliasKey = 'Dealer';
     else if (low === 'end user' || low === 'user' || low.includes('एंड यूज़र') || low === 'यूज़र') aliasKey = 'End User';
     else if (low === 'public' || low === 'guest' || low.includes('पब्लिक')) aliasKey = 'Public';
-    return list.find(r => r.key === aliasKey) || list.find(r => r.key === 'Admin') || list[0];
+    else if (low === 'admin' || low === 'एडमिन' || low.includes('admin')) aliasKey = 'Admin';
+    if (aliasKey) {
+      return list.find(r => r.key === aliasKey) || list.find(r => r.key === 'Admin') || list[0];
+    }
+    return {
+      key: s,
+      label: s,
+      loginScope: 'user',
+      isCore: false,
+      isGuest: false,
+      lockedAllTrue: false
+    };
   }
 
   function resolvePermissionRoleFromUserRole(rawRole) {
@@ -3149,6 +3160,19 @@
   function isAdminOrSuper(role) {
     const def = getRoleDef(role);
     return !!(def && def.loginScope === 'admin');
+  }
+
+  function usesAdminSidebarLayout(role) {
+    const def = getRoleDef(role);
+    const k = def ? def.key : '';
+    return k === 'Admin' || k === 'Super Admin' || !!(def && def.lockedAllTrue);
+  }
+
+  function isTopNavPublicLayoutSession() {
+    if (!session) return true;
+    if (session.role === 'End User') return true;
+    if (session.role === 'Dealer' && session.authSource !== 'user_master') return false;
+    return !usesAdminSidebarLayout(session.role);
   }
 
   function formatUserMasterRoleLabel(rawRole) {
@@ -3161,7 +3185,7 @@
   }
 
   function canViewLiveWorkshopStats() {
-    return !!(session && (isAdminOrSuper(session.role) || hasPermission('view_r_workshop') || hasPermission('view_attendance')));
+    return !!(session && (usesAdminSidebarLayout(session.role) || isAdminOrSuper(session.role) || hasPermission('view_r_workshop')));
   }
 
   function getFirstAllowedView() {
@@ -3209,7 +3233,7 @@
         const admName = (liveAdm && liveAdm.name) || session.name || session.userId;
         const admUid = (liveAdm && liveAdm.userId) || session.userId || '';
         const admRoleLbl = formatUserMasterRoleLabel((liveAdm && liveAdm.role) || session.adminRoleLabel || session.role);
-        themeCls = isAdminOrSuper(session.role) ? 'theme-admin' : 'theme-guest';
+        themeCls = usesAdminSidebarLayout(session.role) ? 'theme-admin' : 'theme-guest';
         roleTitle = admRoleLbl;
         welcomeLine = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
         headerPill = `👤 ${admName}${admUid ? ' (' + admUid + ')' : ''}`;
@@ -3318,7 +3342,7 @@
       btn.classList.toggle('active', btn.getAttribute('data-open-group') === activeGroup);
     });
     if (!bar) return;
-    if (!activeGroup) {
+    if (!activeGroup || (isTopNavPublicLayoutSession() && activeGroup === 'report')) {
       bar.classList.add('hidden');
       bar.innerHTML = '';
       return;
@@ -3343,7 +3367,7 @@
   }
 
   function renderTopRoleNavBar() {
-    const isPublicOrUser = !session || session.role === 'End User' || (session.authSource === 'user_master' && !isAdminOrSuper(session.role));
+    const isPublicOrUser = isTopNavPublicLayoutSession();
     const topNav = $('topRoleNavBar');
     const sideTopIcons = $('sidebarTopMirrorIcons');
     if (sideTopIcons) {
@@ -3385,7 +3409,13 @@
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
     const activeGroup = findGroupForView(currentView);
-    const groupButtonsHtml = ['transaction', 'master', 'report']
+    const reportDirectBtnsHtml = getGroupPermittedItems('report')
+      .map(
+        it =>
+          `<button type="button" class="top-nav-btn ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">📊 ${esc(it.label)}</button>`
+      )
+      .join('');
+    const groupButtonsHtml = ['transaction', 'master']
       .filter(gName => getGroupPermittedItems(gName).length > 0)
       .map(gName => {
         const meta = SIDEBAR_GROUP_META[gName];
@@ -3410,7 +3440,7 @@
         it =>
           `<button type="button" class="top-nav-btn ${it.cls} ${currentView === it.view ? 'active' : ''}" data-view="${esc(it.view)}">${it.ico} ${esc(it.label)}</button>`
       )
-      .join('') + groupButtonsHtml + backupBtnHtml;
+      .join('') + reportDirectBtnsHtml + groupButtonsHtml + backupBtnHtml;
 
     const restHtml = restButtonsHtml
       ? `<div class="top-nav-rest-row">${restButtonsHtml}</div>`
