@@ -1840,7 +1840,8 @@
         if (!_cloudKnownIds[col]) _cloudKnownIds[col] = new Set();
         snap.forEach(doc => {
           _cloudKnownIds[col].add(doc.id);
-          docs.push(Object.assign({ id: doc.id }, doc.data()));
+          const rawData = doc.data() || {};
+          docs.push(Object.assign({}, rawData, { id: rawData.id || doc.id }));
         });
         if (docs.length) {
           recordCloudSigs(col, docs);
@@ -2135,7 +2136,8 @@
             const idSet = new Set();
             snap.forEach(doc => {
               idSet.add(doc.id);
-              docs.push(Object.assign({ id: doc.id }, doc.data()));
+              const rawData = doc.data() || {};
+              docs.push(Object.assign({}, rawData, { id: rawData.id || doc.id }));
             });
             _cloudKnownIds[col] = idSet;
             recordCloudSigs(col, docs);
@@ -2207,14 +2209,14 @@
         } catch (e) { }
         _isApplyingCloudPull = false;
         await flushPendingCloudQueue();
+        _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
+        updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
         applyThemeAndPermissions();
         if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
           navigateTo(getFirstAllowedView(), true);
         } else {
           renderCurrentView();
         }
-        _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
-        updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
         if (showFeedback) showToast(doFullCols ? '✔ क्लाउड से पूरा ताज़ा डेटा सिंक हो गया!' : '✔ लाइव वर्कशॉप व संख्या सिंक हो गई!');
         return true;
       } catch (e) {
@@ -3222,10 +3224,15 @@
     return k === 'Admin' || k === 'Super Admin' || !!(def && def.lockedAllTrue);
   }
 
+  /** True only for Dealer Master partner logins, not User Master accounts whose role key happens to be 'Dealer'. */
+  function isDealerPartnerSession() {
+    return !!(session && session.role === 'Dealer' && session.authSource !== 'user_master');
+  }
+
   function isTopNavPublicLayoutSession() {
     if (!session) return true;
     if (session.role === 'End User') return true;
-    if (session.role === 'Dealer' && session.authSource !== 'user_master') return false;
+    if (isDealerPartnerSession()) return false;
     return !usesAdminSidebarLayout(session.role);
   }
 
@@ -4495,7 +4502,7 @@
 
     const dlrBox = $('swDealerMyPriceBox');
     if (dlrBox) {
-      if (session && session.role === 'Dealer') {
+      if (isDealerPartnerSession()) {
         const eff = getEffectiveDealerPrice(curItem.id, session.id);
         dlrBox.classList.remove('hidden');
         dlrBox.innerHTML = `
@@ -4526,7 +4533,7 @@
             ${activeItems.map(it => {
           const ic = getPricingCalc(getPricingSourceForWs(chosenWsId, it.id));
           const isSel = it.id === curItem.id;
-          const dlrInfo = session && session.role === 'Dealer' ? getEffectiveDealerPrice(it.id, session.id) : null;
+          const dlrInfo = isDealerPartnerSession() ? getEffectiveDealerPrice(it.id, session.id) : null;
           return `
                 <div class="sw-item-mini-card ${isSel ? 'is-selected' : ''}">
                   <div style="font-weight:800;color:#113b94;">${esc(it.name)}</div>
@@ -5224,7 +5231,7 @@
       purchased: false,
       finalAmount: 0,
       payMode: '',
-      dealerId: session && session.role === 'Dealer' ? session.id : '',
+      dealerId: isDealerPartnerSession() ? session.id : '',
       commissionAmount: 0,
       licenseKey: '',
       rescheduledFrom: '',
@@ -5919,7 +5926,7 @@
       }
     }
 
-    if (session && (session.role === 'End User' || session.role === 'Dealer')) {
+    if (session && (session.role === 'End User' || isDealerPartnerSession())) {
       const lookupParty = findPartyByLookup(session.mobile || session.userId);
       if ($('helpName') && !$('helpName').value.trim()) $('helpName').value = (lookupParty && lookupParty.name) || session.name || '';
       if ($('helpMobile') && !$('helpMobile').value.trim()) $('helpMobile').value = String((lookupParty && lookupParty.mobile) || session.mobile || '').replace(/\D/g, '').slice(-10);
@@ -7205,7 +7212,7 @@
       dlrSel.innerHTML =
         '<option value="">डायरेक्ट कंपनी सेल</option>' +
         db.dealers.map(d => `<option value="${esc(d.id)}">${esc(d.name)}</option>`).join('');
-      if (session && session.role === 'Dealer') dlrSel.value = session.id;
+      if (isDealerPartnerSession()) dlrSel.value = session.id;
     }
     if ($('dsApplyOffer')) $('dsApplyOffer').checked = calc.offerEnabled;
     if ($('dsLicenseKey') && !$('dsLicenseKey').value) {
@@ -7216,7 +7223,7 @@
     const wrap = $('directSaleTableWrap');
     if (!wrap) return;
     let sold = db.registrations.filter(r => r.purchased);
-    if (session && session.role === 'Dealer') {
+    if (isDealerPartnerSession()) {
       sold = sold.filter(r => r.dealerId === session.id);
     }
     wrap.innerHTML = sold.length
@@ -8943,7 +8950,7 @@
 
     return (db.registrations || []).filter(r => {
       const ws = getWorkshopById(r.workshopId);
-      if (session && session.role === 'Dealer' && r.dealerId !== session.id) return false;
+      if (isDealerPartnerSession() && r.dealerId !== session.id) return false;
       if (wsFilter === 'direct') {
         if (!isDirectRegistrationRecord(r)) return false;
       } else if (wsFilter !== 'all' && r.workshopId !== wsFilter) {
@@ -9029,7 +9036,7 @@
       _repAutoPullAttempted = true;
       pullFromFirestore(false, true);
     }
-    const baseVisible = (db.registrations || []).filter(r => !(session && session.role === 'Dealer' && r.dealerId !== session.id));
+    const baseVisible = (db.registrations || []).filter(r => !(isDealerPartnerSession() && r.dealerId !== session.id));
 
     const wsSel = $('repWorkshopFilter');
     if (wsSel) {
@@ -9302,7 +9309,7 @@
   }
 
   function getMemberActivityGroups() {
-    const visibleRegs = (db.registrations || []).filter(r => !(session && session.role === 'Dealer' && r.dealerId !== session.id));
+    const visibleRegs = (db.registrations || []).filter(r => !(isDealerPartnerSession() && r.dealerId !== session.id));
     const groupsMap = {};
     visibleRegs.forEach(r => {
       const key = getMemberKeyForReg(r);
@@ -12356,7 +12363,7 @@
           }
         });
         $('sidebarTopAuthBtn')?.addEventListener('click', () => {
-          navigateTo(session && (session.role === 'End User' || session.role === 'Dealer') ? 'user' : 'login');
+          navigateTo(session && (session.role === 'End User' || isDealerPartnerSession()) ? 'user' : 'login');
         });
         const logoutHandler = () => {
           saveSession(null);
@@ -12717,7 +12724,7 @@
               softwareInstalled: false,
               finalAmount: 0,
               payMode: '',
-              dealerId: reg.dealerId || (session && session.role === 'Dealer' ? session.id : ''),
+              dealerId: reg.dealerId || (isDealerPartnerSession() ? session.id : ''),
               commissionAmount: 0,
               licenseKey: '',
               rescheduledFrom: '',
@@ -14624,7 +14631,7 @@
 
         $('dlrChangePassForm')?.addEventListener('submit', e => {
           e.preventDefault();
-          if (!session || session.role !== 'Dealer') return;
+          if (!isDealerPartnerSession()) return;
           const d = db.dealers.find(x => x.id === session.id);
           if (!d) return;
           const oldP = $('dlrOldPass').value.trim();
