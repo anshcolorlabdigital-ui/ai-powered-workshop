@@ -4637,15 +4637,79 @@ table.party-grid-table thead th.pg-sr {
 }
 
 table.party-grid-table td.pg-clip {
-  max-width: 175px;
+  max-width: 155px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-table.party-grid-table td.pg-addr {
-  max-width: 190px;
+table.party-grid-table td.pg-city {
+  max-width: 122px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+table.party-grid-table td.pg-type {
+  max-width: 92px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.party-grid-table td.pg-state {
+  max-width: 72px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+table.party-grid-table td.pg-addr {
+  min-width: 190px;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+table.party-grid-table td.pg-email {
+  max-width: 165px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.party-compact-form .form-row-p1 {
+  display: grid;
+  grid-template-columns: 150px 1fr 1.25fr;
+  gap: 10px;
+}
+
+.party-compact-form .form-row-p3 {
+  display: grid;
+  grid-template-columns: 170px 135px 1fr 150px;
+  gap: 10px;
+}
+
+.party-compact-form .form-row-p4 {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 1fr 130px;
+  gap: 10px;
+}
+
+.party-compact-form .form-row-p5 {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.party-compact-form .form-group {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 860px) {
+  .party-compact-form .form-row-p1,
+  .party-compact-form .form-row-p3,
+  .party-compact-form .form-row-p4,
+  .party-compact-form .form-row-p5 {
+    grid-template-columns: 1fr;
+  }
 }
 
 table.party-grid-table td.pg-center {

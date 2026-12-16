@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216aa" />
+  <link rel="stylesheet" href="styles.css?v=20261216ab" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1830,73 +1830,97 @@
                 <button id="closeMemberFormBtn" class="btn btn-outline-dark btn-sm" type="button">✕ बंद करें</button>
               </div>
             </div>
-            <form id="adminMemberForm" class="styled-form">
+            <form id="adminMemberForm" class="styled-form party-compact-form">
               <input type="hidden" id="editMemberId" />
-              <div class="form-row-2">
+              <div class="form-row-p1">
                 <div class="form-group">
-                  <label for="memMobile">मोबाइल नंबर (User ID) *</label>
+                  <label for="memMobile">मोबाइल / ID *</label>
                   <input id="memMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
-                    placeholder="10 अंकों का मोबाइल नंबर" />
+                    placeholder="10 अंक मोबाइल" />
                 </div>
                 <div class="form-group">
                   <label for="memName">पूरा नाम *</label>
                   <input id="memName" type="text" required placeholder="जैसे: राहुल शर्मा" />
                 </div>
-              </div>
-              <div class="form-group">
-                <label for="memStudio">स्टूडियो / फर्म का नाम</label>
-                <input id="memStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो" />
-              </div>
-              <div class="form-group">
-                <label for="memAddress">पता *</label>
-                <input id="memAddress" type="text" required placeholder="गली / मोहल्ला / तहसील / पिनकोड" />
-              </div>
-              <div class="form-row-2">
                 <div class="form-group">
-                  <label for="memCity">शहर *</label>
-                  <input id="memCity" type="text" required placeholder="जैसे: बिलासपुर / मुंगेली" />
-                </div>
-                <div class="form-group">
-                  <label for="memState">स्टेट (राज्य) *</label>
-                  <select id="memState" required>
-                    <option value="">-- स्टेट (राज्य) चुनें --</option>
-                    <option value="CHHATTISGARH">छत्तीसगढ़ (Chhattisgarh)</option>
-                    <option value="MADHYA PRADESH">मध्य प्रदेश (Madhya Pradesh)</option>
-                    <option value="MAHARASHTRA">महाराष्ट्र (Maharashtra)</option>
-                    <option value="ODISHA">ओडिशा (Odisha)</option>
-                    <option value="JHARKHAND">झारखंड (Jharkhand)</option>
-                    <option value="UTTAR PRADESH">उत्तर प्रदेश (Uttar Pradesh)</option>
-                    <option value="BIHAR">बिहार (Bihar)</option>
-                    <option value="DELHI">दिल्ली (Delhi)</option>
-                    <option value="RAJASTHAN">राजस्थान (Rajasthan)</option>
-                    <option value="GUJARAT">गुजरात (Gujarat)</option>
-                    <option value="WEST BENGAL">पश्चिम बंगाल (West Bengal)</option>
-                    <option value="HARYANA">हरियाणा (Haryana)</option>
-                    <option value="PUNJAB">पंजाब (Punjab)</option>
-                    <option value="UTTARAKHAND">उत्तराखंड (Uttarakhand)</option>
-                    <option value="HIMACHAL PRADESH">हिमाचल प्रदेश (Himachal Pradesh)</option>
-                    <option value="TELANGANA">तेलंगाना (Telangana)</option>
-                    <option value="ANDHRA PRADESH">आंध्र प्रदेश (Andhra Pradesh)</option>
-                    <option value="KARNATAKA">कर्नाटक (Karnataka)</option>
-                    <option value="TAMIL NADU">तमिलनाडु (Tamil Nadu)</option>
-                    <option value="KERALA">केरल (Kerala)</option>
-                    <option value="ASSAM">असम (Assam)</option>
-                    <option value="GOA">गोवा (Goa)</option>
-                    <option value="OTHER">अन्य (Other State)</option>
-                  </select>
+                  <label for="memStudio">स्टूडियो / फर्म नाम</label>
+                  <input id="memStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो" />
                 </div>
               </div>
-              <div class="form-row-2">
+              <div class="form-group">
+                <label for="memAddress">पता (Address) *</label>
+                <input id="memAddress" type="text" required placeholder="पूरा पता — गली / मोहल्ला / तहसील / पिनकोड" />
+              </div>
+              <div class="form-row-p3">
                 <div class="form-group">
-                  <label for="memEmail">ईमेल आईडी (पासवर्ड व सूचना हेतु)</label>
+                  <label for="memCity">शहर (15-20 अक्षर) *</label>
+                  <input id="memCity" type="text" required maxlength="30" placeholder="जैसे: बिलासपुर" />
+                </div>
+                <div class="form-group">
+                  <label for="memState">स्टेट (CG, MP...) *</label>
+                  <input id="memState" type="text" required list="memStateDatalist" maxlength="25"
+                    placeholder="जैसे: CG" />
+                  <datalist id="memStateDatalist">
+                    <option value="CG">CG (छत्तीसगढ़)</option>
+                    <option value="MP">MP (मध्य प्रदेश)</option>
+                    <option value="MH">MH (महाराष्ट्र)</option>
+                    <option value="OD">OD (ओडिशा)</option>
+                    <option value="JH">JH (झारखंड)</option>
+                    <option value="UP">UP (उत्तर प्रदेश)</option>
+                    <option value="BR">BR (बिहार)</option>
+                    <option value="DL">DL (दिल्ली)</option>
+                    <option value="RJ">RJ (राजस्थान)</option>
+                    <option value="GJ">GJ (गुजरात)</option>
+                    <option value="WB">WB (पश्चिम बंगाल)</option>
+                    <option value="HR">HR (हरियाणा)</option>
+                    <option value="PB">PB (पंजाब)</option>
+                    <option value="UK">UK (उत्तराखंड)</option>
+                    <option value="HP">HP (हिमाचल)</option>
+                    <option value="TG">TG (तेलंगाना)</option>
+                    <option value="AP">AP (आंध्र प्रदेश)</option>
+                    <option value="KA">KA (कर्नाटक)</option>
+                    <option value="TN">TN (तमिलनाडु)</option>
+                    <option value="KL">KL (केरल)</option>
+                    <option value="AS">AS (असम)</option>
+                    <option value="GA">GA (गोवा)</option>
+                    <option value="OTHER">OTHER</option>
+                  </datalist>
+                </div>
+                <div class="form-group">
+                  <label for="memEmail">ईमेल आईडी</label>
                   <input id="memEmail" type="email" placeholder="जैसे: rahul@gmail.com" />
                 </div>
                 <div class="form-group">
-                  <label for="memPin">4-अंक लॉगिन पासवर्ड (PIN) *</label>
+                  <label for="memPin">PIN (4 अंक) *</label>
                   <div class="pin-row-inline">
                     <input id="memPin" type="text" required pattern="[0-9]{4}" maxlength="4" placeholder="4 अंक" />
-                    <button id="regenMemPinBtn" type="button" class="btn btn-sm btn-outline-blue">🎲 नया PIN</button>
+                    <button id="regenMemPinBtn" type="button" class="btn btn-sm btn-outline-blue" title="नया PIN बनाएं">🎲</button>
                   </div>
+                </div>
+              </div>
+              <div class="form-row-p4">
+                <div class="form-group">
+                  <label for="memDataSource">डेटा सोर्स (टाइप करें या चुनें) *</label>
+                  <input id="memDataSource" type="text" list="partySourceDatalist" required
+                    placeholder="जैसे: बिलासपुर फोटोग्राफर संघ" />
+                  <datalist id="partySourceDatalist"></datalist>
+                </div>
+                <div class="form-group">
+                  <label for="memSourceDetail">सोर्स विवरण / बैच ID</label>
+                  <input id="memSourceDetail" type="text" placeholder="जैसे: WS-101 / ग्रुप नाम" />
+                </div>
+                <div class="form-group">
+                  <label for="memDealerId">जुड़े डीलर (वैकल्पिक)</label>
+                  <select id="memDealerId">
+                    <option value="">-- डायरेक्ट / कंपनी --</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="memStatus">स्टेटस</label>
+                  <select id="memStatus">
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </select>
                 </div>
               </div>
               <div class="form-group">
@@ -1919,42 +1943,13 @@
                   <input id="memBizOtherText" type="text" placeholder="अन्य व्यवसाय लिखें..." />
                 </div>
               </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="memDealerId">जुड़े डीलर (वैकल्पिक)</label>
-                  <select id="memDealerId">
-                    <option value="">-- डायरेक्ट / कंपनी --</option>
-                  </select>
+              <div class="form-row-p5">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="memNote">नोट / टिप्पणी</label>
+                  <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
                 </div>
-                <div class="form-group">
-                  <label for="memStatus">स्टेटस</label>
-                  <select id="memStatus">
-                    <option value="Active">Active (सक्रिय)</option>
-                    <option value="Inactive">Inactive (निष्क्रिय)</option>
-                  </select>
-                </div>
+                <button id="memberSubmitBtn" type="submit" class="btn btn-primary">💾 पार्टी सेव करें</button>
               </div>
-              <div class="form-row-2">
-                <div class="form-group">
-                  <label for="memDataSource">डेटा सोर्स (पार्टी कहाँ से आई?) *</label>
-                  <select id="memDataSource">
-                    <option value="Registration">📝 ऑनलाइन / वर्कशॉप रजिस्ट्रेशन</option>
-                    <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
-                    <option value="Photographer Sangh">🤝 फोटोग्राफर संघ (Association)</option>
-                    <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
-                    <option value="Manual Entry">✍️ मैन्युअल / डायरेक्ट एंट्री</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="memSourceDetail">सोर्स का नाम (संघ / ग्रुप / शहर)</label>
-                  <input id="memSourceDetail" type="text" placeholder="जैसे: बिलासपुर फोटोग्राफर संघ / CG Wedding Group" />
-                </div>
-              </div>
-              <div class="form-group">
-                <label for="memNote">नोट / टिप्पणी</label>
-                <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
-              </div>
-              <button id="memberSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 पार्टी सेव करें</button>
             </form>
           </div>
 
@@ -3272,18 +3267,13 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label for="partyImpSourceType">डेटा सोर्स चुनें (यह लिस्ट कहाँ से मिली?) *</label>
-          <select id="partyImpSourceType">
-            <option value="Photographer Sangh">🤝 फोटोग्राफर संघ (Association Excel)</option>
-            <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
-            <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
-            <option value="Registration">📝 ऑनलाइन / वर्कशॉप रजिस्ट्रेशन</option>
-            <option value="Manual Entry">✍️ मैन्युअल / अन्य स्रोत</option>
-          </select>
+          <label for="partyImpSourceType">डेटा सोर्स चुनें या नया नाम लिखें *</label>
+          <input id="partyImpSourceType" type="text" list="partySourceDatalist" value="बिलासपुर फोटोग्राफर संघ"
+            placeholder="जैसे: रायपुर फोटोग्राफर संघ / CG Album WhatsApp Group" />
         </div>
         <div class="form-group">
-          <label for="partyImpSourceDetail">संघ / WhatsApp ग्रुप / स्रोत का नाम (वैकल्पिक)</label>
-          <input id="partyImpSourceDetail" type="text" placeholder="जैसे: रायपुर फोटोग्राफर संघ / CG Album WhatsApp Group" />
+          <label for="partyImpSourceDetail">सोर्स विवरण / बैच (वैकल्पिक)</label>
+          <input id="partyImpSourceDetail" type="text" placeholder="जैसे: WS-101 / एक्सेल शीट नाम" />
         </div>
         <div class="form-group">
           <label for="partyExcelImportInput">Excel / CSV फ़ाइल चुनें (.xlsx या .csv) *</label>
@@ -3299,7 +3289,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216aa"></script>
+  <script src="portal.js?v=20261216ab"></script>
 </body>
 
 </html>
