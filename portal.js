@@ -1334,6 +1334,11 @@
   let wsListFilter = 'all';
   let wsTimelineFilter = 'upcoming';
   let wrSubTab = 'all';
+  let _skipNextWorkshopFilterReset = false;
+  let _repAutoPullAttempted = false;
+  let _cloudPullPromise = null;
+  let _cloudPullPendingFull = false;
+  let _cloudPullPendingFeedback = false;
   let activePermGroupId = 'dashboard';
   let activeUserMgmtTab = 'permissions';
   let currentSlideIdx = 0;
@@ -2073,135 +2078,157 @@
     ensureRolesInitialized(db);
   }
 
-  async function pullFromFirestore(showFeedback, fullSync) {
-    if (!_cloudFs) return false;
-    try {
-      _lastPullAt = Date.now();
-      const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
-      const isPrivilegedSess = !!(session && (isPrivilegedDeskRole(session.role) || session.role === 'Dealer'));
-      const doFullCols = isFbAdminPull || !!fullSync || isPrivilegedSess;
-      const lightPublicCols = ['categories', 'workshops'];
-      const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
-      const adminCols = isFbAdminPull
-        ? ['followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
-        : [];
-      const colsToFetch = (doFullCols ? fullPublicCols : lightPublicCols).concat(adminCols);
-
-      let cloudHadMatchingVerifiers = false;
-      let quotaHit = false;
-      const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
-      _isApplyingCloudPull = true;
-      if (pubStateDoc.exists) {
-        const d = pubStateDoc.data() || {};
-        cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
-        applyPublicStateSnapshot(d, true);
-        _lastPubStateSig = docSig({
-          settings: db.settings || {},
-          pricing: db.pricing || {},
-          workshopPricing: db.workshopPricing || {},
-          items: db.items || [],
-          roles: db.roles || [],
-          rolePermissions: db.rolePermissions || {}
-        });
-      }
-
-      for (let i = 0; i < colsToFetch.length; i++) {
-        const col = colsToFetch[i];
-        try {
-          const snap = await _cloudFs.collection(col).get();
-          const docs = [];
-          const idSet = new Set();
-          snap.forEach(doc => {
-            idSet.add(doc.id);
-            docs.push(Object.assign({ id: doc.id }, doc.data()));
-          });
-          _cloudKnownIds[col] = idSet;
-          recordCloudSigs(col, docs);
-          if (docs.length) {
-            db[col] = mergeCloudDocsById(db[col], docs);
-          }
-        } catch (colErr) {
-          if (isFirestoreQuotaErr(colErr)) {
-            quotaHit = true;
-            break;
-          }
-        }
-      }
-      applyHotelPunitCoordsFix(db.workshops);
-      if (quotaHit) {
-        _isApplyingCloudPull = false;
-        _cloudQuotaExhausted = true;
-        _cloudSyncState = 'quota';
-        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
-        if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त हो गया है! कृपया दोपहर 1:30 PM IST के बाद सिंक करें (या Firebase Blaze ऑन करें)।', 6000);
-        return false;
-      }
-
-      _cloudQuotaExhausted = false;
-      _cloudInitialPullOk = true;
-      if (doFullCols) _cloudFullPublicColsLoaded = true;
-      if (!doFullCols && session && session.role === 'End User' && session.mobile) {
-        await syncCloudRecordsForMobile(session.mobile);
-      }
-
-      if (isFbAdminPull) {
-        db.settings = db.settings || {};
-        const nextCounts = computeWsPublicCountsMap();
-        const countsChanged = docSig(nextCounts) !== docSig(db.settings.wsPublicCounts || {});
-        if (countsChanged) db.settings.wsPublicCounts = nextCounts;
-        if (countsChanged || !cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings.adminAuthVerifiers)) {
-          refreshLocalAdminVerifiers();
-          try {
-            const stPayload = {
-              settings: db.settings || {},
-              pricing: db.pricing || {},
-              workshopPricing: db.workshopPricing || {},
-              items: db.items || [],
-              roles: db.roles || [],
-              rolePermissions: db.rolePermissions || {},
-              updatedAt: new Date().toISOString()
-            };
-            await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
-            _lastPubStateSig = docSig({
-              settings: stPayload.settings,
-              pricing: stPayload.pricing,
-              workshopPricing: stPayload.workshopPricing,
-              items: stPayload.items,
-              roles: stPayload.roles,
-              rolePermissions: stPayload.rolePermissions
-            });
-          } catch (vPushErr) { }
-        }
-      }
-      syncMembersFromRegistrations(db, true);
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-      } catch (e) { }
-      _isApplyingCloudPull = false;
-      await flushPendingCloudQueue();
-      applyThemeAndPermissions();
-      if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
-        navigateTo(getFirstAllowedView(), true);
-      } else {
-        renderCurrentView();
-      }
-      _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
-      updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
-      if (showFeedback) showToast(doFullCols ? '✔ क्लाउड से पूरा ताज़ा डेटा सिंक हो गया!' : '✔ लाइव वर्कशॉप व संख्या सिंक हो गई!');
-      return true;
-    } catch (e) {
-      _isApplyingCloudPull = false;
-      if (isFirestoreQuotaErr(e)) {
-        _cloudQuotaExhausted = true;
-        _cloudSyncState = 'quota';
-        updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
-        if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त है — 1:30 PM IST पर रीसेट होगा या Blaze प्लान सक्रिय करें।', 6000);
-      } else {
-        _cloudSyncState = 'error';
-        updateCloudSyncBadges('⚠️ Cloud Read Error (Local Active)', 'badge-amber');
-      }
-      return false;
+  function pullFromFirestore(showFeedback, fullSync) {
+    if (!_cloudFs) return Promise.resolve(false);
+    if (_cloudPullPromise) {
+      if (fullSync) _cloudPullPendingFull = true;
+      if (showFeedback) _cloudPullPendingFeedback = true;
+      return _cloudPullPromise;
     }
+    _cloudPullPromise = (async () => {
+      try {
+        _lastPullAt = Date.now();
+        const isFbAdminPull = !!(_cloudAuth && _cloudAuth.currentUser);
+        const isPrivilegedSess = !!(session && (isPrivilegedDeskRole(session.role) || session.role === 'Dealer'));
+        const doFullCols = isFbAdminPull || !!fullSync || isPrivilegedSess;
+        const lightPublicCols = ['categories', 'workshops'];
+        const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
+        const adminCols = isFbAdminPull
+          ? ['followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
+          : [];
+        const colsToFetch = (doFullCols ? fullPublicCols : lightPublicCols).concat(adminCols);
+
+        let cloudHadMatchingVerifiers = false;
+        let quotaHit = false;
+        const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
+        _isApplyingCloudPull = true;
+        if (pubStateDoc.exists) {
+          const d = pubStateDoc.data() || {};
+          cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
+          applyPublicStateSnapshot(d, true);
+          _lastPubStateSig = docSig({
+            settings: db.settings || {},
+            pricing: db.pricing || {},
+            workshopPricing: db.workshopPricing || {},
+            items: db.items || [],
+            roles: db.roles || [],
+            rolePermissions: db.rolePermissions || {}
+          });
+        }
+
+        for (let i = 0; i < colsToFetch.length; i++) {
+          const col = colsToFetch[i];
+          try {
+            const snap = await _cloudFs.collection(col).get();
+            const docs = [];
+            const idSet = new Set();
+            snap.forEach(doc => {
+              idSet.add(doc.id);
+              docs.push(Object.assign({ id: doc.id }, doc.data()));
+            });
+            _cloudKnownIds[col] = idSet;
+            recordCloudSigs(col, docs);
+            if (docs.length) {
+              db[col] = mergeCloudDocsById(db[col], docs);
+            }
+          } catch (colErr) {
+            if (isFirestoreQuotaErr(colErr)) {
+              quotaHit = true;
+              break;
+            }
+          }
+        }
+        applyHotelPunitCoordsFix(db.workshops);
+        if (quotaHit) {
+          _isApplyingCloudPull = false;
+          _cloudQuotaExhausted = true;
+          _cloudSyncState = 'quota';
+          updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+          if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त हो गया है! कृपया दोपहर 1:30 PM IST के बाद सिंक करें (या Firebase Blaze ऑन करें)।', 6000);
+          renderCurrentView();
+          return false;
+        }
+
+        _cloudQuotaExhausted = false;
+        _cloudInitialPullOk = true;
+        if (doFullCols) _cloudFullPublicColsLoaded = true;
+        if (!doFullCols && session && session.role === 'End User' && session.mobile) {
+          await syncCloudRecordsForMobile(session.mobile);
+        }
+
+        if (isFbAdminPull) {
+          db.settings = db.settings || {};
+          const nextCounts = computeWsPublicCountsMap();
+          const countsChanged = docSig(nextCounts) !== docSig(db.settings.wsPublicCounts || {});
+          if (countsChanged) db.settings.wsPublicCounts = nextCounts;
+          if (countsChanged || !cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings.adminAuthVerifiers)) {
+            refreshLocalAdminVerifiers();
+            try {
+              const stPayload = {
+                settings: db.settings || {},
+                pricing: db.pricing || {},
+                workshopPricing: db.workshopPricing || {},
+                items: db.items || [],
+                roles: db.roles || [],
+                rolePermissions: db.rolePermissions || {},
+                updatedAt: new Date().toISOString()
+              };
+              await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
+              _lastPubStateSig = docSig({
+                settings: stPayload.settings,
+                pricing: stPayload.pricing,
+                workshopPricing: stPayload.workshopPricing,
+                items: stPayload.items,
+                roles: stPayload.roles,
+                rolePermissions: stPayload.rolePermissions
+              });
+            } catch (vPushErr) { }
+          }
+        }
+        syncMembersFromRegistrations(db, true);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        } catch (e) { }
+        _isApplyingCloudPull = false;
+        await flushPendingCloudQueue();
+        applyThemeAndPermissions();
+        if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
+          navigateTo(getFirstAllowedView(), true);
+        } else {
+          renderCurrentView();
+        }
+        _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
+        updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
+        if (showFeedback) showToast(doFullCols ? '✔ क्लाउड से पूरा ताज़ा डेटा सिंक हो गया!' : '✔ लाइव वर्कशॉप व संख्या सिंक हो गई!');
+        return true;
+      } catch (e) {
+        _isApplyingCloudPull = false;
+        if (isFirestoreQuotaErr(e)) {
+          _cloudQuotaExhausted = true;
+          _cloudSyncState = 'quota';
+          updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
+          if (showFeedback) showToast('⚠️ Firebase फ्री दैनिक कोटा समाप्त है — 1:30 PM IST पर रीसेट होगा या Blaze प्लान सक्रिय करें।', 6000);
+        } else {
+          _cloudSyncState = 'error';
+          updateCloudSyncBadges('⚠️ Cloud Read Error (Local Active)', 'badge-amber');
+        }
+        renderCurrentView();
+        return false;
+      } finally {
+        _cloudPullPromise = null;
+        if (_cloudPullPendingFull) {
+          const wantFb = _cloudPullPendingFeedback;
+          _cloudPullPendingFull = false;
+          _cloudPullPendingFeedback = false;
+          if (!_cloudFullPublicColsLoaded && !_cloudQuotaExhausted) {
+            pullFromFirestore(wantFb, true);
+          }
+        } else {
+          _cloudPullPendingFeedback = false;
+        }
+      }
+    })();
+    return _cloudPullPromise;
   }
 
   async function pushToFirestore(showFeedback, forceAll) {
@@ -3699,6 +3726,11 @@
         syncUserMgmtTabsUI();
         break;
       case 'r-workshop':
+        if (_skipNextWorkshopFilterReset) {
+          _skipNextWorkshopFilterReset = false;
+        } else {
+          resetWorkshopReportFilters();
+        }
         renderWorkshopReportView();
         break;
       case 'r-followup':
@@ -8945,10 +8977,22 @@
     });
   }
 
+  /** Reset all Registration & Sales Report filters to default (all records). */
+  function resetWorkshopReportFilters() {
+    wrSubTab = 'all';
+    if ($('repWorkshopFilter')) $('repWorkshopFilter').value = 'all';
+    if ($('repCityFilter')) $('repCityFilter').value = 'all';
+    if ($('repStateFilter')) $('repStateFilter').value = 'all';
+    if ($('repVisitFilter')) $('repVisitFilter').value = 'all';
+    if ($('repModeFilter')) $('repModeFilter').value = 'all';
+    if ($('repSearchInput')) $('repSearchInput').value = '';
+  }
+
   /** Open Registration & Sales Report pre-filtered for a workshop stat pill. */
   function openWorkshopReportFiltered(wsId, visitMode, subTab) {
     if (!hasPermission(VIEW_PERM_MAP['r-workshop'])) return;
     wrSubTab = subTab || 'all';
+    _skipNextWorkshopFilterReset = true;
     navigateTo('r-workshop');
     if ($('repWorkshopFilter') && wsId) {
       const hasOpt = Array.from($('repWorkshopFilter').options).some(o => o.value === wsId);
@@ -8963,6 +9007,10 @@
   }
 
   function renderWorkshopReportView() {
+    if (_cloudFs && !_cloudFullPublicColsLoaded && !_cloudQuotaExhausted && !_repAutoPullAttempted) {
+      _repAutoPullAttempted = true;
+      pullFromFirestore(false, true);
+    }
     const baseVisible = (db.registrations || []).filter(r => !(session && session.role === 'Dealer' && r.dealerId !== session.id));
 
     const wsSel = $('repWorkshopFilter');
@@ -9064,12 +9112,18 @@
     const rows = getFilteredWorkshopReportRows();
     const wrap = $('wsReportBody');
     if (!wrap) return;
+    const quotaNoticeHtml = _cloudQuotaExhausted
+      ? '<div class="rule-alert-note mb-8" style="background:#fffbeb;border-color:#f59e0b;color:#92400e;">⚠️ Firebase फ्री क्लाउड कोटा समाप्त होने के कारण अभी लोकल डेटाबेस दिखाया जा रहा है (1:30 PM IST के बाद ऊपर <strong>🔄 ताज़ा डेटा लाएं</strong> दबाएँ)।</div>'
+      : '';
     if (!rows.length) {
-      wrap.innerHTML = '<div class="card"><p class="muted-note">चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला।</p></div>';
+      const loadingHint = (_cloudFs && _cloudPullPromise && !_cloudFullPublicColsLoaded)
+        ? '⏳ क्लाउड से ताज़ा डेटा लाया जा रहा है...'
+        : 'चयनित फिल्टर में कोई रिकॉर्ड नहीं मिला। सभी रिकॉर्ड्स देखने के लिए ऊपर <strong>"🔄 ताज़ा डेटा लाएं"</strong> दबाएँ।';
+      wrap.innerHTML = quotaNoticeHtml + `<div class="card"><p class="muted-note">${loadingHint}</p></div>`;
       return;
     }
 
-    wrap.innerHTML = `
+    wrap.innerHTML = quotaNoticeHtml + `
       <div class="table-scroll">
         <table class="ws-mockup-table">
           <thead>
@@ -10116,7 +10170,7 @@
         { name: 'xl/styles.xml', data: stylesXml }
       ];
       sheets.forEach((s, i) => {
-        entries.push({ name: `xl / worksheets / sheet${ i + 1 }.xml`, data: buildWorksheetXml(s.headers, s.rows) });
+        entries.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: buildWorksheetXml(s.headers, s.rows) });
       });
 
       const zipBytes = buildZip(entries);
@@ -10207,7 +10261,7 @@
         wbDoc.querySelectorAll('sheet').forEach((sh, idx) => {
           const name = sh.getAttribute('name') || ('Sheet' + (idx + 1));
           const rid = sh.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id') || sh.getAttribute('r:id');
-          const target = (rid && relMap[rid]) || `xl / worksheets / sheet${ idx + 1 }.xml`;
+          const target = (rid && relMap[rid]) || `xl/worksheets/sheet${idx + 1}.xml`;
           sheetDescriptors.push({ name, target });
         });
       }
@@ -13957,6 +14011,16 @@
         });
 
         // Report Filters & Search
+        $('repRefreshCloudBtn')?.addEventListener('click', () => {
+          resetWorkshopReportFilters();
+          _repAutoPullAttempted = false;
+          if (_cloudFs) {
+            pullFromFirestore(true, true);
+          } else {
+            renderWorkshopReportView();
+            showToast('✔ फिल्टर रीसेट व रिपोर्ट रिफ्रेश हो गई।');
+          }
+        });
         $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
         $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
         $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
@@ -14356,6 +14420,7 @@
               return;
             }
             const roleLbl = formatUserMasterRoleLabel(adm.role);
+            _repAutoPullAttempted = false;
             saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
             applyThemeAndPermissions();
             navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
@@ -14390,6 +14455,7 @@
               return;
             }
             const roleLbl = formatUserMasterRoleLabel(adm.role);
+            _repAutoPullAttempted = false;
             saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
             applyThemeAndPermissions();
             navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
