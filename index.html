@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ab" />
+  <link rel="stylesheet" href="styles.css?v=20261216ac" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -2094,21 +2094,22 @@
       </section>
 
       <!-- ==================== 9. REPORTS ==================== -->
-      <!-- 9A: REGISTRATION & SALES REPORT (Boxed Mockup UI) -->
+      <!-- 9A: REGISTRATION & SALES REPORT (Compact Mockup Grid UI) -->
       <section id="view-r-workshop" class="view-section">
-        <div class="view-header-bar">
-          <div>
-            <h2 class="section-red-heading left-align">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
+        <div class="view-header-bar" style="margin-bottom:8px;">
+          <div class="ws-ds-banner-title">
+            <span class="ws-ds-prefix">DATA SOURCE :</span>
+            <span id="wsRepDataSourceTitle" class="ws-ds-name">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</span>
           </div>
-          <div class="report-export-actions">
+          <div class="report-export-actions" style="align-items:center;">
+            <h2 class="section-red-heading left-align" style="font-size:17px;margin:0 8px 0 0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
             <button id="repRefreshCloudBtn" class="btn btn-outline-blue btn-sm" type="button"
               title="सभी फिल्टर रीसेट करें और क्लाउड से ताज़ा रजिस्ट्रेशन व सेल लाएं">🔄 ताज़ा डेटा लाएं</button>
-            <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल /
-              CSV</button>
+            <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
         </div>
-        <div class="ws-rep-filter-bar" style="grid-template-columns:1.6fr 0.9fr 0.9fr 1fr 1fr;">
+        <div class="ws-rep-filter-bar" style="grid-template-columns:1.55fr 0.85fr 0.78fr 0.85fr 0.95fr 1.15fr;margin-bottom:8px;">
           <select id="repWorkshopFilter" aria-label="वर्कशॉप, क्लास व सीधा रजिस्ट्रेशन">
             <option value="all">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</option>
           </select>
@@ -2120,20 +2121,18 @@
           </select>
           <select id="repVisitFilter" aria-label="मेंबर प्रकार">
             <option value="all">सदस्य (सभी)</option>
-            <option value="repeat">🔁 रिपीट मेंबर (1+)</option>
+            <option value="repeat">🔁 रिपीट पार्टी (1+)</option>
             <option value="first_visit">🆕 नए (1st टाइम)</option>
             <option value="rescheduled">🔄 रिशेड्यूल</option>
           </select>
           <select id="repModeFilter" aria-label="वर्कशॉप कैटेगरी">
             <option value="all">वर्कशॉप कैटेगरी (सभी)</option>
           </select>
+          <input id="repSearchInput" type="search" placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
         </div>
-        <div id="reportKpiGrid" class="ws-rep-kpi-grid"></div>
-        <div id="wsReportUnpurchasedBanner" class="ws-unpurchased-wrap"></div>
-        <div class="ws-table-search-bar">
-          <input id="repSearchInput" type="search" class="compact-input"
-            placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
-        </div>
+        <div id="reportKpiGrid" class="ws-rep-kpi-strip"></div>
+        <div id="wsReportUnpurchasedBanner" class="hidden"></div>
+        <div id="wsRepDetailStrip" class="ws-rep-detail-strip"></div>
         <div id="wsReportBody"></div>
       </section>
 
@@ -3289,7 +3288,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ab"></script>
+  <script src="portal.js?v=20261216ac"></script>
 </body>
 
 </html>

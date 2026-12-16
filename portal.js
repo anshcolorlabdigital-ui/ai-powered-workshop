@@ -1356,6 +1356,7 @@
   let activePartyHelpId = null;
   let lastSavedWsId = '';
   let selectedFollowupMemberKey = '';
+  let selectedWorkshopRepRegId = '';
 
   function loadDB() {
     let raw = null;
@@ -9407,8 +9408,97 @@
     });
   }
 
-  function getFilteredWorkshopReportRows() {
+  /** Build mobile-keyed lookup map of db.members for quick Data Source & Regular Client checks. */
+  function getMembersByMobMap() {
+    const map = {};
+    (db.members || []).forEach(m => {
+      const k = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
+      if (k) map[k] = m;
+    });
+    return map;
+  }
+
+  /** True if this registration or its linked Party Master record is marked as Regular Client. */
+  function isRegularClientRecord(r, membersByKey) {
+    if (!r) return false;
+    if (r.isRegularClient) return true;
+    const mk = getMemberKeyForReg(r);
+    const m = membersByKey ? membersByKey[mk] : null;
+    return !!(m && m.isRegularClient);
+  }
+
+  /** Render the fixed Details & Log History strip above the Registration & Sales list. */
+  function renderWorkshopReportDetailStrip(selectedReg, membersByKey) {
+    const strip = $('wsRepDetailStrip');
+    if (!strip) return;
+    if (!selectedReg) {
+      strip.innerHTML = `
+        <div class="ws-rep-detail-col"><div class="ws-rep-detail-head-red">Details &amp; Log History</div><div class="muted-note">-</div></div>
+        <div class="ws-rep-detail-col"><div class="muted-note">DATA SOURCE : -</div></div>
+        <div class="ws-rep-detail-col"><div class="ws-rep-detail-head-blue"><span>LAST 2 CALL HISTORY / FOLLOW-UP</span></div><div class="muted-note">-</div></div>
+      `;
+      return;
+    }
+
+    const mk = getMemberKeyForReg(selectedReg);
+    const mem = membersByKey ? membersByKey[mk] : null;
+    const partyCity = normalizeReportCityLabel(selectedReg) || (mem && mem.clientCity ? String(mem.clientCity).toUpperCase() : '-');
+    const srcKey = (mem && mem.dataSource) || selectedReg.dataSource || 'Registration';
+    const srcMeta = getPartySourceMeta(srcKey);
+    const srcDet = (mem && mem.sourceDetail) || selectedReg.sourceDetail || selectedReg.workshopId || 'Direct';
+    const srcDisplay = (srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase()) ? `${srcMeta.label} (${srcDet})` : srcMeta.label;
+
+    const allPartyRegs = (db.registrations || [])
+      .filter(x => getMemberKeyForReg(x) === mk)
+      .slice()
+      .sort((a, b) => {
+        const da = normalizeExcelDate(a.regDate || a.createdAt || a.date) || '9999-12-31';
+        const dbDt = normalizeExcelDate(b.regDate || b.createdAt || b.date) || '9999-12-31';
+        return da.localeCompare(dbDt);
+      });
+
+    const regDatesHtml = allPartyRegs.slice(0, 3).map((x, idx) => {
+      const n = idx + 1;
+      const ord = n === 1 ? '1st' : (n === 2 ? '2nd' : (n === 3 ? '3rd' : `${n}th`));
+      const ws = getWorkshopById(x.workshopId);
+      const dt = fmtDateIN(x.regDate || x.date || (x.createdAt || '').slice(0, 10)) || '-';
+      const wsTag = x.workshopId ? `${x.workshopId}-${(ws && ws.city) || x.city || ''}` : 'Direct';
+      return `<div><strong>${ord} Reg. Date :</strong> ${esc(dt)} <span style="color:#1e40af;">(${esc(wsTag)})</span></div>`;
+    }).join('');
+
+    const logs = (db.followups || [])
+      .filter(f => String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '') === mk)
+      .slice()
+      .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')))
+      .slice(0, 2);
+
+    const logsHtml = logs.length
+      ? logs.map(l => `<div><strong>${esc(fmtDateIN(l.date))}</strong> · <span style="color:#1e40af;">${esc(l.outcome || l.type || 'Call')}</span> — ${esc(l.note || '')}</div>`).join('')
+      : '<div class="muted-note">कोई कॉल / फॉलोअप लॉग दर्ज नहीं है।</div>';
+
+    strip.innerHTML = `
+      <div class="ws-rep-detail-col" style="text-align:center;display:flex;flex-direction:column;justify-content:center;">
+        <div class="ws-rep-detail-head-red">Details &amp; Log History</div>
+        <div style="font-weight:800;color:#1e3a8a;font-size:12.5px;">${esc(String(selectedReg.name || '-').toUpperCase())}</div>
+        <div style="font-weight:700;color:#334155;font-size:11px;">${esc(partyCity)}${selectedReg.mobile ? ' · ' + esc(selectedReg.mobile) : ''}</div>
+      </div>
+      <div class="ws-rep-detail-col">
+        <div><strong>DATA SOURCE :</strong> <span style="color:#0f172a;font-weight:700;">${esc(srcDisplay)}</span></div>
+        ${regDatesHtml || '<div class="muted-note">कोई पिछला रजिस्ट्रेशन नहीं</div>'}
+      </div>
+      <div class="ws-rep-detail-col">
+        <div class="ws-rep-detail-head-blue">
+          <span>LAST 2 CALL HISTORY / FOLLOW-UP</span>
+          <button type="button" class="pg-act-btn" data-open-followup="${esc(mk)}" title="नया कॉल/फॉलोअप जोड़ें">+ Follow-up</button>
+        </div>
+        ${logsHtml}
+      </div>
+    `;
+  }
+
+  function getFilteredWorkshopReportRows(membersByKey) {
     const visitStats = getMemberVisitStatsMap();
+    const mMap = membersByKey || getMembersByMobMap();
     return getWorkshopReportScopedRows().filter(r => {
       const mk = getMemberKeyForReg(r);
       const vCnt = visitStats.countByKey[mk] || 1;
@@ -9420,6 +9510,7 @@
       if (wrSubTab === 'installed') return !!r.purchased && !!r.softwareInstalled;
       if (wrSubTab === 'not_installed') return !!r.purchased && !r.softwareInstalled;
       if (wrSubTab === 'present_not_bought') return r.status === 'Attended' && !r.purchased;
+      if (wrSubTab === 'regular_client') return isRegularClientRecord(r, mMap);
       if (wrSubTab === 'repeat') return vCnt > 1;
       if (wrSubTab === 'first_visit') return vCnt === 1;
       if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
@@ -9510,6 +9601,25 @@
       if (Array.from(modeSel.options).some(o => o.value === prevMode)) modeSel.value = prevMode;
     }
 
+    const membersByKey = getMembersByMobMap();
+    const chosenWsVal = $('repWorkshopFilter')?.value || 'all';
+    const dsTitleEl = $('wsRepDataSourceTitle');
+    if (dsTitleEl) {
+      if (chosenWsVal === 'direct') {
+        dsTitleEl.textContent = 'सीधा रजिस्ट्रेशन (DIRECT)';
+      } else if (chosenWsVal !== 'all') {
+        const wObj = getWorkshopById(chosenWsVal);
+        if (wObj) {
+          const venueShort = wObj.venue ? String(wObj.venue).split(',')[0].trim() : '';
+          dsTitleEl.textContent = `${wObj.id} ${venueShort ? venueShort.toUpperCase() + ' - ' : ''}${String(wObj.city || '').toUpperCase()}`;
+        } else {
+          dsTitleEl.textContent = chosenWsVal;
+        }
+      } else {
+        dsTitleEl.textContent = 'सभी वर्कशॉप, क्लास & सीधा रजिस्ट्रेशन';
+      }
+    }
+
     const scopeRegs = getWorkshopReportScopedRows();
     const total = scopeRegs.length;
     const present = scopeRegs.filter(r => r.status === 'Attended').length;
@@ -9518,13 +9628,13 @@
     const bookedCnt = bookedArr.length;
     const emiCnt = bookedArr.filter(isInstallmentSaleRecord).length;
     const fullPayCnt = bookedCnt - emiCnt;
-    const installedCnt = bookedArr.filter(r => !!r.softwareInstalled).length;
-    const notInstalledCnt = bookedCnt - installedCnt;
     const presentNotBought = scopeRegs.filter(r => r.status === 'Attended' && !r.purchased).length;
+    const regularClientCnt = scopeRegs.filter(r => isRegularClientRecord(r, membersByKey)).length;
 
-    const presentPct = total > 0 ? ((present / total) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '';
+    const presentPct = total > 0 ? ((present / total) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '0%';
+    const absentPct = total > 0 ? ((absent / total) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '0%';
     const bookedPctBase = present > 0 ? present : total;
-    const bookedPct = bookedPctBase > 0 ? ((bookedCnt / bookedPctBase) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '';
+    const bookedPct = bookedPctBase > 0 ? ((bookedCnt / bookedPctBase) * 100).toFixed(2).replace(/\.?0+$/, '') + '%' : '0%';
 
     const isDevMode = isDeveloperRoleSession();
     if (isDevMode && (wrSubTab === 'emi' || wrSubTab === 'fullpaid')) {
@@ -9534,28 +9644,22 @@
     const kpiItems = [
       { tab: 'all', title: 'कुल रजिस्ट्रेशन', num: total, pct: '' },
       { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
-      { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: '' },
+      { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: absentPct },
       { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
       { tab: 'emi', title: 'किश्त पेमेंट', num: emiCnt, pct: '' },
       { tab: 'fullpaid', title: 'फुल पेमेंट', num: fullPayCnt, pct: '' },
-      { tab: 'installed', title: 'इंस्टॉल सॉफ्टवेयर', num: installedCnt, pct: '' },
-      { tab: 'not_installed', title: 'बिना इंस्टॉल', num: notInstalledCnt, pct: '' }
+      { tab: 'present_not_bought', title: 'उपस्थित किन्तु खरीद बाकी', num: presentNotBought, pct: '', extraCls: ' is-amber-card' },
+      { tab: 'regular_client', title: 'REGULAR CLIENT', num: regularClientCnt, pct: '', extraCls: ' is-green-card' }
     ].filter(k => !(isDevMode && (k.tab === 'emi' || k.tab === 'fullpaid')));
 
     if ($('reportKpiGrid')) {
-      $('reportKpiGrid').classList.toggle('cols-6', kpiItems.length === 6);
       $('reportKpiGrid').innerHTML = kpiItems
-        .map(k => `<button type="button" class="ws-rep-kpi-box${wrSubTab === k.tab ? ' active' : ''}" data-kpi-wrtab="${esc(k.tab)}">
+        .map(k => `<button type="button" class="ws-rep-kpi-box${k.extraCls || ''}${wrSubTab === k.tab ? ' active' : ''}" data-kpi-wrtab="${esc(k.tab)}">
             <div class="ws-rep-kpi-title">${esc(k.title)}</div>
             <div class="ws-rep-kpi-num">${k.num}</div>
             ${k.pct ? `<div class="ws-rep-kpi-pct">${esc(k.pct)}</div>` : ''}
           </button>`)
         .join('');
-    }
-
-    const bannerEl = $('wsReportUnpurchasedBanner');
-    if (bannerEl) {
-      bannerEl.innerHTML = `<div class="ws-unpurchased-banner${wrSubTab === 'present_not_bought' ? ' active' : ''}"><span class="ws-unpurchased-lbl">उपस्थित किन्तु खरीद बाकी</span><span class="ws-unpurchased-num">${presentNotBought}</span></div>`;
     }
 
     const visitStats = getMemberVisitStatsMap();
@@ -9565,7 +9669,11 @@
       if (fk) fuCountByKey[fk] = (fuCountByKey[fk] || 0) + 1;
     });
 
-    const rows = getFilteredWorkshopReportRows();
+    const rows = getFilteredWorkshopReportRows(membersByKey);
+    let activeRow = rows.find(r => r.id === selectedWorkshopRepRegId) || rows[0] || null;
+    selectedWorkshopRepRegId = activeRow ? activeRow.id : '';
+    renderWorkshopReportDetailStrip(activeRow, membersByKey);
+
     const wrap = $('wsReportBody');
     if (!wrap) return;
     const quotaNoticeHtml = _cloudQuotaExhausted
@@ -9610,117 +9718,105 @@
     }
 
     wrap.innerHTML = quotaNoticeHtml + `
-      <div class="table-scroll">
-        <table class="ws-mockup-table">
+      <div class="party-sheet-scroll ws-rep-sheet-scroll">
+        <table class="party-grid-table">
           <thead>
             <tr>
-              <th style="min-width:170px;">Firm Name</th>
-              <th style="min-width:130px;">Name</th>
-              <th style="min-width:95px;">Mobile No.</th>
-              <th style="min-width:85px;">Business Type</th>
-              <th style="min-width:72px;">Attendance</th>
-              <th style="min-width:76px;">Software Purchase</th>
-              <th style="min-width:82px;">Sale</th>
-              <th style="min-width:225px;">Sales</th>
-              <th style="min-width:76px;">Software Install</th>
-              <th style="min-width:82px;">फॉलोअप</th>
+              <th class="pg-sr">#</th>
+              <th>Firm / Studio</th>
+              <th>Party Name</th>
+              <th>Mobile No.</th>
+              <th>Type</th>
+              <th>Attendance</th>
+              <th>AI POWER</th>
+              <th>REGULAR CLIENT</th>
+              <th>Address</th>
+              <th>Data Source</th>
+              <th>E-Mail</th>
+              ${isDevMode ? '' : '<th>Sales / Paid-Due</th>'}
+              <th>Install</th>
+              <th>Follow-up</th>
             </tr>
           </thead>
           <tbody>
             ${rows
-        .map(r => {
+        .map((r, idx) => {
           const ws = getWorkshopById(r.workshopId);
-          const stateNm = extractStateFromRecord(r, ws);
-          const cityNm = normalizeReportCityLabel(r) || (ws && ws.city ? String(ws.city).toUpperCase() : '-');
+          const stateShort = formatPartyStateShort(extractStateFromRecord(r, ws));
+          const cityRaw = normalizeReportCityLabel(r) || (ws && ws.city ? String(ws.city).toUpperCase() : '-');
+          const cityShort = cityRaw.length > 18 ? (cityRaw.slice(0, 17) + '…') : cityRaw;
           const firmTitle = (r.studio && String(r.studio).trim()) || r.name || '-';
-          const addrText = r.address && normalizeReportCityLabel({ clientCity: r.address }) !== cityNm ? String(r.address).trim() : '';
-
-          const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
-          const isEmi = isInstallmentSaleRecord(r);
-          const offerPrice = Math.round(Number(r.finalAmount) || 0);
-          const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? offerPrice : 0);
-          const schedPaidSum = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
-          const bookingAmt = r.purchased ? Math.max(0, totalPaid - schedPaidSum) : 0;
-          const balAmt = r.purchased ? Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : offerPrice - totalPaid) : 0;
+          const typeShort = String(r.businessType || '-')
+            .replace(/Album Designer/gi, 'Designer')
+            .replace(/Freelancer/gi, 'FL')
+            .replace(/Video Editor/gi, 'Video')
+            .replace(/CSC\s*\/\s*Online Job/gi, 'CSC');
+          const addrFull = String(r.address || cityRaw || '-').trim();
 
           const attHtml = r.status === 'Attended'
-            ? `<button type="button" class="ws-att-btn-single is-p" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
+            ? `<button type="button" class="ws-att-btn-single is-p" style="padding:1px 8px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
             : (r.status === 'Absent'
-              ? `<button type="button" class="ws-att-btn-single is-a" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
-              : `<div class="ws-att-pair">
-                  <button type="button" class="ws-att-pick-btn is-p" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
-                  <button type="button" class="ws-att-pick-btn is-a" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
+              ? `<button type="button" class="ws-att-btn-single is-a" style="padding:1px 8px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
+              : `<div class="ws-att-pair" style="gap:3px;">
+                  <button type="button" class="ws-att-pick-btn is-p" style="padding:1px 6px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
+                  <button type="button" class="ws-att-pick-btn is-a" style="padding:1px 6px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
                 </div>`);
 
-          let salesBoxHtml = '';
-          if (r.purchased) {
-            const remRounded = Math.round(balAmt);
-            if (isEmi && sched.length > 0) {
-              const emiLines = sched.map((inst, idx) => {
-                const n = idx + 1;
-                const ord = n === 1 ? '1st.' : (n === 2 ? '2nd.' : (n === 3 ? '3rd.' : `${n}th.`));
-                const dtShow = fmtDateIN(inst.paid ? (inst.paidDate || inst.dueDate) : inst.dueDate);
-                const stCls = inst.paid ? 'ws-inst-paid' : 'ws-inst-due';
-                const stTxt = inst.paid ? 'PAID' : 'DUE';
-                const amt = Math.round(Number(inst.amount) || 0);
-                return `<div class="ws-sales-emi"><span>${ord} Instalment (${esc(dtShow)})</span><span>${amt} <span class="${stCls}">${stTxt}</span></span></div>`;
-              }).join('');
-              salesBoxHtml = `<div class="ws-sales-box">
-                <div class="ws-sales-line"><span>OFFER PRICE</span><span>${offerPrice}</span></div>
-                <div class="ws-sales-line"><span>BOOKING AMT.</span><span>${Math.round(bookingAmt)}</span></div>
-                <div class="ws-sales-divider"></div>
-                <div class="ws-sales-line"><span>BALANCE AMT.</span><span style="color:${remRounded > 0 ? '#dc2626' : '#16a34a'};">${remRounded}</span></div>
-                ${emiLines}
-              </div>`;
-            } else {
-              salesBoxHtml = `<div class="ws-sales-box">
-                <div class="ws-sales-line"><span>OFFER PRICE</span><span>${offerPrice}</span></div>
-                <div class="ws-sales-line"><span>PAID AMT.</span><span style="color:#16a34a;">${Math.round(totalPaid)}</span></div>
-                ${remRounded > 0
-                  ? `<div class="ws-sales-divider"></div><div class="ws-sales-line"><span>BALANCE AMT.</span><span style="color:#dc2626;">${remRounded}</span></div>`
-                  : `<div class="ws-inst-paid" style="margin-top:2px;">✓ पूर्ण भुगतान (PAID)</div>`}
-              </div>`;
-            }
-          }
-
           const memberKey = getMemberKeyForReg(r);
+          const mem = membersByKey[memberKey] || null;
           const fuCount = fuCountByKey[memberKey] || 0;
           const visitTot = visitStats.countByKey[memberKey] || 1;
           const visitNo = visitStats.indexByRegId[r.id] || 1;
+          const isRegClient = isRegularClientRecord(r, membersByKey);
 
-          return `<tr>
-                  <td class="td-left">
-                    <div class="ws-firm-name">${esc(firmTitle)}</div>
-                    ${addrText ? `<div class="ws-firm-addr">${esc(addrText)}</div>` : ''}
-                    <div class="ws-firm-city">${esc(cityNm)} <span style="font-weight:700;font-size:10.5px;">(${esc(stateNm)})</span></div>
-                  </td>
-                  <td>
-                    <div style="font-weight:700;color:#0f172a;">${esc(String(r.name || '-').toUpperCase())}</div>
-                    <div style="font-size:10.5px;color:#64748b;">${esc(r.workshopId || 'Direct')} · ${esc(fmtDateIN(r.date || r.regDate))}${visitTot > 1 ? ` <span class="badge badge-blue" style="font-size:9.5px;padding:1px 5px;">🔁 ${visitNo}/${visitTot}</span>` : ''}</div>
-                  </td>
-                  <td style="font-weight:700;color:#0f172a;">${esc(r.mobile || '-')}</td>
-                  <td style="font-size:11.5px;font-weight:700;color:#1e293b;">${esc(String(r.businessType || '-').toUpperCase())}</td>
-                  <td>${attHtml}</td>
-                  <td>
+          const srcKey = (mem && mem.dataSource) || r.dataSource || 'Registration';
+          const srcMeta = getPartySourceMeta(srcKey);
+          const srcDet = (mem && mem.sourceDetail) || r.sourceDetail || r.workshopId || 'Direct';
+          const showDet = srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase();
+          const emailVal = String((mem && mem.email) || r.email || '').trim();
+
+          let salesCompactTd = '';
+          if (!isDevMode) {
+            if (r.purchased) {
+              const offerPrice = Math.round(Number(r.finalAmount) || 0);
+              const totalPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : offerPrice;
+              const balAmt = Math.max(0, r.balanceAmount !== undefined ? Number(r.balanceAmount) || 0 : offerPrice - totalPaid);
+              const isEmi = isInstallmentSaleRecord(r);
+              salesCompactTd = `<td><span style="color:#15803d;font-weight:700;">₹${Math.round(totalPaid)}</span>${balAmt > 0 ? ` / <span style="color:#dc2626;font-weight:700;">Due ₹${Math.round(balAmt)}</span>` : ' <span class="muted-note">(' + (isEmi ? 'EMI' : 'Full') + ')</span>'}</td>`;
+            } else {
+              salesCompactTd = '<td class="pg-center"><span class="muted-note">-</span></td>';
+            }
+          }
+
+          const isSelected = r.id === selectedWorkshopRepRegId;
+          return `<tr data-wsrep-select="${esc(r.id)}" class="${isSelected ? 'is-selected-row' : ''}" style="cursor:pointer;">
+                  <td class="pg-sr">${idx + 1}</td>
+                  <td class="pg-clip" title="${esc(firmTitle)} · ${esc(cityRaw)} (${esc(stateShort)})"><strong>${esc(firmTitle)}</strong> <span class="muted-note" style="font-size:10px;">${esc(cityShort)}${stateShort ? ' (' + esc(stateShort) + ')' : ''}</span></td>
+                  <td class="pg-clip" title="${esc(r.name || '')} · ${esc(r.workshopId || 'Direct')}"><strong>${esc(String(r.name || '-').toUpperCase())}</strong> <span class="muted-note" style="font-size:10px;">${esc(r.workshopId || 'Direct')}${visitTot > 1 ? ` 🔁${visitNo}/${visitTot}` : ''}</span></td>
+                  <td><strong>${esc(r.mobile || '-')}</strong></td>
+                  <td class="pg-type" title="${esc(r.businessType || '')}">${esc(typeShort.toUpperCase() || '-')}</td>
+                  <td class="pg-center">${attHtml}</td>
+                  <td class="pg-center">
                     ${r.purchased
-              ? '<div class="ws-yn-big is-yes">Yes</div>'
-              : '<div class="ws-yn-big is-no">NO</div>'}
+              ? `<button type="button" class="ws-grid-tick-btn" data-open-purch="${esc(r.id)}" title="खरीदा (विवरण देखने/बदलने हेतु क्लिक करें)">✔</button>`
+              : `<button type="button" class="ws-grid-mark-btn" data-open-purch="${esc(r.id)}" title="सॉफ्टवेयर सेल / खरीद दर्ज करें">Mark Purchased</button>`}
                   </td>
-                  <td>
+                  <td class="pg-center">
+                    <button type="button" class="${isRegClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-regular-client="${esc(r.id)}" title="${isRegClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">
+                      ${isRegClient ? '✔' : 'Mark Regular'}
+                    </button>
+                  </td>
+                  <td class="pg-addr" title="${esc(addrFull)}">${esc(addrFull)}</td>
+                  <td title="${esc(srcMeta.label)}${showDet ? ' — ' + esc(srcDet) : ''}"><span class="pg-src-pill" style="${srcMeta.style}">${esc(srcMeta.short)}</span>${showDet ? ` <strong>${esc(srcDet)}</strong>` : ''}</td>
+                  <td class="pg-email" title="${esc(emailVal)}">${emailVal ? `<span style="color:#15803d;font-weight:700;">${esc(emailVal)}</span>` : '<span style="color:#b45309;">Pending</span>'}</td>
+                  ${salesCompactTd}
+                  <td class="pg-center">
                     ${r.purchased
-              ? `<span class="badge ${isEmi ? 'badge-amber' : 'badge-green'}" style="font-size:10px;white-space:nowrap;">${isEmi ? '✓ किश्त सेल' : '✓ पूर्ण सेल'}</span>`
-              : `<button type="button" class="btn btn-sm btn-primary" style="padding:3px 9px;font-size:11px;white-space:nowrap;" data-open-purch="${esc(r.id)}">💳 सेल</button>`}
+              ? `<button type="button" class="pg-act-btn" data-toggle-sw-install="${esc(r.id)}" title="Software Install बदलें" style="font-weight:800;color:${r.softwareInstalled ? '#16a34a' : '#dc2626'};">${r.softwareInstalled ? 'Yes' : 'NO'}</button>`
+              : '<span class="muted-note">-</span>'}
                   </td>
-                  <td>${salesBoxHtml}</td>
-                  <td>
-                    ${r.purchased
-              ? `<button type="button" data-toggle-sw-install="${esc(r.id)}" title="Software Install स्टेटस बदलें (क्लिक करें)" style="background:none;border:1px dashed #cbd5e1;border-radius:5px;padding:4px 8px;cursor:pointer;">
-                          <span class="ws-yn-big ${r.softwareInstalled ? 'is-yes' : 'is-no'}">${r.softwareInstalled ? 'Yes' : 'NO'}</span>
-                        </button>`
-              : ''}
-                  </td>
-                  <td>
-                    <button type="button" class="btn-followup-box" data-open-followup="${esc(memberKey)}">
+                  <td class="pg-center">
+                    <button type="button" class="pg-act-btn" data-open-followup="${esc(memberKey)}" title="फॉलोअप / कॉल हिस्ट्री">
                       फॉलोअप${fuCount > 0 ? ` (${fuCount})` : ''}
                     </button>
                   </td>
@@ -16084,6 +16180,41 @@
           if (target.closest('#wsReportUnpurchasedBanner')) {
             wrSubTab = wrSubTab === 'present_not_bought' ? 'all' : 'present_not_bought';
             renderWorkshopReportView();
+            return;
+          }
+
+          const regClientBtn = target.closest('[data-toggle-regular-client]');
+          if (regClientBtn) {
+            const rid = regClientBtn.getAttribute('data-toggle-regular-client');
+            const reg = (db.registrations || []).find(r => r.id === rid);
+            if (reg) {
+              const membersByKey = getMembersByMobMap();
+              const nextVal = !isRegularClientRecord(reg, membersByKey);
+              const mk = getMemberKeyForReg(reg);
+              (db.registrations || []).forEach(r => {
+                if (getMemberKeyForReg(r) === mk) r.isRegularClient = nextVal;
+              });
+              if (membersByKey[mk]) membersByKey[mk].isRegularClient = nextVal;
+              selectedWorkshopRepRegId = reg.id;
+              saveDB();
+              renderWorkshopReportView();
+              flashScreen('edit');
+              showToast(nextVal ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।');
+            }
+            return;
+          }
+
+          const wsRepRow = target.closest('tr[data-wsrep-select]');
+          if (wsRepRow && !target.closest('button, a, input, select')) {
+            const rid = wsRepRow.getAttribute('data-wsrep-select') || '';
+            if (rid) {
+              selectedWorkshopRepRegId = rid;
+              document.querySelectorAll('#wsReportBody tr[data-wsrep-select]').forEach(tr => {
+                tr.classList.toggle('is-selected-row', tr.getAttribute('data-wsrep-select') === rid);
+              });
+              const selReg = (db.registrations || []).find(r => r.id === rid) || null;
+              renderWorkshopReportDetailStrip(selReg, getMembersByMobMap());
+            }
             return;
           }
 

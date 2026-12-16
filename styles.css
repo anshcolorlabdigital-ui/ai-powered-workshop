@@ -4712,6 +4712,154 @@ table.party-grid-table td.pg-email {
   }
 }
 
+/* ==================== COMPACT REGISTRATION & SALES MOCKUP BAR & LOG STRIP ==================== */
+.ws-ds-banner-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ws-ds-prefix {
+  font-size: 13px;
+  font-weight: 800;
+  color: #334155;
+  letter-spacing: 0.3px;
+}
+
+.ws-ds-name {
+  font-size: 17px;
+  font-weight: 900;
+  color: #dc2626;
+  letter-spacing: 0.2px;
+}
+
+.ws-rep-kpi-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+  align-items: stretch;
+}
+
+.ws-rep-kpi-strip .ws-rep-kpi-box {
+  flex: 1 1 108px;
+  padding: 5px 8px;
+  min-width: 96px;
+}
+
+.ws-rep-kpi-strip .ws-rep-kpi-num {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+.ws-rep-kpi-box.is-amber-card {
+  background: #fef9c3;
+  border: 2px solid #f59e0b;
+}
+
+.ws-rep-kpi-box.is-green-card {
+  background: #dcfce7;
+  border: 2px solid #22c55e;
+}
+
+.ws-rep-detail-strip {
+  display: grid;
+  grid-template-columns: 195px 1.15fr 1.15fr;
+  border: 1.5px solid #94a3b8;
+  border-radius: 6px;
+  background: #ffffff;
+  margin-bottom: 8px;
+  overflow: hidden;
+  font-size: 12px;
+}
+
+.ws-rep-detail-col {
+  padding: 6px 10px;
+  border-right: 1px solid #cbd5e1;
+  min-width: 0;
+}
+
+.ws-rep-detail-col:last-child {
+  border-right: none;
+}
+
+.ws-rep-detail-head-red {
+  color: #dc2626;
+  font-weight: 800;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.ws-rep-detail-head-blue {
+  color: #1e3a8a;
+  font-weight: 800;
+  font-size: 11.5px;
+  margin-bottom: 3px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+
+.ws-rep-sheet-scroll {
+  max-height: calc(100vh - 355px);
+  min-height: 250px;
+}
+
+.ws-grid-mark-btn {
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  color: #b91c1c;
+  font-weight: 800;
+  font-size: 10px;
+  line-height: 1.15;
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.ws-grid-mark-btn:hover {
+  background: #fee2e2;
+  border-color: #ef4444;
+}
+
+.ws-grid-tick-btn {
+  border: 1px solid #86efac;
+  background: #dcfce7;
+  color: #15803d;
+  font-weight: 900;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 9px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.ws-grid-tick-btn.is-red {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+table.party-grid-table tbody tr.is-selected-row {
+  background: #dbeafe !important;
+}
+
+@media (max-width: 900px) {
+  .ws-rep-detail-strip {
+    grid-template-columns: 1fr;
+  }
+  .ws-rep-detail-col {
+    border-right: none;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .ws-rep-detail-col:last-child {
+    border-bottom: none;
+  }
+}
+
 table.party-grid-table td.pg-center {
   text-align: center;
 }
