@@ -9821,6 +9821,7 @@
 
   function getMemberActivityGroups() {
     const visibleRegs = (db.registrations || []).filter(r => !(isDealerPartnerSession() && r.dealerId !== session.id));
+    const membersByKey = getMembersByMobMap();
     const groupsMap = {};
     visibleRegs.forEach(r => {
       const key = getMemberKeyForReg(r);
@@ -9833,7 +9834,7 @@
           businessType: r.businessType || '',
           address: r.address || '',
           city: normalizeReportCityLabel(r) || '-',
-          state: extractStateFromRecord(r, getWorkshopById(r.workshopId)),
+          state: formatPartyStateShort(extractStateFromRecord(r, getWorkshopById(r.workshopId))),
           email: r.email || '',
           regs: []
         };
@@ -9847,6 +9848,26 @@
       g.regs.push(r);
     });
 
+    // Include Party Master records (e.g. Photographer Sangh / WhatsApp Group imports) that have no registration rows yet
+    (db.members || []).forEach(m => {
+      if (!m || (isDealerPartnerSession() && m.dealerId !== session.id)) return;
+      const mob = String(m.mobile || '').replace(/\D/g, '').slice(-10);
+      const key = mob.length === 10 ? mob : ('ID:' + String(m.id || ''));
+      if (!key || key === 'ID:' || groupsMap[key]) return;
+      groupsMap[key] = {
+        memberKey: key,
+        mobile: mob || String(m.mobile || ''),
+        name: m.name || '-',
+        studio: m.studio || '',
+        businessType: m.businessType || '',
+        address: m.address || '',
+        city: String(m.clientCity || '-').trim().toUpperCase() || '-',
+        state: formatPartyStateShort(m.state || extractStateFromRecord(m, null)),
+        email: m.email || '',
+        regs: []
+      };
+    });
+
     const fuMap = {};
     (db.followups || []).forEach(f => {
       const fk = String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '');
@@ -9857,6 +9878,13 @@
 
     return Object.values(groupsMap)
       .map(g => {
+        const mem = membersByKey[g.memberKey] || null;
+        if (mem) {
+          if (!g.studio && mem.studio) g.studio = mem.studio;
+          if (!g.address && mem.address) g.address = mem.address;
+          if (!g.email && mem.email) g.email = mem.email;
+          if (g.city === '-' && mem.clientCity) g.city = String(mem.clientCity).trim().toUpperCase();
+        }
         const sortedRegs = g.regs.slice().sort((a, b) => {
           const da = normalizeExcelDate(a.regDate || a.createdAt || a.date) || '9999-12-31';
           const dbDt = normalizeExcelDate(b.regDate || b.createdAt || b.date) || '9999-12-31';
@@ -9875,10 +9903,14 @@
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : 'Manual Entry');
+        const srcMeta = getPartySourceMeta(rawSrc);
+        const sourceDetail = String((mem && mem.sourceDetail) || firstReg.sourceDetail || firstWsReg.workshopId || (g.regs.length ? 'Direct' : '')).trim();
+        const workshopIds = Array.from(new Set(g.regs.map(r => (r.workshopId && String(r.workshopId).toLowerCase() !== 'direct') ? String(r.workshopId) : 'Direct')));
 
         return Object.assign(g, {
           regs: wsSorted,
-          firstRegDate: normalizeExcelDate(firstReg.regDate || firstReg.createdAt || firstReg.date),
+          firstRegDate: normalizeExcelDate(firstReg.regDate || firstReg.createdAt || firstReg.date || (mem && mem.joinedDate)),
           firstWorkshopLabel: firstWsReg.workshopId
             ? `${fmtDateIN(firstWsReg.date || (firstWsObj && firstWsObj.date))} · ${normalizeReportCityLabel(firstWsReg) || (firstWsObj && firstWsObj.city) || firstWsReg.workshopId}`
             : (firstWsReg.date ? fmtDateIN(firstWsReg.date) : '-'),
@@ -9888,6 +9920,12 @@
           primaryPurch,
           totalPaid,
           totalDue,
+          dataSource: srcMeta.key,
+          sourceLabel: srcMeta.label,
+          sourceShort: srcMeta.short,
+          sourceStyle: srcMeta.style,
+          sourceDetail,
+          workshopIds,
           logs,
           latestLog: logs[0] || null
         });
@@ -9978,15 +10016,44 @@
     }
     const groups = getMemberActivityGroups();
 
+    const srcSel = $('followupSourceFilter');
+    if (srcSel) {
+      const prevSrc = srcSel.value || 'all';
+      const srcMaster = getPartySourcesMasterList(db);
+      const wsOpts = sortedWorkshops(db.workshops).map(w => {
+        const cnt = groups.filter(g => g.workshopIds.includes(w.id)).length;
+        return `<option value="ws:${esc(w.id)}">${esc(w.id)} · ${esc(w.city || '')} (${cnt})</option>`;
+      });
+      const directCnt = groups.filter(g => g.workshopIds.includes('Direct')).length;
+      if (directCnt > 0) wsOpts.push(`<option value="ws:Direct">Direct रजिस्ट्रेशन (${directCnt})</option>`);
+      const srcOpts = srcMaster.map(s => {
+        const cnt = groups.filter(g => String(g.dataSource || '').toLowerCase() === String(s).toLowerCase()).length;
+        return `<option value="src:${esc(s)}">${esc(s)} (${cnt})</option>`;
+      });
+      srcSel.innerHTML =
+        `<option value="all">डेटा सोर्स (सभी · ${groups.length})</option>` +
+        (wsOpts.length ? `<optgroup label="वर्कशॉप बैच (WS)">${wsOpts.join('')}</optgroup>` : '') +
+        `<optgroup label="पार्टी डेटा सोर्स (संघ / WhatsApp / अन्य)">${srcOpts.join('')}</optgroup>`;
+      if (Array.from(srcSel.options).some(o => o.value === prevSrc)) srcSel.value = prevSrc;
+    }
+
     const q = ($('followupSearchInput')?.value || '').trim().toLowerCase();
     const lf = $('followupListFilter')?.value || 'all';
+    const sf = $('followupSourceFilter')?.value || 'all';
     const filtered = groups.filter(g => {
       if (lf === 'pending_buy' && g.isPurchased) return false;
       if (lf === 'pending_install' && !(g.isPurchased && !g.isInstalled)) return false;
       if (lf === 'has_logs' && g.logs.length === 0) return false;
       if (lf === 'purchased' && !g.isPurchased) return false;
+      if (sf.startsWith('ws:')) {
+        const wid = sf.slice(3);
+        if (!g.workshopIds.includes(wid)) return false;
+      } else if (sf.startsWith('src:')) {
+        const sVal = sf.slice(4).toLowerCase();
+        if (String(g.dataSource || '').toLowerCase() !== sVal) return false;
+      }
       if (q) {
-        const hay = [g.name, g.mobile, g.studio, g.city, g.state, g.businessType, g.address].join(' ').toLowerCase();
+        const hay = [g.name, g.mobile, g.studio, g.city, g.state, g.businessType, g.address, g.dataSource, g.sourceDetail].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -10137,24 +10204,21 @@
                     <th class="pg-sr">#</th>
                     <th>मेंबर / स्टूडियो</th>
                     <th>मोबाइल व शहर</th>
-                    <th>पहला रजि.</th>
-                    <th>वर्कशॉप</th>
-                    <th>खरीद</th>
-                    <th>कॉल्स</th>
+                    <th>डेटा सोर्स</th>
+                    <th style="text-align:center;">कॉल्स</th>
                     <th>अंतिम जवाब</th>
-                    <th>एक्शन</th>
+                    <th style="text-align:center;">एक्शन</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${filtered.map((g, idx) => {
         const isActive = activeGroup && activeGroup.memberKey === g.memberKey;
+        const showDet = g.sourceDetail && g.sourceDetail.toLowerCase() !== g.sourceLabel.toLowerCase();
         return `<tr data-select-fu-member="${esc(g.memberKey)}" class="${isActive ? 'is-selected-row' : ''}" style="cursor:pointer;">
                       <td class="pg-sr">${idx + 1}</td>
                       <td class="pg-clip" title="${esc(g.name)}${g.studio ? ' — ' + esc(g.studio) : ''}"><strong>${esc(g.name)}</strong>${g.studio ? ` <span class="muted-note" style="font-size:10.5px;">(${esc(g.studio)})</span>` : ''}</td>
                       <td><strong>${esc(g.mobile || '-')}</strong> <span style="font-size:10.5px;color:#dc2626;">${esc(g.city)}</span></td>
-                      <td>${esc(fmtDateIN(g.firstRegDate))}</td>
-                      <td class="pg-center"><strong>${g.regs.length}</strong> <span style="color:#16a34a;font-size:10.5px;">(P:${g.attendedCount})</span></td>
-                      <td class="pg-center">${g.isPurchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#dc2626;font-weight:700;">NO</span>'}</td>
+                      <td title="${esc(g.sourceLabel)}${showDet ? ' — ' + esc(g.sourceDetail) : ''}"><span class="pg-src-pill" style="${g.sourceStyle}">${esc(g.sourceShort)}</span>${showDet ? ` <strong>${esc(g.sourceDetail)}</strong>` : ''}</td>
                       <td class="pg-center"><strong>${g.logs.length}</strong></td>
                       <td class="pg-addr" title="${g.latestLog ? esc((g.latestLog.outcome ? g.latestLog.outcome + ' — ' : '') + g.latestLog.note) : ''}">${g.latestLog ? `<strong>${esc(fmtDateIN(g.latestLog.date))}</strong> ${g.latestLog.outcome ? esc(g.latestLog.outcome) + ' · ' : ''}${esc(g.latestLog.note)}` : '<span class="muted-note">-</span>'}</td>
                       <td class="pg-center"><button type="button" class="pg-act-btn" data-select-fu-member="${esc(g.memberKey)}">चुनें / कॉल</button></td>
@@ -14674,6 +14738,7 @@
 
     $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
     $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
+    $('followupSourceFilter')?.addEventListener('change', renderFollowupReportView);
 
     document.addEventListener('submit', e => {
       if (e.target && e.target.id === 'followupAddForm') {

@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ag" />
+  <link rel="stylesheet" href="styles.css?v=20261216ah" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -2107,12 +2107,12 @@
             <span id="wsRepDataSourceTitle" class="ws-ds-name">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</span>
           </div>
           <div class="report-export-actions" style="align-items:center;">
-            <h2 class="section-red-heading left-align" style="font-size:17px;margin:0 8px 0 0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
             <button id="repRefreshCloudBtn" class="btn btn-outline-blue btn-sm" type="button"
               title="सभी फिल्टर रीसेट करें और क्लाउड से ताज़ा रजिस्ट्रेशन व सेल लाएं">🔄 ताज़ा डेटा लाएं</button>
             <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
+          <h2 class="section-red-heading left-align" style="font-size:17px;margin:0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
         </div>
         <div class="ws-rep-filter-bar" style="grid-template-columns:1.55fr 0.85fr 0.78fr 0.85fr 0.95fr 1.15fr;margin-bottom:8px;">
           <select id="repWorkshopFilter" aria-label="वर्कशॉप, क्लास व सीधा रजिस्ट्रेशन">
@@ -2145,6 +2145,9 @@
       <section id="view-r-followup" class="view-section">
         <div class="view-header-bar" style="margin-bottom:8px;">
           <h2 class="section-red-heading left-align">मेंबर्स एक्टिविटी व फॉलोअप हिस्ट्री</h2>
+          <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="डेटा सोर्स फिल्टर">
+            <option value="all">डेटा सोर्स (सभी)</option>
+          </select>
           <div class="report-export-actions">
             <button class="btn btn-outline-blue btn-sm" data-jump="r-workshop" type="button">← रजिस्ट्रेशन व सेल
               रिपोर्ट</button>
@@ -3294,7 +3297,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ag"></script>
+  <script src="portal.js?v=20261216ah"></script>
 </body>
 
 </html>
