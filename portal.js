@@ -8671,13 +8671,13 @@
         <thead><tr><th>क्र.</th><th>रोल का नाम (सिंक लेबल)</th><th>लॉगिन टैब / प्रकार</th><th>एक्शन</th></tr></thead>
         <tbody>
           ${roles.map((r, i) => {
-            const scopeLbl = r.isGuest
-              ? '<span class="badge badge-gray">🌐 पब्लिक मोड (बिना लॉगिन)</span>'
-              : (r.loginScope === 'admin'
-                ? `<span class="badge badge-red">🛡️ एडमिन लॉगिन${r.lockedAllTrue ? ' 🔒' : ''}</span>`
-                : '<span class="badge badge-blue">👤 यूज़र लॉगिन</span>');
-            const canDelete = !r.isCore && !r.isGuest && !r.lockedAllTrue;
-            return `<tr>
+      const scopeLbl = r.isGuest
+        ? '<span class="badge badge-gray">🌐 पब्लिक मोड (बिना लॉगिन)</span>'
+        : (r.loginScope === 'admin'
+          ? `<span class="badge badge-red">🛡️ एडमिन लॉगिन${r.lockedAllTrue ? ' 🔒' : ''}</span>`
+          : '<span class="badge badge-blue">👤 यूज़र लॉगिन</span>');
+      const canDelete = !r.isCore && !r.isGuest && !r.lockedAllTrue;
+      return `<tr>
               <td>${i + 1}</td>
               <td><strong>${esc(r.label)}</strong> <code class="muted-note">(${esc(r.key)})</code></td>
               <td>${scopeLbl}</td>
@@ -8686,7 +8686,7 @@
                 ${canDelete ? `<button type="button" class="btn btn-sm btn-red" data-del-role-key="${esc(r.key)}">हटाएं</button>` : '<span class="muted-note">मुख्य रोल</span>'}
               </td>
             </tr>`;
-          }).join('')}
+    }).join('')}
         </tbody>
       </table>
     `;
@@ -9899,23 +9899,84 @@
       });
   }
 
-  function renderFollowupReportView() {
-    const groups = getMemberActivityGroups();
-    const totalMembers = groups.length;
-    const pendingBuy = groups.filter(g => !g.isPurchased).length;
-    const pendingInstall = groups.filter(g => g.isPurchased && !g.isInstalled).length;
-    const totalCalls = groups.reduce((s, g) => s + g.logs.length, 0);
-    const multiWs = groups.filter(g => g.regs.length > 1).length;
+  let _fuSpeechRec = null;
+  let _fuVoiceLangPref = 'hi-IN';
 
-    if ($('followupKpiGrid')) {
-      $('followupKpiGrid').innerHTML = `
-          <div class="kpi-box"><div class="kpi-num">${totalMembers}</div><div class="kpi-lbl">कुल मेंबर्स</div></div>
-          <div class="kpi-box amber"><div class="kpi-num">${pendingBuy}</div><div class="kpi-lbl">सॉफ्टवेयर खरीद बाकी</div></div>
-          <div class="kpi-box red"><div class="kpi-num">${pendingInstall}</div><div class="kpi-lbl">इंस्टॉलेशन बाकी</div></div>
-          <div class="kpi-box blue"><div class="kpi-num">${totalCalls}</div><div class="kpi-lbl">कुल फॉलोअप / कॉल</div></div>
-          <div class="kpi-box green"><div class="kpi-num">${multiWs}</div><div class="kpi-lbl">1+ वर्कशॉप अटेंड/रजि.</div></div>
-        `;
+  /** Toggle live Hindi/English voice dictation into the follow-up note input via browser SpeechRecognition. */
+  function toggleFollowupVoiceDictation() {
+    const btn = $('fuVoiceMicBtn');
+    const noteInp = $('fuNoteInput');
+    const langSel = $('fuVoiceLang');
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      showToast('⚠️ आपका ब्राउज़र वॉइस टाइपिंग सपोर्ट नहीं करता — कृपया Google Chrome या Microsoft Edge उपयोग करें।', 5000);
+      return;
     }
+    if (_fuSpeechRec) {
+      try { _fuSpeechRec.stop(); } catch (e) { }
+      _fuSpeechRec = null;
+      if (btn) {
+        btn.classList.remove('is-listening');
+        btn.textContent = '🎤 बोलें';
+      }
+      return;
+    }
+    if (langSel && langSel.value) _fuVoiceLangPref = langSel.value;
+    const rec = new SR();
+    rec.lang = _fuVoiceLangPref || 'hi-IN';
+    rec.interimResults = true;
+    rec.continuous = false;
+    const baseText = (noteInp && noteInp.value ? noteInp.value.trim() : '');
+    _fuSpeechRec = rec;
+    if (btn) {
+      btn.classList.add('is-listening');
+      btn.textContent = '🔴 रुकें (सुन रहा है...)';
+    }
+    rec.onresult = ev => {
+      let transcript = '';
+      for (let i = 0; i < ev.results.length; i++) {
+        transcript += ev.results[i][0].transcript + ' ';
+      }
+      transcript = transcript.trim();
+      if (noteInp) {
+        noteInp.value = baseText ? (baseText + ' ' + transcript) : transcript;
+      }
+    };
+    rec.onerror = err => {
+      _fuSpeechRec = null;
+      if (btn) {
+        btn.classList.remove('is-listening');
+        btn.textContent = '🎤 बोलें';
+      }
+      const msg = (err && err.error === 'not-allowed')
+        ? '⚠️ माइक्रोफोन की अनुमति दें (ब्राउज़र में Allow Mic चुनें)।'
+        : '⚠️ वॉइस रिकॉर्डिंग बंद हुई — पुनः प्रयास करें।';
+      showToast(msg, 4000);
+    };
+    rec.onend = () => {
+      _fuSpeechRec = null;
+      if (btn) {
+        btn.classList.remove('is-listening');
+        btn.textContent = '🎤 बोलें';
+      }
+    };
+    try {
+      rec.start();
+    } catch (e) {
+      _fuSpeechRec = null;
+      if (btn) {
+        btn.classList.remove('is-listening');
+        btn.textContent = '🎤 बोलें';
+      }
+    }
+  }
+
+  function renderFollowupReportView() {
+    if (_fuSpeechRec) {
+      try { _fuSpeechRec.stop(); } catch (e) { }
+      _fuSpeechRec = null;
+    }
+    const groups = getMemberActivityGroups();
 
     const q = ($('followupSearchInput')?.value || '').trim().toLowerCase();
     const lf = $('followupListFilter')?.value || 'all';
@@ -9925,30 +9986,34 @@
       if (lf === 'has_logs' && g.logs.length === 0) return false;
       if (lf === 'purchased' && !g.isPurchased) return false;
       if (q) {
-        const hay = [g.name, g.mobile, g.studio, g.city, g.state, g.businessType].join(' ').toLowerCase();
+        const hay = [g.name, g.mobile, g.studio, g.city, g.state, g.businessType, g.address].join(' ').toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
+    const navList = filtered.length ? filtered : groups;
     const selEl = $('followupMemberSelect');
     if (selEl) {
-      const listForSelect = filtered.length ? filtered : groups;
       selEl.innerHTML =
-        '<option value="">-- मेंबर चुनें (' + listForSelect.length + ') --</option>' +
-        listForSelect
+        '<option value="">-- मेंबर चुनें (' + navList.length + ') --</option>' +
+        navList
           .map(g => `<option value="${esc(g.memberKey)}">${esc(g.name)}${g.mobile ? ' · ' + esc(g.mobile) : ''}${g.studio ? ' (' + esc(g.studio) + ')' : ''}${g.logs.length ? ' [' + g.logs.length + ' कॉल]' : ''}</option>`)
           .join('');
     }
 
-    let activeGroup = groups.find(g => g.memberKey === selectedFollowupMemberKey) || null;
-    if (!activeGroup && filtered.length) {
-      activeGroup = filtered[0];
-      selectedFollowupMemberKey = activeGroup.memberKey;
-    }
+    let activeGroup = navList.find(g => g.memberKey === selectedFollowupMemberKey)
+      || groups.find(g => g.memberKey === selectedFollowupMemberKey)
+      || navList[0]
+      || null;
+    if (activeGroup) selectedFollowupMemberKey = activeGroup.memberKey;
     if (selEl && activeGroup && Array.from(selEl.options).some(o => o.value === activeGroup.memberKey)) {
       selEl.value = activeGroup.memberKey;
     }
+
+    const activeIdx = activeGroup ? navList.findIndex(g => g.memberKey === activeGroup.memberKey) : -1;
+    const prevKey = activeIdx > 0 ? navList[activeIdx - 1].memberKey : '';
+    const nextKey = (activeIdx >= 0 && activeIdx < navList.length - 1) ? navList[activeIdx + 1].memberKey : '';
 
     const detailWrap = $('followupDetailPanel');
     if (detailWrap) {
@@ -9957,53 +10022,26 @@
       } else {
         const g = activeGroup;
         const waNum = g.mobile ? ('91' + g.mobile) : '';
-        const todayIso = getTodayIsoLocal();
         detailWrap.innerHTML = `
             <div class="fu-shell-card">
               <div class="fu-head-banner">
-                <div>
-                  <div style="font-size:17px;font-weight:800;color:#0f172a;">${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}</div>
+                <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
+                <div class="fu-head-center">
+                  <div style="font-size:17px;font-weight:800;color:#0f172a;">
+                    ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
+                    ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:11.5px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+                  </div>
                   <div style="font-size:12.5px;color:#334155;font-weight:700;margin-top:2px;">
-                    📱 ${esc(g.mobile || '-')} · 📍 ${esc(g.city)} (${esc(g.state)})${g.businessType ? ' · 💼 ' + esc(g.businessType) : ''}
+                    📱 ${esc(g.mobile || '-')} · 📍 ${esc(g.address ? g.address + ' · ' : '')}${esc(g.city)} (${esc(g.state)})${g.businessType ? ' · 💼 ' + esc(g.businessType) : ''}
+                  </div>
+                  <div class="fu-head-actions">
+                    ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नया बैच जोड़ें (Repeat)</button>` : ''}
+                    ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+                    ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
+                    ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
                   </div>
                 </div>
-                <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नए बैच में जोड़ें (Repeat)</button>` : ''}
-                  ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
-                  ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
-                </div>
-              </div>
-
-              <div class="fu-milestone-grid">
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">पहला रजिस्ट्रेशन</div>
-                  <div class="fu-mini-val">${esc(fmtDateIN(g.firstRegDate))}</div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">पहली वर्कशॉप</div>
-                  <div class="fu-mini-val" style="font-size:12.5px;">${esc(g.firstWorkshopLabel)}</div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">कुल वर्कशॉप (उपस्थित)</div>
-                  <div class="fu-mini-val">${g.regs.length} <span style="color:#16a34a;font-size:13px;">(P: ${g.attendedCount})</span></div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">सॉफ्टवेयर स्थिति</div>
-                  <div class="fu-mini-val" style="color:${g.isPurchased ? '#16a34a' : '#dc2626'};">
-                    ${g.isPurchased ? `खरीदा (${fmtMoney(g.primaryPurch.finalAmount || g.totalPaid)})` : 'खरीद बाकी'}
-                  </div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">इंस्टॉल स्टेटस</div>
-                  <div class="fu-mini-val" style="color:${g.isInstalled ? '#16a34a' : (g.isPurchased ? '#dc2626' : '#64748b')};">
-                    ${g.isPurchased ? (g.isInstalled ? 'Yes (Installed)' : 'NO (Pending)') : '-'}
-                  </div>
-                </div>
-                <div class="fu-mini-box">
-                  <div class="fu-mini-lbl">कुल फॉलोअप / कॉल</div>
-                  <div class="fu-mini-val" style="color:#113b94;">${g.logs.length} बार</div>
-                </div>
+                <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
               </div>
 
               <div class="fu-two-col">
@@ -10045,7 +10083,7 @@
                     <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
                     <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
                     <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
-                    <div class="grid-3 gap-8">
+                    <div class="grid-2 gap-8">
                       <select id="fuTypeSelect" required>
                         <option value="Call">📞 फोन कॉल (Call)</option>
                         <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
@@ -10053,19 +10091,26 @@
                         <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
                         <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
                       </select>
-                      <select id="fuOutcomeSelect" required>
-                        <option value="Positive / Interested">👍 पॉजिटिव / इंटरेस्टेड</option>
-                        <option value="Callback Requested">🔁 दोबारा कॉल करना है</option>
-                        <option value="Next Workshop">📅 अगली वर्कशॉप आएंगे</option>
-                        <option value="EMI Discussed">💳 किश्त प्लान पूछा</option>
-                        <option value="No Response">📵 फोन नहीं उठाया</option>
-                        <option value="Not Interested">❌ अभी नहीं चाहिए</option>
-                        <option value="Purchased / Done">✅ खरीदारी / कार्य पूर्ण</option>
-                      </select>
-                      <input type="date" id="fuNextDateInput" title="अगला फॉलोअप दिनांक" value="${esc(todayIso)}" />
+                      <div>
+                        <input type="text" id="fuOutcomeInput" list="fuOutcomeDatalist" placeholder="जवाब / स्टेटस टाइप करें (ब्लैंक रख सकते हैं)..." autocomplete="off" />
+                        <datalist id="fuOutcomeDatalist">
+                          <option value="Positive / Interested"></option>
+                          <option value="Callback Requested"></option>
+                          <option value="Next Workshop"></option>
+                          <option value="EMI Discussed"></option>
+                          <option value="No Response"></option>
+                          <option value="Not Interested"></option>
+                          <option value="Purchased / Done"></option>
+                        </datalist>
+                      </div>
                     </div>
-                    <div style="display:flex;gap:8px;margin-top:8px;">
-                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें (जैसे: अगले हफ्ते डेमो लेना है)..." style="flex:1;" />
+                    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
+                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें या माइक से बोलें..." style="flex:1;min-width:190px;" />
+                      <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="ऑडियो बोलकर लिखने की भाषा चुनें">
+                        <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
+                        <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
+                      </select>
+                      <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="माइक से हिंदी या English में बोलकर लिखें">🎤 बोलें</button>
                       <button type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
                     </div>
                   </form>
@@ -10073,14 +10118,13 @@
                   <div class="table-scroll" style="max-height:260px;">
                     ${g.logs.length
             ? `<table class="ws-mockup-table">
-                          <thead><tr><th>दिनांक</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th>अगली दि.</th><th>हटाएं</th></tr></thead>
+                          <thead><tr><th>दिनांक</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th>हटाएं</th></tr></thead>
                           <tbody>
                             ${g.logs.map(log => `<tr>
                               <td><strong>${esc(fmtDateIN(log.date))}</strong><br><span style="font-size:10px;color:#64748b;">${esc(log.time || '')}</span></td>
                               <td><span class="badge badge-blue">${esc(log.type || 'Call')}</span></td>
                               <td style="font-weight:700;font-size:11.5px;">${esc(log.outcome || '-')}</td>
                               <td class="td-left" style="font-size:12px;">${esc(log.note || '-')}</td>
-                              <td style="font-size:11.5px;">${esc(log.nextDate ? fmtDateIN(log.nextDate) : '-')}</td>
                               <td><button type="button" class="btn btn-sm btn-red" style="padding:2px 6px;" data-del-followup="${esc(log.id)}">🗑</button></td>
                             </tr>`).join('')}
                           </tbody>
@@ -10497,16 +10541,16 @@
         $('dlrPriceListTableWrap').innerHTML = activeItems.length
           ? `<table class="data-table"><thead><tr><th>आइटम / मॉडल</th><th>एंड यूज़र MRP</th><th>एंड यूज़र स्टैंडर्ड/लॉन्चिंग</th><th>आपका डीलर प्राइस</th><th>लागू प्रकार</th></tr></thead><tbody>
               ${activeItems.map(it => {
-                const ic = getPricingCalc(it.pricing);
-                const eff = getEffectiveDealerPrice(it.id, d.id);
-                return `<tr>
+            const ic = getPricingCalc(it.pricing);
+            const eff = getEffectiveDealerPrice(it.id, d.id);
+            return `<tr>
                   <td><strong>${esc(it.name)}</strong>${it.code ? `<br><span class="muted-note">${esc(it.code)}</span>` : ''}</td>
                   <td>${fmtMoney(ic.mrp)}</td>
                   <td>${fmtMoney(ic.afterDisc)}</td>
                   <td><strong style="font-size:15px;color:${eff.isCustom ? '#b45309' : '#15803d'};">${fmtMoney(eff.price)}</strong></td>
                   <td><span class="badge ${eff.isCustom ? 'badge-amber' : 'badge-green'}">${eff.isCustom ? '⭐ स्पेशल परफॉर्मेंस रेट' : 'कॉमन डीलर रेट'}</span>${eff.note && eff.isCustom ? `<div class="muted-note">${esc(eff.note)}</div>` : ''}</td>
                 </tr>`;
-              }).join('')}
+          }).join('')}
             </tbody></table>`
           : '<p class="muted-note">कोई आइटम उपलब्ध नहीं है।</p>';
       }
@@ -10966,7 +11010,7 @@
     const s = String(val).trim();
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     const dmy = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})$/);
-    if (dmy) return `${ dmy[3] } -${ dmy[2] } -${ dmy[1] } `;
+    if (dmy) return `${dmy[3]} -${dmy[2]} -${dmy[1]} `;
     return s.slice(0, 10);
   }
 
@@ -11005,34 +11049,34 @@
     const [y, m] = todayIso.split('-').map(Number);
     if (mode === 'fy') {
       const fyStartYear = m >= 4 ? y : (y - 1);
-      const from = `${ fyStartYear }-04-01`;
-      const to = `${ fyStartYear + 1 }-03 - 31`;
-      const enRange = `FY ${ fyStartYear } -${ String(fyStartYear + 1).slice(-2) } (${ fmtDateIN(from) } to ${ fmtDateIN(to) })`;
-      return { mode, from, to, label: `FY ${ fyStartYear } -${ String(fyStartYear + 1).slice(-2) } (${ fmtDateIN(from) } से ${ fmtDateIN(to) })`, enLabel: enRange };
+      const from = `${fyStartYear}-04-01`;
+      const to = `${fyStartYear + 1}-03 - 31`;
+      const enRange = `FY ${fyStartYear} -${String(fyStartYear + 1).slice(-2)} (${fmtDateIN(from)} to ${fmtDateIN(to)})`;
+      return { mode, from, to, label: `FY ${fyStartYear} -${String(fyStartYear + 1).slice(-2)} (${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: enRange };
     }
     if (mode === 'this_month') {
-      const from = `${ y } -${ String(m).padStart(2, '0') }-01`;
+      const from = `${y} -${String(m).padStart(2, '0')}-01`;
       const lastDay = new Date(y, m, 0).getDate();
-      const to = `${ y } -${ String(m).padStart(2, '0') } -${ String(lastDay).padStart(2, '0') } `;
-      return { mode, from, to, label: `इस माह(${ fmtDateIN(from) } से ${ fmtDateIN(to) })`, enLabel: `This Month(${ fmtDateIN(from) } to ${ fmtDateIN(to) })` };
+      const to = `${y} -${String(m).padStart(2, '0')} -${String(lastDay).padStart(2, '0')} `;
+      return { mode, from, to, label: `इस माह(${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: `This Month(${fmtDateIN(from)} to ${fmtDateIN(to)})` };
     }
     if (mode === 'last_month') {
       const dt = new Date(y, m - 2, 1);
       const ly = dt.getFullYear();
       const lm = dt.getMonth() + 1;
-      const from = `${ ly } -${ String(lm).padStart(2, '0') }-01`;
+      const from = `${ly} -${String(lm).padStart(2, '0')}-01`;
       const lastDay = new Date(ly, lm, 0).getDate();
-      const to = `${ ly } -${ String(lm).padStart(2, '0') } -${ String(lastDay).padStart(2, '0') } `;
-      return { mode, from, to, label: `पिछला माह(${ fmtDateIN(from) } से ${ fmtDateIN(to) })`, enLabel: `Last Month(${ fmtDateIN(from) } to ${ fmtDateIN(to) })` };
+      const to = `${ly} -${String(lm).padStart(2, '0')} -${String(lastDay).padStart(2, '0')} `;
+      return { mode, from, to, label: `पिछला माह(${fmtDateIN(from)} से ${fmtDateIN(to)})`, enLabel: `Last Month(${fmtDateIN(from)} to ${fmtDateIN(to)})` };
     }
     if (mode === 'custom') {
       const from = fromVal || '';
       const to = toVal || '';
       const lbl = (from || to)
-        ? `${ from ? fmtDateIN(from) : 'शुरू' } से ${ to ? fmtDateIN(to) : 'आज' } `
+        ? `${from ? fmtDateIN(from) : 'शुरू'} से ${to ? fmtDateIN(to) : 'आज'} `
         : 'कस्टम डेट रेंज';
       const enLbl = (from || to)
-        ? `${ from ? fmtDateIN(from) : 'Start' } to ${ to ? fmtDateIN(to) : 'Today' } `
+        ? `${from ? fmtDateIN(from) : 'Start'} to ${to ? fmtDateIN(to) : 'Today'} `
         : 'Custom Date Range';
       return { mode, from, to, label: lbl, enLabel: enLbl };
     }
@@ -11809,9 +11853,9 @@
       importRows(records) {
         const imported = records.map((rec, i) => {
           let pr = null, wp = {}, dc = {};
-          try { if (rec.EndUserPricingJSON) pr = JSON.parse(rec.EndUserPricingJSON); } catch (e) {}
-          try { if (rec.WorkshopPricingJSON) wp = JSON.parse(rec.WorkshopPricingJSON); } catch (e) {}
-          try { if (rec.DealerCustomPricesJSON) dc = JSON.parse(rec.DealerCustomPricesJSON); } catch (e) {}
+          try { if (rec.EndUserPricingJSON) pr = JSON.parse(rec.EndUserPricingJSON); } catch (e) { }
+          try { if (rec.WorkshopPricingJSON) wp = JSON.parse(rec.WorkshopPricingJSON); } catch (e) { }
+          try { if (rec.DealerCustomPricesJSON) dc = JSON.parse(rec.DealerCustomPricesJSON); } catch (e) { }
           return normalizeItemRecord({
             id: String(rec.ID || ('ITM-' + (i + 1))).trim(),
             name: String(rec.Name || ('आइटम ' + (i + 1))).trim(),
@@ -12126,13 +12170,13 @@
         ]
       });
       const blob = MiniXLSX.buildXlsxBlob(sheets);
-      triggerBlobDownload(blob, `${ filePrefix } -${ rangeTag } -${ dateTag }.xlsx`);
+      triggerBlobDownload(blob, `${filePrefix} -${rangeTag} -${dateTag}.xlsx`);
       return sheets.length;
     };
 
     if (scope === 'all') {
       const sheetCnt = buildWorkbookForDefs(BACKUP_HEAD_DEFS, 'AI-POWER-ALBUM-Full-Excel');
-      showToast(`✔ पूरा डेटा(${ sheetCnt } शीट्स) Excel में डाउनलोड हो गया!`);
+      showToast(`✔ पूरा डेटा(${sheetCnt} शीट्स) Excel में डाउनलोड हो गया!`);
       return;
     }
 
@@ -12146,7 +12190,7 @@
         return exportExcelScope(selectedDefs[0].key);
       }
       const sheetCnt = buildWorkbookForDefs(selectedDefs, 'AI-POWER-ALBUM-Selected-Excel');
-      showToast(`✔ चयनित ${ selectedDefs.length } हेड्स(${ sheetCnt } शीट्स) Excel में डाउनलोड हो गए!`);
+      showToast(`✔ चयनित ${selectedDefs.length} हेड्स(${sheetCnt} शीट्स) Excel में डाउनलोड हो गए!`);
       return;
     }
 
@@ -12157,8 +12201,8 @@
     }
     const { headers, rows } = def.getRows(bounds);
     const blob = MiniXLSX.buildXlsxBlob([{ name: def.sheetName, headers, rows }]);
-    triggerBlobDownload(blob, `AI - POWER - ALBUM - ${ def.sheetName } -${ rangeTag } -${ dateTag }.xlsx`);
-    showToast(`✔ ${ def.label } (${ rows.length } रिकॉर्ड) Excel में डाउनलोड हो गया!`);
+    triggerBlobDownload(blob, `AI - POWER - ALBUM - ${def.sheetName} -${rangeTag} -${dateTag}.xlsx`);
+    showToast(`✔ ${def.label} (${rows.length} रिकॉर्ड) Excel में डाउनलोड हो गया!`);
   }
 
   function downloadSampleRestoreTemplate() {
@@ -12182,7 +12226,7 @@
     } finally {
       db = origDb;
     }
-    triggerBlobDownload(blob, `AI - POWER - ALBUM - Sample - Restore - Template - ${ getTodayIsoLocal() }.xlsx`);
+    triggerBlobDownload(blob, `AI - POWER - ALBUM - Sample - Restore - Template - ${getTodayIsoLocal()}.xlsx`);
     showToast('✔ आधिकारिक सैंपल रीस्टोर टेम्पलेट (.xlsx) डाउनलोड शुरू!');
   }
 
@@ -12222,7 +12266,7 @@
             applyThemeAndPermissions();
             renderCurrentView();
             flashScreen('save');
-            if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ अंतिम रीस्टोर: ${ file.name } (पूर्ण JSON, All Heads)`;
+            if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ अंतिम रीस्टोर: ${file.name} (पूर्ण JSON, All Heads)`;
             showToast('✔ पूरा JSON बैकअप सफलतापूर्वक रीस्टोर हो गया!');
           }
         );
@@ -12240,7 +12284,7 @@
       });
 
       askConfirm(
-        `JSON रीस्टोर प्रीव्यू: \n• फ़ाइल: ${ file.name } \n• स्कोप: ${ scope === 'all' ? 'सभी हेड्स' : scope } \n• डेट रेंज: ${ bounds.label } \n• मोड: ${ mode === 'merge' ? 'Smart Merge' : 'Replace' } \n• मिलने वाले हेड: ${ matchedHeads.length } \n\nक्या आगे बढ़ें ? `,
+        `JSON रीस्टोर प्रीव्यू: \n• फ़ाइल: ${file.name} \n• स्कोप: ${scope === 'all' ? 'सभी हेड्स' : scope} \n• डेट रेंज: ${bounds.label} \n• मोड: ${mode === 'merge' ? 'Smart Merge' : 'Replace'} \n• मिलने वाले हेड: ${matchedHeads.length} \n\nक्या आगे बढ़ें ? `,
         () => {
           let totalApplied = 0;
           matchedHeads.forEach(def => {
@@ -12277,8 +12321,8 @@
           applyThemeAndPermissions();
           renderCurrentView();
           flashScreen('save');
-          if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ रीस्टोर पूर्ण: ${ file.name } (${ totalApplied } रिकॉर्ड, ${ bounds.label })`;
-          showToast(`✔ ${ totalApplied } रिकॉर्ड सफलतापूर्वक रीस्टोर हुए!`);
+          if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = `✔ रीस्टोर पूर्ण: ${file.name} (${totalApplied} रिकॉर्ड, ${bounds.label})`;
+          showToast(`✔ ${totalApplied} रिकॉर्ड सफलतापूर्वक रीस्टोर हुए!`);
         }
       );
       return;
@@ -12340,9 +12384,9 @@
     }
 
     const totalRowsFound = importTasks.reduce((s, t) => s + t.records.length, 0);
-    const headSummary = importTasks.map(t => `${ t.def.label }: ${ t.records.length } `).slice(0, 6).join(', ') + (importTasks.length > 6 ? `(+${ importTasks.length - 6 } और)` : '');
+    const headSummary = importTasks.map(t => `${t.def.label}: ${t.records.length} `).slice(0, 6).join(', ') + (importTasks.length > 6 ? `(+${importTasks.length - 6} और)` : '');
     askConfirm(
-      `Excel रीस्टोर कन्फर्मेशन: \n• फ़ाइल: ${ file.name } \n• शीट्स: ${ importTasks.length } (कुल ${ totalRowsFound } पंक्तियाँ) \n• डेट रेंज फ़िल्टर: ${ bounds.label } \n• मोड: ${ mode === 'merge' ? 'Smart Merge' : 'Replace' } \n• विवरण: ${ headSummary } `,
+      `Excel रीस्टोर कन्फर्मेशन: \n• फ़ाइल: ${file.name} \n• शीट्स: ${importTasks.length} (कुल ${totalRowsFound} पंक्तियाँ) \n• डेट रेंज फ़िल्टर: ${bounds.label} \n• मोड: ${mode === 'merge' ? 'Smart Merge' : 'Replace'} \n• विवरण: ${headSummary} `,
       () => {
         let applied = 0;
         importTasks.forEach(t => {
@@ -12355,7 +12399,7 @@
         applyThemeAndPermissions();
         renderCurrentView();
         flashScreen('save');
-        const msg = `✔ Excel रीस्टोर पूर्ण: ${ importTasks.length } हेड, ${ applied } रिकॉर्ड(${ bounds.label })`;
+        const msg = `✔ Excel रीस्टोर पूर्ण: ${importTasks.length} हेड, ${applied} रिकॉर्ड(${bounds.label})`;
         if ($('backupLastImportStatus')) $('backupLastImportStatus').textContent = msg;
         showToast(msg);
       }
@@ -12399,7 +12443,7 @@
       return;
     }
     askConfirm(
-      `↩️ क्या आप सैंडबॉक्स टेस्टिंग समाप्त करके ${ new Date(snap.createdAt).toLocaleString('en-IN') } का मूल स्नैपशॉट डेटा वापस लाना चाहते हैं ?\n\nअस्थायी टेस्ट एंट्री हट जाएंगी और मूल रिकॉर्ड लौट आएंगे।`,
+      `↩️ क्या आप सैंडबॉक्स टेस्टिंग समाप्त करके ${new Date(snap.createdAt).toLocaleString('en-IN')} का मूल स्नैपशॉट डेटा वापस लाना चाहते हैं ?\n\nअस्थायी टेस्ट एंट्री हट जाएंगी और मूल रिकॉर्ड लौट आएंगे।`,
       () => {
         db = migrateDB(snap.dbSnapshot);
         db.settings = db.settings || {};
@@ -12511,7 +12555,7 @@
     const boundsAllFy = computeRangeBounds('fy');
     const boundsMonth = computeRangeBounds('this_month');
     if ($('bkFyLabel')) $('bkFyLabel').textContent = boundsAllFy.label.replace(/\s*\(.*\)/, '');
-    if ($('bkMonthLabel')) $('bkMonthLabel').textContent = `${ fmtDateIN(boundsMonth.from) } to ${ fmtDateIN(boundsMonth.to) } `;
+    if ($('bkMonthLabel')) $('bkMonthLabel').textContent = `${fmtDateIN(boundsMonth.from)} to ${fmtDateIN(boundsMonth.to)} `;
 
     document.querySelectorAll('#bkRangePills [data-bkrange]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-bkrange') === bkRangeMode);
@@ -12542,7 +12586,7 @@
     }
 
     if ($('exportSelectedExcelBtn')) {
-      $('exportSelectedExcelBtn').textContent = `📗 Download Multi - Sheet Excel Backup(.xlsx — ${ bkCheckedKeys.size } हेड्स)`;
+      $('exportSelectedExcelBtn').textContent = `📗 Download Multi - Sheet Excel Backup(.xlsx — ${bkCheckedKeys.size} हेड्स)`;
     }
   }
 
@@ -12566,7 +12610,7 @@
     const boundsFy = computeRangeBounds('fy');
     const boundsMo = computeRangeBounds('this_month');
     if ($('delFyLabel')) $('delFyLabel').textContent = boundsFy.label.replace(/\s*\(.*\)/, '');
-    if ($('delMonthLabel')) $('delMonthLabel').textContent = `${ fmtDateIN(boundsMo.from) } to ${ fmtDateIN(boundsMo.to) } `;
+    if ($('delMonthLabel')) $('delMonthLabel').textContent = `${fmtDateIN(boundsMo.from)} to ${fmtDateIN(boundsMo.to)} `;
 
     document.querySelectorAll('#delRangePills [data-delrange]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-delrange') === delRangeMode);
@@ -12590,7 +12634,7 @@
       totalRecs += getSelectiveDeleteCountForKey(k, bounds);
     });
     if ($('deleteSelectedDataBtn')) {
-      $('deleteSelectedDataBtn').textContent = `🗑️ Delete Selected Data(${ totalRecs } Records)`;
+      $('deleteSelectedDataBtn').textContent = `🗑️ Delete Selected Data(${totalRecs} Records)`;
     }
   }
 
@@ -12619,7 +12663,7 @@
       const cnt = getSelectiveDeleteCountForKey(k, bounds);
       totalRecs += cnt;
       const def = BACKUP_HEAD_DEFS.find(d => d.key === k);
-      if (cnt > 0 && def) summaryLines.push(`• ${ def.label }: ${ cnt } `);
+      if (cnt > 0 && def) summaryLines.push(`• ${def.label}: ${cnt} `);
     });
 
     if (totalRecs === 0) {
@@ -12628,7 +12672,7 @@
     }
 
     askConfirm(
-      `⚠️ सेलेक्टिव डिलीट कन्फर्मेशन(${ bounds.label }): \n${ summaryLines.join('\n') } \n\nकुल ${ totalRecs } रिकॉर्ड स्थायी रूप से हट जाएंगे। क्या आगे बढ़ें ? `,
+      `⚠️ सेलेक्टिव डिलीट कन्फर्मेशन(${bounds.label}): \n${summaryLines.join('\n')} \n\nकुल ${totalRecs} रिकॉर्ड स्थायी रूप से हट जाएंगे। क्या आगे बढ़ें ? `,
       () => {
         let rolloverCreated = 0;
 
@@ -12670,7 +12714,7 @@
           if (doRollover && toDelete.length) {
             const partyMap = {};
             toDelete.forEach(l => {
-              const pKey = `${ l.category || 'Dealer' }::${ l.partyId || l.partyName } `;
+              const pKey = `${l.category || 'Dealer'}::${l.partyId || l.partyName} `;
               if (!partyMap[pKey]) {
                 partyMap[pKey] = { category: l.category || 'Dealer', partyId: l.partyId || '', partyName: l.partyName || '', net: 0 };
               }
@@ -12689,7 +12733,7 @@
                   amount: Math.abs(p.net),
                   date: rollDate,
                   mode: 'Opening Rollover',
-                  note: `ऑटो बैलेंस रोलओवर(${ bounds.label })`
+                  note: `ऑटो बैलेंस रोलओवर(${bounds.label})`
                 });
                 rolloverCreated++;
               }
@@ -12732,8 +12776,8 @@
         flashScreen('delete');
         showToast(
           rolloverCreated > 0
-            ? `✔ ${ totalRecs } रिकॉर्ड डिलीट हुए व ${ rolloverCreated } पार्टी Opening Balance रोलओवर सुरक्षित रखे गए।`
-            : `✔ चयनित ${ totalRecs } रिकॉर्ड सफलतापूर्वक डिलीट हो गए।`
+            ? `✔ ${totalRecs} रिकॉर्ड डिलीट हुए व ${rolloverCreated} पार्टी Opening Balance रोलओवर सुरक्षित रखे गए।`
+            : `✔ चयनित ${totalRecs} रिकॉर्ड सफलतापूर्वक डिलीट हो गए।`
         );
       }
     );
@@ -12813,3901 +12857,3906 @@
     }
 
     const csv = '\uFEFF' + [headers, ...rows].map(line => line.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
-        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(blob);
-        a.download = filename;
-        a.click();
-        showToast('✔ CSV रिपोर्ट डाउनलोड शुरू हो गई।');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    showToast('✔ CSV रिपोर्ट डाउनलोड शुरू हो गई।');
+  }
+
+  /* ==========================================================================
+     EVENT BINDING & INITIALIZATION
+     ========================================================================== */
+  function bindEvents() {
+    // Mobile Menu
+    $('mobileMenuBtn')?.addEventListener('click', () => {
+      $('sidebar')?.classList.toggle('open');
+      $('sidebarBackdrop')?.classList.toggle('hidden');
+    });
+    $('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+
+    // Header Actions: Centered Share Bar (Copy Link, Direct WhatsApp Share, Web Share)
+    const getClientSharePayload = () => {
+      const cleanUrl = window.location.href.split('#')[0] + '#dashboard';
+      const inviteText =
+        `✨ AI POWER ALBUM — फोटो सिलेक्शन, फिनिशिंग, कलर करेक्शन व AI एल्बम डिज़ाइनिंग सॉफ्टवेयर वर्कशॉप! ✨\n` +
+        `👉 सिर्फ One Click में घंटों का काम मिनटों में!\n` +
+        `🎓 लाइव वर्कशॉप व मास्टर क्लास में निःशुल्क रजिस्ट्रेशन के लिए अभी जुड़ें:\n${cleanUrl}\n` +
+        `— ${(db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM'}`;
+      return { cleanUrl, inviteText };
+    };
+
+    $('copyClientLinkBtn')?.addEventListener('click', () => {
+      const { cleanUrl } = getClientSharePayload();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(cleanUrl).then(() => showToast('✔ क्लाइंट लिंक कॉपी हो गया! कृपया अपने दोस्तों व साथियों को शेयर करें।'));
+      } else {
+        showToast('लिंक: ' + cleanUrl, 5000);
+      }
+    });
+
+    $('shareClientWhatsappBtn')?.addEventListener('click', () => {
+      const { inviteText } = getClientSharePayload();
+      window.open('https://wa.me/?text=' + encodeURIComponent(inviteText), '_blank');
+    });
+
+    $('headerAuthBtn')?.addEventListener('click', () => {
+      if (session) {
+        saveSession(null);
+        db = loadDB();
+        applyThemeAndPermissions();
+        navigateTo('dashboard');
+        showToast('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
+      } else {
+        navigateTo('login');
+      }
+    });
+    $('sidebarTopAuthBtn')?.addEventListener('click', () => {
+      navigateTo(session && (session.role === 'End User' || isDealerPartnerSession()) ? 'user' : 'login');
+    });
+    const logoutHandler = () => {
+      saveSession(null);
+      db = loadDB();
+      applyThemeAndPermissions();
+      navigateTo('dashboard');
+      showToast('लॉगआउट सफल।');
+    };
+    $('sidebarBottomLogoutBtn')?.addEventListener('click', logoutHandler);
+    $('euLogoutBtn')?.addEventListener('click', logoutHandler);
+    $('dlrLogoutBtn')?.addEventListener('click', logoutHandler);
+
+    // Carousel Controls + Manual Hide/Show for Admin & Dealer
+    $('slidePrevBtn')?.addEventListener('click', () => showSlide(currentSlideIdx - 1));
+    $('slideNextBtn')?.addEventListener('click', () => showSlide(currentSlideIdx + 1));
+    $('hideDashCarouselBtn')?.addEventListener('click', () => {
+      if (!session || !isPrivilegedDeskRole(session.role)) return;
+      if (!db.settings) db.settings = {};
+      if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
+        db.settings.carouselManualHidden = { Admin: false, Dealer: false };
+      }
+      db.settings.carouselManualHidden[session.role] = true;
+      saveDB();
+      syncDashCarouselVisibility();
+      showToast('स्लाइड कंटेंट हाइड किया गया — जरूरत होने पर ऊपर से वापस शो करें।');
+    });
+    $('showDashCarouselBtn')?.addEventListener('click', () => {
+      if (!session || !isPrivilegedDeskRole(session.role)) return;
+      if (!db.settings) db.settings = {};
+      if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
+        db.settings.carouselManualHidden = { Admin: false, Dealer: false };
+      }
+      db.settings.carouselManualHidden[session.role] = false;
+      saveDB();
+      syncDashCarouselVisibility();
+      showToast('✔ स्लाइड कंटेंट वापस शो हो गया।');
+    });
+    $('slidePlayPauseBtn')?.addEventListener('click', () => {
+      slidePlaying = !slidePlaying;
+      $('slidePlayPauseBtn').textContent = slidePlaying ? '⏸ रोकें' : '▶ चलाएं';
+      if (slidePlaying) startCarouselTimer();
+      else clearInterval(slideInterval);
+    });
+    document.querySelectorAll('#dashSlideTabs [data-slide]').forEach(btn => {
+      btn.addEventListener('click', () => showSlide(Number(btn.getAttribute('data-slide'))));
+    });
+
+    // Workshop List Filters (delegated so dynamic category pills work)
+    $('wsTimelineFilterPills')?.addEventListener('click', e => {
+      const btn = e.target instanceof Element ? e.target.closest('[data-ws-timeline]') : null;
+      if (!btn) return;
+      wsTimelineFilter = btn.getAttribute('data-ws-timeline') || 'upcoming';
+      renderWorkshopsView();
+    });
+    $('wsCategoryFilterPills')?.addEventListener('click', e => {
+      const btn = e.target instanceof Element ? e.target.closest('[data-ws-filter]') : null;
+      if (!btn) return;
+      wsListFilter = btn.getAttribute('data-ws-filter') || 'all';
+      renderWorkshopsView();
+    });
+    $('wsOrganizerFilter')?.addEventListener('change', renderWorkshopsView);
+    $('wsCityFilter')?.addEventListener('change', renderWorkshopsView);
+
+    // Registration Form Cascades, Validation & Submit
+    $('regMobile')?.addEventListener('input', validateMobileLive);
+    $('regMobile')?.addEventListener('blur', validateMobileLive);
+    $('regenPinBtn')?.addEventListener('click', () => {
+      if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
+    });
+    $('regBizOtherChk')?.addEventListener('change', () => {
+      const isOn = !!$('regBizOtherChk')?.checked;
+      $('regBizOtherWrap')?.classList.toggle('hidden', !isOn);
+      if (isOn) $('regBizOtherText')?.focus();
+      else if ($('regBizOtherText')) $('regBizOtherText').value = '';
+    });
+    $('regMode')?.addEventListener('change', () => syncRegistrationDropdowns(null));
+    $('regWorkshopCity')?.addEventListener('change', () => {
+      syncRegistrationDropdowns(null);
+      validateMobileLive();
+    });
+    $('regDate')?.addEventListener('change', () => {
+      syncRegistrationDropdowns(null);
+      validateMobileLive();
+    });
+    $('regTime')?.addEventListener('change', () => {
+      updateSelectedWorkshopSummary();
+      validateMobileLive();
+    });
+    $('regQuickPassToggleBtn')?.addEventListener('click', () => {
+      const box = $('regQuickPassLookupBox');
+      if (!box) return;
+      box.classList.toggle('hidden');
+      if (!box.classList.contains('hidden')) $('regQuickPassMobile')?.focus();
+    });
+    $('regQuickPassFindBtn')?.addEventListener('click', async () => {
+      const mob = String($('regQuickPassMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
+      const msg = $('regQuickPassMsg');
+      if (mob.length !== 10) {
+        if (msg) {
+          msg.style.color = '#b91c1c';
+          msg.textContent = '⚠️ कृपया 10 अंकों का रजिस्टर्ड मोबाइल नंबर लिखें।';
+        }
+        return;
+      }
+      await syncCloudRecordsForMobile(mob);
+      const reg = findRegByMobileForCheckin(mob) || (db.registrations || []).find(r => String(r.mobile || '').trim() === mob);
+      if (!reg) {
+        if (msg) {
+          msg.style.color = '#b91c1c';
+          msg.textContent = '❌ यह नंबर किसी वर्कशॉप में रजिस्टर्ड नहीं मिला। नीचे फॉर्म भरकर रजिस्ट्रेशन करें।';
+        }
+        if ($('regMobile')) {
+          $('regMobile').value = mob;
+          validateMobileLive();
+        }
+        return;
+      }
+      if (msg) {
+        msg.style.color = '#15803d';
+        msg.textContent = `✔ पास मिल गया: ${reg.name} (${reg.city}) — ई-पास खुल रहा है...`;
+      }
+      openPassModal(reg.id);
+    });
+    $('attToggleQrScanBtn')?.addEventListener('click', startAttendanceQrScanner);
+    $('attCloseQrScanBtn')?.addEventListener('click', () => {
+      stopAttendanceQrScanner();
+      $('attQrScannerBox')?.classList.add('hidden');
+    });
+    $('attQrManualSubmitBtn')?.addEventListener('click', () => {
+      const v = ($('attQrManualInput')?.value || '').trim();
+      if (v && markAttendanceFromQrText(v) && $('attQrManualInput')) {
+        $('attQrManualInput').value = '';
+      }
+    });
+    $('attQrManualInput')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        $('attQrManualSubmitBtn')?.click();
+      }
+    });
+    $('clientRegistrationForm')?.addEventListener('submit', handleRegistrationSubmit);
+    $('refreshRegFormBtn')?.addEventListener('click', () => {
+      $('clientRegistrationForm')?.reset();
+      _lastDupPopupMobile = '';
+      _lastPrefilledRepeatMobile = '';
+      if ($('regMobileDupWarn')) {
+        $('regMobileDupWarn').className = 'inline-dup-warn hidden';
+        $('regMobileDupWarn').innerHTML = '';
+      }
+      $('regBizOtherWrap')?.classList.add('hidden');
+      if ($('regBizOtherText')) $('regBizOtherText').value = '';
+      $('regBookNoticeBanner')?.classList.add('hidden');
+      if ($('regUserIdDisplay')) $('regUserIdDisplay').value = '';
+      if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
+      activePassRegId = null;
+      renderLastSuccessCreds();
+      syncRegSystemDate();
+      syncRegistrationView(null);
+      $('regMobile')?.focus();
+      showToast('✔ ऑनलाइन रजिस्ट्रेशन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
+    });
+
+    // Help / Request Form (Mobile-First Auto-Fill + Direct Admin Dashboard Dispatch)
+    let _lastHelpAutoMob = '';
+    async function autofillHelpByMobile(rawVal) {
+      const inp = $('helpMobile');
+      const mob = String(rawVal !== undefined ? rawVal : (inp ? inp.value : '')).replace(/\D/g, '').slice(0, 10);
+      if (inp && inp.value !== mob) inp.value = mob;
+      const hintEl = $('helpMobileLookupHint');
+      if (mob.length < 10) {
+        _lastHelpAutoMob = '';
+        if (hintEl) {
+          hintEl.classList.add('hidden');
+          hintEl.textContent = '';
+        }
+        return;
+      }
+      if (!_cloudFullPublicColsLoaded && !_queriedMobilesCache[mob]) {
+        await syncCloudRecordsForMobile(mob);
+      }
+      const party = findPartyByLookup(mob);
+      const regRec = findRegByMobileForCheckin(mob) || findRegByMobile(mob);
+      const foundName = (party && party.name) || (regRec && regRec.name) || '';
+      const foundCity = (party && party.city) || (regRec && (regRec.clientCity || regRec.city)) || '';
+      if (foundName || foundCity) {
+        if ($('helpName') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpName').value.trim())) {
+          if (foundName) $('helpName').value = foundName;
+        }
+        if ($('helpCity') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpCity').value.trim())) {
+          if (foundCity) $('helpCity').value = foundCity;
+        }
+        _lastHelpAutoMob = mob;
+        if (hintEl) {
+          hintEl.style.color = '#15803d';
+          hintEl.textContent = `✔ रजिस्टर्ड विवरण ऑटो-भरा गया: ${foundName || '-'}${foundCity ? ' (' + foundCity + ')' : ''} — अब नीचे विषय व संदेश चुनकर भेजें।`;
+          hintEl.classList.remove('hidden');
+        }
+      } else if (hintEl) {
+        _lastHelpAutoMob = mob;
+        hintEl.style.color = '#b45309';
+        hintEl.textContent = 'ℹ️ नया नंबर: कृपया ऊपर नाम व शहर लिखकर नीचे विषय व संदेश भेजें।';
+        hintEl.classList.remove('hidden');
+      }
+      renderHelpView();
+    }
+
+    function submitHelpRequestFromForm(channelLabel) {
+      const mobile = String($('helpMobile')?.value || '').replace(/\D/g, '');
+      const name = ($('helpName')?.value || '').trim();
+      const city = ($('helpCity')?.value || '').trim();
+      const type = $('helpType')?.value || 'सहायता';
+      const message = ($('helpMessage')?.value || '').trim();
+
+      if (mobile.length !== 10) {
+        showToast('कृपया पहले 10 अंकों का सही मोबाइल नंबर दर्ज करें।');
+        $('helpMobile')?.focus();
+        return false;
+      }
+      if (!name) {
+        showToast('कृपया आपका नाम दर्ज करें।');
+        $('helpName')?.focus();
+        return false;
+      }
+      if (!city) {
+        showToast('कृपया आपका शहर दर्ज करें।');
+        $('helpCity')?.focus();
+        return false;
+      }
+      if (!message) {
+        showToast('कृपया अपना संदेश / विवरण लिखें।');
+        $('helpMessage')?.focus();
+        return false;
       }
 
-      /* ==========================================================================
-         EVENT BINDING & INITIALIZATION
-         ========================================================================== */
-      function bindEvents() {
-        // Mobile Menu
-        $('mobileMenuBtn')?.addEventListener('click', () => {
-          $('sidebar')?.classList.toggle('open');
-          $('sidebarBackdrop')?.classList.toggle('hidden');
-        });
-        $('sidebarBackdrop')?.addEventListener('click', closeMobileSidebar);
+      const nowIso = new Date().toISOString();
+      const hlpId = (session && isAdminOrSuper(session.role))
+        ? nextId('HLP', db.helpRequests)
+        : ('HLP-' + Date.now().toString().slice(-6) + String(Math.floor(10 + Math.random() * 90)));
 
-        // Header Actions: Centered Share Bar (Copy Link, Direct WhatsApp Share, Web Share)
-        const getClientSharePayload = () => {
-          const cleanUrl = window.location.href.split('#')[0] + '#dashboard';
-          const inviteText =
-            `✨ AI POWER ALBUM — फोटो सिलेक्शन, फिनिशिंग, कलर करेक्शन व AI एल्बम डिज़ाइनिंग सॉफ्टवेयर वर्कशॉप! ✨\n` +
-            `👉 सिर्फ One Click में घंटों का काम मिनटों में!\n` +
-            `🎓 लाइव वर्कशॉप व मास्टर क्लास में निःशुल्क रजिस्ट्रेशन के लिए अभी जुड़ें:\n${cleanUrl}\n` +
-            `— ${(db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM'}`;
-          return { cleanUrl, inviteText };
-        };
+      db.helpRequests.push({
+        id: hlpId,
+        name,
+        mobile,
+        type,
+        city,
+        message,
+        channel: channelLabel || 'Portal Help Form',
+        status: 'Pending',
+        createdAt: nowIso,
+        updatedAt: nowIso
+      });
+      saveDB();
+      $('helpSuggestionForm')?.reset();
+      _lastHelpAutoMob = '';
+      if ($('helpMobileLookupHint')) $('helpMobileLookupHint').classList.add('hidden');
+      renderHelpView();
+      renderAdminDashInbox();
+      flashScreen('save');
+      showToast(
+        channelLabel === 'Admin Dashboard Direct'
+          ? '✔ आपका अनुरोध सीधे कंपनी के एडमिन डैशबोर्ड पर भेज दिया गया है!'
+          : '✔ आपका अनुरोध/सुझाव सफलतापूर्वक दर्ज हो गया।'
+      );
+      return true;
+    }
 
-        $('copyClientLinkBtn')?.addEventListener('click', () => {
-          const { cleanUrl } = getClientSharePayload();
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(cleanUrl).then(() => showToast('✔ क्लाइंट लिंक कॉपी हो गया! कृपया अपने दोस्तों व साथियों को शेयर करें।'));
-          } else {
-            showToast('लिंक: ' + cleanUrl, 5000);
-          }
-        });
+    $('helpMobile')?.addEventListener('input', () => autofillHelpByMobile());
+    $('helpMobile')?.addEventListener('change', () => autofillHelpByMobile());
+    $('helpSuggestionForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      submitHelpRequestFromForm('Portal Help Form');
+    });
+    $('helpSendToAdminDashBtn')?.addEventListener('click', () => {
+      submitHelpRequestFromForm('Admin Dashboard Direct');
+    });
+    $('helpWhatsappBtn')?.addEventListener('click', () => {
+      const msg = encodeURIComponent(
+        `सहायता अनुरोध (${$('helpType')?.value || 'Support'}):\nमोबाइल: ${$('helpMobile')?.value || '-'}\nनाम: ${$('helpName')?.value || '-'}\nशहर: ${$('helpCity')?.value || '-'}\nसंदेश: ${$('helpMessage')?.value || ''}`
+      );
+      window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + msg, '_blank');
+    });
 
-        $('shareClientWhatsappBtn')?.addEventListener('click', () => {
-          const { inviteText } = getClientSharePayload();
-          window.open('https://wa.me/?text=' + encodeURIComponent(inviteText), '_blank');
-        });
+    // Attendance Geo Check-in
+    $('geoCheckinBtn')?.addEventListener('click', () => performGeoCheckin(false));
+    $('geoSimulateBtn')?.addEventListener('click', () => performGeoCheckin(true));
+    $('geoModalRetryBtn')?.addEventListener('click', () => {
+      $('geoStatusModal')?.classList.add('hidden');
+      $('geoCheckinMobile')?.focus();
+    });
+    $('attWorkshopSelect')?.addEventListener('change', renderAttendanceTable);
+    $('attSearchInput')?.addEventListener('input', renderAttendanceTable);
 
-        $('headerAuthBtn')?.addEventListener('click', () => {
-          if (session) {
-            saveSession(null);
-            db = loadDB();
-            applyThemeAndPermissions();
-            navigateTo('dashboard');
-            showToast('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
-          } else {
-            navigateTo('login');
-          }
-        });
-        $('sidebarTopAuthBtn')?.addEventListener('click', () => {
-          navigateTo(session && (session.role === 'End User' || isDealerPartnerSession()) ? 'user' : 'login');
-        });
-        const logoutHandler = () => {
-          saveSession(null);
-          db = loadDB();
-          applyThemeAndPermissions();
-          navigateTo('dashboard');
-          showToast('लॉगआउट सफल।');
-        };
-        $('sidebarBottomLogoutBtn')?.addEventListener('click', logoutHandler);
-        $('euLogoutBtn')?.addEventListener('click', logoutHandler);
-        $('dlrLogoutBtn')?.addEventListener('click', logoutHandler);
+    // Confirm Action Modal Buttons
+    const closeConfirm = () => {
+      _confirmCallback = null;
+      $('confirmActionModal')?.classList.add('hidden');
+    };
+    $('confirmActionCloseBtn')?.addEventListener('click', closeConfirm);
+    $('confirmActionCancelBtn')?.addEventListener('click', closeConfirm);
+    $('confirmActionOkBtn')?.addEventListener('click', () => {
+      const cb = _confirmCallback;
+      closeConfirm();
+      if (typeof cb === 'function') cb();
+    });
 
-        // Carousel Controls + Manual Hide/Show for Admin & Dealer
-        $('slidePrevBtn')?.addEventListener('click', () => showSlide(currentSlideIdx - 1));
-        $('slideNextBtn')?.addEventListener('click', () => showSlide(currentSlideIdx + 1));
-        $('hideDashCarouselBtn')?.addEventListener('click', () => {
-          if (!session || !isPrivilegedDeskRole(session.role)) return;
-          if (!db.settings) db.settings = {};
-          if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
-            db.settings.carouselManualHidden = { Admin: false, Dealer: false };
-          }
-          db.settings.carouselManualHidden[session.role] = true;
-          saveDB();
-          syncDashCarouselVisibility();
-          showToast('स्लाइड कंटेंट हाइड किया गया — जरूरत होने पर ऊपर से वापस शो करें।');
-        });
-        $('showDashCarouselBtn')?.addEventListener('click', () => {
-          if (!session || !isPrivilegedDeskRole(session.role)) return;
-          if (!db.settings) db.settings = {};
-          if (!db.settings.carouselManualHidden || typeof db.settings.carouselManualHidden !== 'object') {
-            db.settings.carouselManualHidden = { Admin: false, Dealer: false };
-          }
-          db.settings.carouselManualHidden[session.role] = false;
-          saveDB();
-          syncDashCarouselVisibility();
-          showToast('✔ स्लाइड कंटेंट वापस शो हो गया।');
-        });
-        $('slidePlayPauseBtn')?.addEventListener('click', () => {
-          slidePlaying = !slidePlaying;
-          $('slidePlayPauseBtn').textContent = slidePlaying ? '⏸ रोकें' : '▶ चलाएं';
-          if (slidePlaying) startCarouselTimer();
-          else clearInterval(slideInterval);
-        });
-        document.querySelectorAll('#dashSlideTabs [data-slide]').forEach(btn => {
-          btn.addEventListener('click', () => showSlide(Number(btn.getAttribute('data-slide'))));
-        });
+    // Modals Close & Submit
+    document.querySelectorAll('[data-close-modal]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mId = btn.getAttribute('data-close-modal');
+        $(mId)?.classList.add('hidden');
+      });
+    });
+    $('passPrintBtn')?.addEventListener('click', () => window.print());
+    $('passDownloadImgBtn')?.addEventListener('click', () => {
+      if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'download');
+    });
+    $('passWhatsappBtn')?.addEventListener('click', () => {
+      if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'whatsapp');
+    });
 
-        // Workshop List Filters (delegated so dynamic category pills work)
-        $('wsTimelineFilterPills')?.addEventListener('click', e => {
-          const btn = e.target instanceof Element ? e.target.closest('[data-ws-timeline]') : null;
-          if (!btn) return;
-          wsTimelineFilter = btn.getAttribute('data-ws-timeline') || 'upcoming';
-          renderWorkshopsView();
-        });
-        $('wsCategoryFilterPills')?.addEventListener('click', e => {
-          const btn = e.target instanceof Element ? e.target.closest('[data-ws-filter]') : null;
-          if (!btn) return;
-          wsListFilter = btn.getAttribute('data-ws-filter') || 'all';
-          renderWorkshopsView();
-        });
-        $('wsOrganizerFilter')?.addEventListener('change', renderWorkshopsView);
-        $('wsCityFilter')?.addEventListener('change', renderWorkshopsView);
+    $('rescheduleForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const reg = db.registrations.find(r => r.id === $('reschedRegId').value);
+      const targetWs = getWorkshopById($('reschedTargetWs').value);
+      if (!reg || !targetWs) return;
+      const actionMode = getSelectedRadio('reschedActionMode') || 'repeat';
+      const noteText = ($('reschedNote')?.value || '').trim();
 
-        // Registration Form Cascades, Validation & Submit
-        $('regMobile')?.addEventListener('input', validateMobileLive);
-        $('regMobile')?.addEventListener('blur', validateMobileLive);
-        $('regenPinBtn')?.addEventListener('click', () => {
-          if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
-        });
-        $('regBizOtherChk')?.addEventListener('change', () => {
-          const isOn = !!$('regBizOtherChk')?.checked;
-          $('regBizOtherWrap')?.classList.toggle('hidden', !isOn);
-          if (isOn) $('regBizOtherText')?.focus();
-          else if ($('regBizOtherText')) $('regBizOtherText').value = '';
-        });
-        $('regMode')?.addEventListener('change', () => syncRegistrationDropdowns(null));
-        $('regWorkshopCity')?.addEventListener('change', () => {
-          syncRegistrationDropdowns(null);
-          validateMobileLive();
-        });
-        $('regDate')?.addEventListener('change', () => {
-          syncRegistrationDropdowns(null);
-          validateMobileLive();
-        });
-        $('regTime')?.addEventListener('change', () => {
-          updateSelectedWorkshopSummary();
-          validateMobileLive();
-        });
-        $('regQuickPassToggleBtn')?.addEventListener('click', () => {
-          const box = $('regQuickPassLookupBox');
-          if (!box) return;
-          box.classList.toggle('hidden');
-          if (!box.classList.contains('hidden')) $('regQuickPassMobile')?.focus();
-        });
-        $('regQuickPassFindBtn')?.addEventListener('click', async () => {
-          const mob = String($('regQuickPassMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
-          const msg = $('regQuickPassMsg');
-          if (mob.length !== 10) {
-            if (msg) {
-              msg.style.color = '#b91c1c';
-              msg.textContent = '⚠️ कृपया 10 अंकों का रजिस्टर्ड मोबाइल नंबर लिखें।';
-            }
-            return;
-          }
-          await syncCloudRecordsForMobile(mob);
-          const reg = findRegByMobileForCheckin(mob) || (db.registrations || []).find(r => String(r.mobile || '').trim() === mob);
-          if (!reg) {
-            if (msg) {
-              msg.style.color = '#b91c1c';
-              msg.textContent = '❌ यह नंबर किसी वर्कशॉप में रजिस्टर्ड नहीं मिला। नीचे फॉर्म भरकर रजिस्ट्रेशन करें।';
-            }
-            if ($('regMobile')) {
-              $('regMobile').value = mob;
-              validateMobileLive();
-            }
-            return;
-          }
-          if (msg) {
-            msg.style.color = '#15803d';
-            msg.textContent = `✔ पास मिल गया: ${reg.name} (${reg.city}) — ई-पास खुल रहा है...`;
-          }
-          openPassModal(reg.id);
-        });
-        $('attToggleQrScanBtn')?.addEventListener('click', startAttendanceQrScanner);
-        $('attCloseQrScanBtn')?.addEventListener('click', () => {
-          stopAttendanceQrScanner();
-          $('attQrScannerBox')?.classList.add('hidden');
-        });
-        $('attQrManualSubmitBtn')?.addEventListener('click', () => {
-          const v = ($('attQrManualInput')?.value || '').trim();
-          if (v && markAttendanceFromQrText(v) && $('attQrManualInput')) {
-            $('attQrManualInput').value = '';
-          }
-        });
-        $('attQrManualInput')?.addEventListener('keydown', e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            $('attQrManualSubmitBtn')?.click();
-          }
-        });
-        $('clientRegistrationForm')?.addEventListener('submit', handleRegistrationSubmit);
-        $('refreshRegFormBtn')?.addEventListener('click', () => {
-          $('clientRegistrationForm')?.reset();
-          _lastDupPopupMobile = '';
-          _lastPrefilledRepeatMobile = '';
-          if ($('regMobileDupWarn')) {
-            $('regMobileDupWarn').className = 'inline-dup-warn hidden';
-            $('regMobileDupWarn').innerHTML = '';
-          }
-          $('regBizOtherWrap')?.classList.add('hidden');
-          if ($('regBizOtherText')) $('regBizOtherText').value = '';
-          $('regBookNoticeBanner')?.classList.add('hidden');
-          if ($('regUserIdDisplay')) $('regUserIdDisplay').value = '';
-          if ($('regAutoPinPreview')) $('regAutoPinPreview').value = gen4DigitPin();
-          activePassRegId = null;
-          renderLastSuccessCreds();
-          syncRegSystemDate();
-          syncRegistrationView(null);
-          $('regMobile')?.focus();
-          showToast('✔ ऑनलाइन रजिस्ट्रेशन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
-        });
-
-        // Help / Request Form (Mobile-First Auto-Fill + Direct Admin Dashboard Dispatch)
-        let _lastHelpAutoMob = '';
-        async function autofillHelpByMobile(rawVal) {
-          const inp = $('helpMobile');
-          const mob = String(rawVal !== undefined ? rawVal : (inp ? inp.value : '')).replace(/\D/g, '').slice(0, 10);
-          if (inp && inp.value !== mob) inp.value = mob;
-          const hintEl = $('helpMobileLookupHint');
-          if (mob.length < 10) {
-            _lastHelpAutoMob = '';
-            if (hintEl) {
-              hintEl.classList.add('hidden');
-              hintEl.textContent = '';
-            }
-            return;
-          }
-          if (!_cloudFullPublicColsLoaded && !_queriedMobilesCache[mob]) {
-            await syncCloudRecordsForMobile(mob);
-          }
-          const party = findPartyByLookup(mob);
-          const regRec = findRegByMobileForCheckin(mob) || findRegByMobile(mob);
-          const foundName = (party && party.name) || (regRec && regRec.name) || '';
-          const foundCity = (party && party.city) || (regRec && (regRec.clientCity || regRec.city)) || '';
-          if (foundName || foundCity) {
-            if ($('helpName') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpName').value.trim())) {
-              if (foundName) $('helpName').value = foundName;
-            }
-            if ($('helpCity') && (!_lastHelpAutoMob || _lastHelpAutoMob !== mob || !$('helpCity').value.trim())) {
-              if (foundCity) $('helpCity').value = foundCity;
-            }
-            _lastHelpAutoMob = mob;
-            if (hintEl) {
-              hintEl.style.color = '#15803d';
-              hintEl.textContent = `✔ रजिस्टर्ड विवरण ऑटो-भरा गया: ${foundName || '-'}${foundCity ? ' (' + foundCity + ')' : ''} — अब नीचे विषय व संदेश चुनकर भेजें।`;
-              hintEl.classList.remove('hidden');
-            }
-          } else if (hintEl) {
-            _lastHelpAutoMob = mob;
-            hintEl.style.color = '#b45309';
-            hintEl.textContent = 'ℹ️ नया नंबर: कृपया ऊपर नाम व शहर लिखकर नीचे विषय व संदेश भेजें।';
-            hintEl.classList.remove('hidden');
-          }
-          renderHelpView();
+      if (actionMode === 'repeat') {
+        if (findRegByMobileAndWorkshop(reg.mobile, targetWs.id)) {
+          showToast('⚠️ यह मेंबर पहले से इस चयनित वर्कशॉप (' + targetWs.city + ') में दर्ज है।', 4000);
+          return;
         }
-
-        function submitHelpRequestFromForm(channelLabel) {
-          const mobile = String($('helpMobile')?.value || '').replace(/\D/g, '');
-          const name = ($('helpName')?.value || '').trim();
-          const city = ($('helpCity')?.value || '').trim();
-          const type = $('helpType')?.value || 'सहायता';
-          const message = ($('helpMessage')?.value || '').trim();
-
-          if (mobile.length !== 10) {
-            showToast('कृपया पहले 10 अंकों का सही मोबाइल नंबर दर्ज करें।');
-            $('helpMobile')?.focus();
-            return false;
-          }
-          if (!name) {
-            showToast('कृपया आपका नाम दर्ज करें।');
-            $('helpName')?.focus();
-            return false;
-          }
-          if (!city) {
-            showToast('कृपया आपका शहर दर्ज करें।');
-            $('helpCity')?.focus();
-            return false;
-          }
-          if (!message) {
-            showToast('कृपया अपना संदेश / विवरण लिखें।');
-            $('helpMessage')?.focus();
-            return false;
-          }
-
-          const nowIso = new Date().toISOString();
-          const hlpId = (session && isAdminOrSuper(session.role))
-            ? nextId('HLP', db.helpRequests)
-            : ('HLP-' + Date.now().toString().slice(-6) + String(Math.floor(10 + Math.random() * 90)));
-
-          db.helpRequests.push({
-            id: hlpId,
-            name,
-            mobile,
-            type,
-            city,
-            message,
-            channel: channelLabel || 'Portal Help Form',
-            status: 'Pending',
-            createdAt: nowIso,
-            updatedAt: nowIso
-          });
-          saveDB();
-          $('helpSuggestionForm')?.reset();
-          _lastHelpAutoMob = '';
-          if ($('helpMobileLookupHint')) $('helpMobileLookupHint').classList.add('hidden');
-          renderHelpView();
-          renderAdminDashInbox();
-          flashScreen('save');
-          showToast(
-            channelLabel === 'Admin Dashboard Direct'
-              ? '✔ आपका अनुरोध सीधे कंपनी के एडमिन डैशबोर्ड पर भेज दिया गया है!'
-              : '✔ आपका अनुरोध/सुझाव सफलतापूर्वक दर्ज हो गया।'
-          );
-          return true;
-        }
-
-        $('helpMobile')?.addEventListener('input', () => autofillHelpByMobile());
-        $('helpMobile')?.addEventListener('change', () => autofillHelpByMobile());
-        $('helpSuggestionForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          submitHelpRequestFromForm('Portal Help Form');
-        });
-        $('helpSendToAdminDashBtn')?.addEventListener('click', () => {
-          submitHelpRequestFromForm('Admin Dashboard Direct');
-        });
-        $('helpWhatsappBtn')?.addEventListener('click', () => {
-          const msg = encodeURIComponent(
-            `सहायता अनुरोध (${$('helpType')?.value || 'Support'}):\nमोबाइल: ${$('helpMobile')?.value || '-'}\nनाम: ${$('helpName')?.value || '-'}\nशहर: ${$('helpCity')?.value || '-'}\nसंदेश: ${$('helpMessage')?.value || ''}`
-          );
-          window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + msg, '_blank');
-        });
-
-        // Attendance Geo Check-in
-        $('geoCheckinBtn')?.addEventListener('click', () => performGeoCheckin(false));
-        $('geoSimulateBtn')?.addEventListener('click', () => performGeoCheckin(true));
-        $('geoModalRetryBtn')?.addEventListener('click', () => {
-          $('geoStatusModal')?.classList.add('hidden');
-          $('geoCheckinMobile')?.focus();
-        });
-        $('attWorkshopSelect')?.addEventListener('change', renderAttendanceTable);
-        $('attSearchInput')?.addEventListener('input', renderAttendanceTable);
-
-        // Confirm Action Modal Buttons
-        const closeConfirm = () => {
-          _confirmCallback = null;
-          $('confirmActionModal')?.classList.add('hidden');
+        const repeatRec = {
+          id: nextId('REG', db.registrations),
+          name: reg.name || '',
+          mobile: reg.mobile || '',
+          clientCity: reg.clientCity || '',
+          state: reg.state || '',
+          address: reg.address || '',
+          email: reg.email || '',
+          studio: reg.studio || '',
+          businessType: reg.businessType || '',
+          businessTypes: reg.businessTypes ? reg.businessTypes.slice() : [],
+          businessOther: reg.businessOther || '',
+          workshopId: targetWs.id,
+          categoryId: targetWs.categoryId || (getWorkshopCategory(targetWs)?.id || ''),
+          mode: targetWs.mode,
+          city: targetWs.city,
+          date: targetWs.date,
+          time: targetWs.time,
+          userId: reg.userId || reg.mobile,
+          pin: reg.pin || gen4DigitPin(),
+          status: 'Registered',
+          attendanceMethod: '',
+          checkinAt: '',
+          purchased: false,
+          softwareInstalled: false,
+          finalAmount: 0,
+          payMode: '',
+          dealerId: reg.dealerId || (isDealerPartnerSession() ? session.id : ''),
+          commissionAmount: 0,
+          licenseKey: '',
+          rescheduledFrom: '',
+          note: noteText || ('रिपीट मेंबर (' + reg.city + ' के बाद नया बैच)'),
+          regDate: getTodayIsoLocal(),
+          createdAt: new Date().toISOString()
         };
-        $('confirmActionCloseBtn')?.addEventListener('click', closeConfirm);
-        $('confirmActionCancelBtn')?.addEventListener('click', closeConfirm);
-        $('confirmActionOkBtn')?.addEventListener('click', () => {
-          const cb = _confirmCallback;
-          closeConfirm();
-          if (typeof cb === 'function') cb();
-        });
+        db.registrations.push(repeatRec);
+        saveDB();
+        $('rescheduleModal')?.classList.add('hidden');
+        renderCurrentView();
+        flashScreen('save');
+        showToast('✔ मेंबर को नए बैच (' + targetWs.city + ') में Repeat Visit के रूप में जोड़ दिया गया!');
+        return;
+      }
 
-        // Modals Close & Submit
-        document.querySelectorAll('[data-close-modal]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const mId = btn.getAttribute('data-close-modal');
-            $(mId)?.classList.add('hidden');
-          });
-        });
-        $('passPrintBtn')?.addEventListener('click', () => window.print());
-        $('passDownloadImgBtn')?.addEventListener('click', () => {
-          if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'download');
-        });
-        $('passWhatsappBtn')?.addEventListener('click', () => {
-          if (activePassRegId) handleShareOrDownloadPass(activePassRegId, 'whatsapp');
-        });
+      reg.rescheduledFrom = reg.city + ' (' + fmtDateIN(reg.date) + ')';
+      reg.workshopId = targetWs.id;
+      reg.mode = targetWs.mode;
+      reg.city = targetWs.city;
+      reg.date = targetWs.date;
+      reg.time = targetWs.time;
+      reg.status = 'Rescheduled';
+      reg.note = noteText;
+      saveDB();
+      $('rescheduleModal')?.classList.add('hidden');
+      renderCurrentView();
+      flashScreen('edit');
+      showToast('✔ क्लाइंट को नई वर्कशॉप में सफलतापूर्वक शिफ्ट किया गया।');
+    });
 
-        $('rescheduleForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const reg = db.registrations.find(r => r.id === $('reschedRegId').value);
-          const targetWs = getWorkshopById($('reschedTargetWs').value);
-          if (!reg || !targetWs) return;
-          const actionMode = getSelectedRadio('reschedActionMode') || 'repeat';
-          const noteText = ($('reschedNote')?.value || '').trim();
+    $('purchItemId')?.addEventListener('change', () => syncPurchaseModalPreview(true));
+    $('purchApplyWorkshopOffer')?.addEventListener('change', () => syncPurchaseModalPreview(true));
+    document.querySelectorAll('input[name="purchBonusChoice"]').forEach(r => {
+      r.addEventListener('change', () => syncPurchaseModalPreview(true));
+    });
+    $('purchDealerId')?.addEventListener('change', () => syncPurchaseModalPreview(false));
+    $('purchFinalAmount')?.addEventListener('input', () => syncPurchaseModalPreview(false));
+    ['purchAllowInst', 'purchInstCount', 'purchInstDuration', 'purchFirstPayAmount'].forEach(id => {
+      $(id)?.addEventListener('input', () => syncPurchaseModalPreview(false));
+      $(id)?.addEventListener('change', () => syncPurchaseModalPreview(false));
+    });
 
-          if (actionMode === 'repeat') {
-            if (findRegByMobileAndWorkshop(reg.mobile, targetWs.id)) {
-              showToast('⚠️ यह मेंबर पहले से इस चयनित वर्कशॉप (' + targetWs.city + ') में दर्ज है।', 4000);
-              return;
-            }
-            const repeatRec = {
-              id: nextId('REG', db.registrations),
-              name: reg.name || '',
-              mobile: reg.mobile || '',
-              clientCity: reg.clientCity || '',
-              state: reg.state || '',
-              address: reg.address || '',
-              email: reg.email || '',
-              studio: reg.studio || '',
-              businessType: reg.businessType || '',
-              businessTypes: reg.businessTypes ? reg.businessTypes.slice() : [],
-              businessOther: reg.businessOther || '',
-              workshopId: targetWs.id,
-              categoryId: targetWs.categoryId || (getWorkshopCategory(targetWs)?.id || ''),
-              mode: targetWs.mode,
-              city: targetWs.city,
-              date: targetWs.date,
-              time: targetWs.time,
-              userId: reg.userId || reg.mobile,
-              pin: reg.pin || gen4DigitPin(),
-              status: 'Registered',
-              attendanceMethod: '',
-              checkinAt: '',
-              purchased: false,
-              softwareInstalled: false,
-              finalAmount: 0,
-              payMode: '',
-              dealerId: reg.dealerId || (isDealerPartnerSession() ? session.id : ''),
-              commissionAmount: 0,
-              licenseKey: '',
-              rescheduledFrom: '',
-              note: noteText || ('रिपीट मेंबर (' + reg.city + ' के बाद नया बैच)'),
-              regDate: getTodayIsoLocal(),
-              createdAt: new Date().toISOString()
-            };
-            db.registrations.push(repeatRec);
-            saveDB();
-            $('rescheduleModal')?.classList.add('hidden');
-            renderCurrentView();
-            flashScreen('save');
-            showToast('✔ मेंबर को नए बैच (' + targetWs.city + ') में Repeat Visit के रूप में जोड़ दिया गया!');
-            return;
-          }
+    $('purchaseForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const reg = db.registrations.find(r => r.id === $('purchRegId').value);
+      if (!reg) return;
+      const chosenItem = getItemById($('purchItemId')?.value);
+      const amt = Number($('purchFinalAmount').value) || 0;
+      const allowInst = !!$('purchAllowInst')?.checked;
+      const instCnt = Number($('purchInstCount')?.value) || 2;
+      const instDur = Number($('purchInstDuration')?.value) || 30;
+      const firstPay = allowInst ? Number($('purchFirstPayAmount')?.value) || 0 : amt;
+      const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, getTodayIsoLocal());
+      const dlrId = $('purchDealerId').value || '';
+      const bonus = getSelectedRadio('purchBonusChoice');
+      reg.itemId = chosenItem.id;
+      reg.itemName = chosenItem.name;
+      reg.purchased = true;
+      reg.finalAmount = amt;
+      reg.paidAmount = schedInfo.upfront;
+      reg.balanceAmount = schedInfo.balance;
+      reg.allowInstallment = allowInst;
+      reg.installmentCount = schedInfo.count;
+      reg.installmentDurationDays = schedInfo.durationDays;
+      reg.installmentSchedule = schedInfo.schedule;
+      reg.payMode = $('purchPayMode').value;
+      reg.dealerId = dlrId;
+      reg.commissionAmount = computeDealerCommission(dlrId, amt);
+      reg.licenseKey = $('purchLicenseKey').value.trim();
+      reg.offerAppliedSummary =
+        ($('purchApplyWorkshopOffer')?.checked ? 'ऑफर 2 + ' : '') +
+        (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
+      saveDB();
+      $('purchaseModal')?.classList.add('hidden');
+      renderCurrentView();
+      showToast(schedInfo.balance > 0 ? `✔ सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ सॉफ्टवेयर लाइसेंस सेल सफलतापूर्वक दर्ज हो गई।');
+    });
 
-          reg.rescheduledFrom = reg.city + ' (' + fmtDateIN(reg.date) + ')';
-          reg.workshopId = targetWs.id;
-          reg.mode = targetWs.mode;
-          reg.city = targetWs.city;
-          reg.date = targetWs.date;
-          reg.time = targetWs.time;
-          reg.status = 'Rescheduled';
-          reg.note = noteText;
-          saveDB();
-          $('rescheduleModal')?.classList.add('hidden');
-          renderCurrentView();
-          flashScreen('edit');
-          showToast('✔ क्लाइंट को नई वर्कशॉप में सफलतापूर्वक शिफ्ट किया गया।');
-        });
+    // Direct Sale View Form
+    $('dsRegId')?.addEventListener('change', () => syncDirectSalePricing('auto'));
+    $('dsItemId')?.addEventListener('change', () => syncDirectSalePricing('auto'));
+    $('dsDealerId')?.addEventListener('change', () => syncDirectSalePricing(false));
+    $('dsApplyOffer')?.addEventListener('change', () => syncDirectSalePricing(true));
+    ['dsAmount', 'dsAllowInst', 'dsInstCount', 'dsInstDuration', 'dsFirstPayAmount'].forEach(id => {
+      $(id)?.addEventListener('input', () => syncDirectSalePricing(false));
+      $(id)?.addEventListener('change', () => syncDirectSalePricing(false));
+    });
+    document.querySelectorAll('input[name="dsBonusChoice"]').forEach(r => {
+      r.addEventListener('change', () => syncDirectSalePricing(true));
+    });
+    $('resetDirectSaleBtn')?.addEventListener('click', resetDirectSaleForm);
+    $('directSaleForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editSaleRegId')?.value || '').trim();
+      const targetId = editId || $('dsRegId').value;
+      const reg = db.registrations.find(r => r.id === targetId);
+      if (!reg) {
+        showToast('कृपया वैध ग्राहक चुनें।');
+        return;
+      }
+      const chosenItem = getItemById($('dsItemId')?.value);
+      const amt = Number($('dsAmount').value) || 0;
+      const allowInst = !!$('dsAllowInst')?.checked;
+      const instCnt = Number($('dsInstCount')?.value) || 2;
+      const instDur = Number($('dsInstDuration')?.value) || 30;
+      const firstPay = allowInst ? Number($('dsFirstPayAmount')?.value) || 0 : amt;
+      const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, reg.saleDate || getTodayIsoLocal());
+      const dlrId = $('dsDealerId').value || '';
+      const bonus = getSelectedRadio('dsBonusChoice');
 
-        $('purchItemId')?.addEventListener('change', () => syncPurchaseModalPreview(true));
-        $('purchApplyWorkshopOffer')?.addEventListener('change', () => syncPurchaseModalPreview(true));
-        document.querySelectorAll('input[name="purchBonusChoice"]').forEach(r => {
-          r.addEventListener('change', () => syncPurchaseModalPreview(true));
-        });
-        $('purchDealerId')?.addEventListener('change', () => syncPurchaseModalPreview(false));
-        $('purchFinalAmount')?.addEventListener('input', () => syncPurchaseModalPreview(false));
-        ['purchAllowInst', 'purchInstCount', 'purchInstDuration', 'purchFirstPayAmount'].forEach(id => {
-          $(id)?.addEventListener('input', () => syncPurchaseModalPreview(false));
-          $(id)?.addEventListener('change', () => syncPurchaseModalPreview(false));
-        });
+      const applySaleUpdate = () => {
+        reg.itemId = chosenItem.id;
+        reg.itemName = chosenItem.name;
+        reg.purchased = true;
+        reg.finalAmount = amt;
+        reg.paidAmount = schedInfo.upfront;
+        reg.balanceAmount = schedInfo.balance;
+        reg.allowInstallment = allowInst;
+        reg.installmentCount = schedInfo.count;
+        reg.installmentDurationDays = schedInfo.durationDays;
+        reg.installmentSchedule = schedInfo.schedule;
+        reg.payMode = $('dsPayMode').value;
+        reg.dealerId = dlrId;
+        reg.commissionAmount = computeDealerCommission(dlrId, amt);
+        reg.licenseKey = $('dsLicenseKey').value.trim();
+        reg.offerAppliedSummary =
+          ($('dsApplyOffer')?.checked ? 'ऑफर 2 + ' : '') +
+          (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
+        saveDB();
+        resetDirectSaleForm();
+      };
 
-        $('purchaseForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const reg = db.registrations.find(r => r.id === $('purchRegId').value);
-          if (!reg) return;
-          const chosenItem = getItemById($('purchItemId')?.value);
-          const amt = Number($('purchFinalAmount').value) || 0;
-          const allowInst = !!$('purchAllowInst')?.checked;
-          const instCnt = Number($('purchInstCount')?.value) || 2;
-          const instDur = Number($('purchInstDuration')?.value) || 30;
-          const firstPay = allowInst ? Number($('purchFirstPayAmount')?.value) || 0 : amt;
-          const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, getTodayIsoLocal());
-          const dlrId = $('purchDealerId').value || '';
-          const bonus = getSelectedRadio('purchBonusChoice');
-          reg.itemId = chosenItem.id;
-          reg.itemName = chosenItem.name;
-          reg.purchased = true;
-          reg.finalAmount = amt;
-          reg.paidAmount = schedInfo.upfront;
-          reg.balanceAmount = schedInfo.balance;
-          reg.allowInstallment = allowInst;
-          reg.installmentCount = schedInfo.count;
-          reg.installmentDurationDays = schedInfo.durationDays;
-          reg.installmentSchedule = schedInfo.schedule;
-          reg.payMode = $('purchPayMode').value;
-          reg.dealerId = dlrId;
-          reg.commissionAmount = computeDealerCommission(dlrId, amt);
-          reg.licenseKey = $('purchLicenseKey').value.trim();
-          reg.offerAppliedSummary =
-            ($('purchApplyWorkshopOffer')?.checked ? 'ऑफर 2 + ' : '') +
-            (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
-          saveDB();
-          $('purchaseModal')?.classList.add('hidden');
-          renderCurrentView();
-          showToast(schedInfo.balance > 0 ? `✔ सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ सॉफ्टवेयर लाइसेंस सेल सफलतापूर्वक दर्ज हो गई।');
-        });
-
-        // Direct Sale View Form
-        $('dsRegId')?.addEventListener('change', () => syncDirectSalePricing('auto'));
-        $('dsItemId')?.addEventListener('change', () => syncDirectSalePricing('auto'));
-        $('dsDealerId')?.addEventListener('change', () => syncDirectSalePricing(false));
-        $('dsApplyOffer')?.addEventListener('change', () => syncDirectSalePricing(true));
-        ['dsAmount', 'dsAllowInst', 'dsInstCount', 'dsInstDuration', 'dsFirstPayAmount'].forEach(id => {
-          $(id)?.addEventListener('input', () => syncDirectSalePricing(false));
-          $(id)?.addEventListener('change', () => syncDirectSalePricing(false));
-        });
-        document.querySelectorAll('input[name="dsBonusChoice"]').forEach(r => {
-          r.addEventListener('change', () => syncDirectSalePricing(true));
-        });
-        $('resetDirectSaleBtn')?.addEventListener('click', resetDirectSaleForm);
-        $('directSaleForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editSaleRegId')?.value || '').trim();
-          const targetId = editId || $('dsRegId').value;
-          const reg = db.registrations.find(r => r.id === targetId);
-          if (!reg) {
-            showToast('कृपया वैध ग्राहक चुनें।');
-            return;
-          }
-          const chosenItem = getItemById($('dsItemId')?.value);
-          const amt = Number($('dsAmount').value) || 0;
-          const allowInst = !!$('dsAllowInst')?.checked;
-          const instCnt = Number($('dsInstCount')?.value) || 2;
-          const instDur = Number($('dsInstDuration')?.value) || 30;
-          const firstPay = allowInst ? Number($('dsFirstPayAmount')?.value) || 0 : amt;
-          const schedInfo = computeInstallmentSchedule(amt, firstPay, allowInst, instCnt, instDur, reg.saleDate || getTodayIsoLocal());
-          const dlrId = $('dsDealerId').value || '';
-          const bonus = getSelectedRadio('dsBonusChoice');
-
-          const applySaleUpdate = () => {
-            reg.itemId = chosenItem.id;
-            reg.itemName = chosenItem.name;
-            reg.purchased = true;
-            reg.finalAmount = amt;
-            reg.paidAmount = schedInfo.upfront;
-            reg.balanceAmount = schedInfo.balance;
-            reg.allowInstallment = allowInst;
-            reg.installmentCount = schedInfo.count;
-            reg.installmentDurationDays = schedInfo.durationDays;
-            reg.installmentSchedule = schedInfo.schedule;
-            reg.payMode = $('dsPayMode').value;
-            reg.dealerId = dlrId;
-            reg.commissionAmount = computeDealerCommission(dlrId, amt);
-            reg.licenseKey = $('dsLicenseKey').value.trim();
-            reg.offerAppliedSummary =
-              ($('dsApplyOffer')?.checked ? 'ऑफर 2 + ' : '') +
-              (bonus === 'early_entry' ? 'ऑफर 3 (फर्स्ट एंट्री)' : bonus === 'first_booking' ? 'ऑफर 4 (फर्स्ट बुकिंग)' : 'ऑफर 1 स्टैंडर्ड');
-            saveDB();
-            resetDirectSaleForm();
-          };
-
-          if (editId) {
-            askConfirm(`क्या आप ${reg.name} की सॉफ्टवेयर सेल (${reg.id}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
-              applySaleUpdate();
-              flashScreen('edit');
-              showToast('✔ सॉफ्टवेयर सेल सफलतापूर्वक अपडेट हो गई!');
-            });
-            return;
-          }
-
+      if (editId) {
+        askConfirm(`क्या आप ${reg.name} की सॉफ्टवेयर सेल (${reg.id}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
           applySaleUpdate();
-          flashScreen('save');
-          showToast(schedInfo.balance > 0 ? `✔ डायरेक्ट सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ डायरेक्ट लाइसेंस सेल दर्ज हो गई।');
+          flashScreen('edit');
+          showToast('✔ सॉफ्टवेयर सेल सफलतापूर्वक अपडेट हो गई!');
         });
+        return;
+      }
 
-        // Money Received / Paid Form
-        $('mtxCategory')?.addEventListener('change', populateLedgerParties);
-        $('resetMoneyTxFormBtn')?.addEventListener('click', resetMoneyTxForm);
-        $('moneyTxForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editMoneyTxId')?.value || '').trim();
-          const sel = $('mtxPartyId');
-          const partyName = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent : 'सामान्य';
-          const payload = {
-            category: $('mtxCategory').value,
-            partyId: sel ? sel.value : 'GENERAL',
-            partyName,
-            type: $('mtxType').value,
-            amount: Number($('mtxAmount').value) || 0,
-            date: $('mtxDate').value,
-            mode: $('mtxMode').value,
-            note: $('mtxNote').value.trim()
-          };
+      applySaleUpdate();
+      flashScreen('save');
+      showToast(schedInfo.balance > 0 ? `✔ डायरेक्ट सेल व ${schedInfo.schedule.length} किस्तें दर्ज हो गईं।` : '✔ डायरेक्ट लाइसेंस सेल दर्ज हो गई।');
+    });
 
-          if (editId) {
-            askConfirm(`क्या आप लेनदेन एंट्री (${editId}) में किए गए बदलाव सेव करना चाहते हैं?`, () => {
-              const idx = (db.ledger || []).findIndex(x => x.id === editId);
-              if (idx >= 0) {
-                db.ledger[idx] = Object.assign({}, db.ledger[idx], payload);
-                saveDB();
-                resetMoneyTxForm();
-                renderTxReceivedView();
-                flashScreen('edit');
-                showToast('✔ लेनदेन एंट्री सफलतापूर्वक अपडेट हो गई!');
-              }
-            });
-            return;
+    // Money Received / Paid Form
+    $('mtxCategory')?.addEventListener('change', populateLedgerParties);
+    $('resetMoneyTxFormBtn')?.addEventListener('click', resetMoneyTxForm);
+    $('moneyTxForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editMoneyTxId')?.value || '').trim();
+      const sel = $('mtxPartyId');
+      const partyName = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex].textContent : 'सामान्य';
+      const payload = {
+        category: $('mtxCategory').value,
+        partyId: sel ? sel.value : 'GENERAL',
+        partyName,
+        type: $('mtxType').value,
+        amount: Number($('mtxAmount').value) || 0,
+        date: $('mtxDate').value,
+        mode: $('mtxMode').value,
+        note: $('mtxNote').value.trim()
+      };
+
+      if (editId) {
+        askConfirm(`क्या आप लेनदेन एंट्री (${editId}) में किए गए बदलाव सेव करना चाहते हैं?`, () => {
+          const idx = (db.ledger || []).findIndex(x => x.id === editId);
+          if (idx >= 0) {
+            db.ledger[idx] = Object.assign({}, db.ledger[idx], payload);
+            saveDB();
+            resetMoneyTxForm();
+            renderTxReceivedView();
+            flashScreen('edit');
+            showToast('✔ लेनदेन एंट्री सफलतापूर्वक अपडेट हो गई!');
           }
-
-          db.ledger.push(Object.assign({ id: nextId('LED', db.ledger) }, payload));
-          saveDB();
-          resetMoneyTxForm();
-          renderTxReceivedView();
-          flashScreen('save');
-          showToast('✔ लेनदेन खाते में सेव हो गया।');
         });
+        return;
+      }
 
-        // Expense Entry Form
-        $('resetExpFormBtn')?.addEventListener('click', resetExpenseForm);
-        $('adminExpenseEntryForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editExpenseId')?.value || '').trim();
-          const payload = {
-            workshopId: $('expWorkshopId').value,
-            headId: $('expHeadId').value,
-            amount: Number($('expAmount').value) || 0,
-            date: $('expDate').value,
-            paidBy: $('expPaidBy').value,
-            note: $('expNote').value.trim()
-          };
-          if (editId) {
-            askConfirm(`क्या आप खर्चा एंट्री (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
-              const idx = (db.expenses || []).findIndex(x => x.id === editId);
-              if (idx >= 0) {
-                db.expenses[idx] = Object.assign({}, db.expenses[idx], payload);
-                saveDB();
-                resetExpenseForm();
-                renderTxExpenseView();
-                flashScreen('edit');
-                showToast('✔ खर्चा एंट्री सफलतापूर्वक अपडेट हो गई!');
-              }
-            });
-            return;
+      db.ledger.push(Object.assign({ id: nextId('LED', db.ledger) }, payload));
+      saveDB();
+      resetMoneyTxForm();
+      renderTxReceivedView();
+      flashScreen('save');
+      showToast('✔ लेनदेन खाते में सेव हो गया।');
+    });
+
+    // Expense Entry Form
+    $('resetExpFormBtn')?.addEventListener('click', resetExpenseForm);
+    $('adminExpenseEntryForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editExpenseId')?.value || '').trim();
+      const payload = {
+        workshopId: $('expWorkshopId').value,
+        headId: $('expHeadId').value,
+        amount: Number($('expAmount').value) || 0,
+        date: $('expDate').value,
+        paidBy: $('expPaidBy').value,
+        note: $('expNote').value.trim()
+      };
+      if (editId) {
+        askConfirm(`क्या आप खर्चा एंट्री (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
+          const idx = (db.expenses || []).findIndex(x => x.id === editId);
+          if (idx >= 0) {
+            db.expenses[idx] = Object.assign({}, db.expenses[idx], payload);
+            saveDB();
+            resetExpenseForm();
+            renderTxExpenseView();
+            flashScreen('edit');
+            showToast('✔ खर्चा एंट्री सफलतापूर्वक अपडेट हो गई!');
           }
-          db.expenses.push(Object.assign({ id: nextId('EXP', db.expenses) }, payload));
-          saveDB();
-          resetExpenseForm();
-          renderTxExpenseView();
-          flashScreen('save');
-          showToast('✔ वर्कशॉप खर्च दर्ज हो गया।');
         });
+        return;
+      }
+      db.expenses.push(Object.assign({ id: nextId('EXP', db.expenses) }, payload));
+      saveDB();
+      resetExpenseForm();
+      renderTxExpenseView();
+      flashScreen('save');
+      showToast('✔ वर्कशॉप खर्च दर्ज हो गया।');
+    });
 
-        // Staff Payment Form
-        $('resetStaffPayFormBtn')?.addEventListener('click', resetStaffPayForm);
-        $('staffPaymentForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editStaffPayId')?.value || '').trim();
-          const payload = {
-            staffId: $('spStaffId').value,
-            type: $('spType').value,
-            amount: Number($('spAmount').value) || 0,
-            date: $('spDate').value,
-            mode: $('spMode').value,
-            note: $('spNote').value.trim()
-          };
-          if (editId) {
-            askConfirm(`क्या आप स्टाफ पेमेंट (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
-              const idx = (db.staffPayments || []).findIndex(x => x.id === editId);
-              if (idx >= 0) {
-                db.staffPayments[idx] = Object.assign({}, db.staffPayments[idx], payload);
-                saveDB();
-                resetStaffPayForm();
-                renderTxStaffView();
-                flashScreen('edit');
-                showToast('✔ स्टाफ पेमेंट सफलतापूर्वक अपडेट हो गया!');
-              }
-            });
-            return;
+    // Staff Payment Form
+    $('resetStaffPayFormBtn')?.addEventListener('click', resetStaffPayForm);
+    $('staffPaymentForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editStaffPayId')?.value || '').trim();
+      const payload = {
+        staffId: $('spStaffId').value,
+        type: $('spType').value,
+        amount: Number($('spAmount').value) || 0,
+        date: $('spDate').value,
+        mode: $('spMode').value,
+        note: $('spNote').value.trim()
+      };
+      if (editId) {
+        askConfirm(`क्या आप स्टाफ पेमेंट (${editId}) में किए गए बदलाव अपडेट करना चाहते हैं?`, () => {
+          const idx = (db.staffPayments || []).findIndex(x => x.id === editId);
+          if (idx >= 0) {
+            db.staffPayments[idx] = Object.assign({}, db.staffPayments[idx], payload);
+            saveDB();
+            resetStaffPayForm();
+            renderTxStaffView();
+            flashScreen('edit');
+            showToast('✔ स्टाफ पेमेंट सफलतापूर्वक अपडेट हो गया!');
           }
-          db.staffPayments.push(Object.assign({ id: nextId('SP', db.staffPayments) }, payload));
-          saveDB();
-          resetStaffPayForm();
-          renderTxStaffView();
-          flashScreen('save');
-          showToast('✔ स्टाफ भुगतान सेव हो गया।');
         });
+        return;
+      }
+      db.staffPayments.push(Object.assign({ id: nextId('SP', db.staffPayments) }, payload));
+      saveDB();
+      resetStaffPayForm();
+      renderTxStaffView();
+      flashScreen('save');
+      showToast('✔ स्टाफ भुगतान सेव हो गया।');
+    });
 
-        // Admin Workshop Master Form (Decimal + DMS e.g. 22°3'58" N 81°41'5" E)
-        function parseLatLngSmart(rawStr) {
-          const s = String(rawStr || '').trim();
-          const dmsRe = /(\d+(?:\.\d+)?)\s*[°]\s*(\d+(?:\.\d+)?)\s*[′']\s*(\d+(?:\.\d+)?)\s*[″"]?\s*([NSEW])/gi;
-          const dmsMatches = [];
-          let dm;
-          while ((dm = dmsRe.exec(s)) !== null) {
-            let dec = Number(dm[1]) + (Number(dm[2]) / 60) + (Number(dm[3]) / 3600);
-            const hemi = dm[4].toUpperCase();
-            if (hemi === 'S' || hemi === 'W') dec = -dec;
-            dmsMatches.push(dec.toFixed(6));
-          }
-          if (dmsMatches.length >= 2) {
-            return [dmsMatches[0], dmsMatches[1]];
-          }
-          const decMatch = s.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
-          if (decMatch) {
-            return [decMatch[1], decMatch[2]];
-          }
-          return null;
-        }
-        const handleLatLngPaste = () => {
-          const parsed = parseLatLngSmart($('wsLatLngPaste')?.value);
-          if (parsed) {
-            if ($('wsLat')) $('wsLat').value = parsed[0];
-            if ($('wsLng')) $('wsLng').value = parsed[1];
-            showToast(`✔ Coordinates ऑटो-फिल हो गए: ${parsed[0]}, ${parsed[1]}`);
-          }
+    // Admin Workshop Master Form (Decimal + DMS e.g. 22°3'58" N 81°41'5" E)
+    function parseLatLngSmart(rawStr) {
+      const s = String(rawStr || '').trim();
+      const dmsRe = /(\d+(?:\.\d+)?)\s*[°]\s*(\d+(?:\.\d+)?)\s*[′']\s*(\d+(?:\.\d+)?)\s*[″"]?\s*([NSEW])/gi;
+      const dmsMatches = [];
+      let dm;
+      while ((dm = dmsRe.exec(s)) !== null) {
+        let dec = Number(dm[1]) + (Number(dm[2]) / 60) + (Number(dm[3]) / 3600);
+        const hemi = dm[4].toUpperCase();
+        if (hemi === 'S' || hemi === 'W') dec = -dec;
+        dmsMatches.push(dec.toFixed(6));
+      }
+      if (dmsMatches.length >= 2) {
+        return [dmsMatches[0], dmsMatches[1]];
+      }
+      const decMatch = s.match(/(-?\d+(?:\.\d+)?)\s*[,;\s]\s*(-?\d+(?:\.\d+)?)/);
+      if (decMatch) {
+        return [decMatch[1], decMatch[2]];
+      }
+      return null;
+    }
+    const handleLatLngPaste = () => {
+      const parsed = parseLatLngSmart($('wsLatLngPaste')?.value);
+      if (parsed) {
+        if ($('wsLat')) $('wsLat').value = parsed[0];
+        if ($('wsLng')) $('wsLng').value = parsed[1];
+        showToast(`✔ Coordinates ऑटो-फिल हो गए: ${parsed[0]}, ${parsed[1]}`);
+      }
+    };
+    $('wsLatLngPaste')?.addEventListener('change', handleLatLngPaste);
+    $('wsLatLngPaste')?.addEventListener('blur', handleLatLngPaste);
+    $('wsFillMyLocationBtn')?.addEventListener('click', () => {
+      if (!navigator.geolocation) {
+        showToast('ब्राउज़र में GPS उपलब्ध नहीं है।');
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          $('wsLat').value = pos.coords.latitude.toFixed(6);
+          $('wsLng').value = pos.coords.longitude.toFixed(6);
+          showToast('✔ वर्तमान लोकेशन Lat/Lng में भर दी गई।');
+        },
+        () => showToast('लोकेशन की अनुमति नहीं मिली।')
+      );
+    });
+    // Admin Category Master Form (Create & Edit, NO system Online/Offline dropdown)
+    $('resetCatFormBtn')?.addEventListener('click', () => {
+      $('adminCategoryForm')?.reset();
+      if ($('editCatId')) $('editCatId').value = '';
+      if ($('catFormHeading')) $('catFormHeading').textContent = 'नई वर्कशॉप / ऑनलाइन क्लास कैटेगरी जोड़ें';
+      $('resetCatFormBtn')?.classList.add('hidden');
+      if ($('catEnabled')) $('catEnabled').checked = true;
+      if ($('catAllowDev')) $('catAllowDev').checked = true;
+      if ($('catAllowDealer')) $('catAllowDealer').checked = true;
+    });
+    $('adminCategoryForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editCatId')?.value || '').trim();
+      const name = ($('catName')?.value || '').trim();
+      const typeLabel = ($('catTypeLabel')?.value || '').trim();
+      if (!name) return;
+      const existingCat = editId ? (db.categories || []).find(c => c.id === editId) : null;
+      const derivedMode = inferModeFromLabel(typeLabel + ' ' + name, existingCat ? existingCat.mode : 'Online');
+      const saveCat = () => {
+        const rec = {
+          id: editId || nextId('CAT', db.categories),
+          name,
+          mode: derivedMode,
+          typeLabel,
+          enabled: !!$('catEnabled').checked,
+          allowDeveloper: !!$('catAllowDev').checked,
+          allowDealer: !!$('catAllowDealer').checked
         };
-        $('wsLatLngPaste')?.addEventListener('change', handleLatLngPaste);
-        $('wsLatLngPaste')?.addEventListener('blur', handleLatLngPaste);
-        $('wsFillMyLocationBtn')?.addEventListener('click', () => {
-          if (!navigator.geolocation) {
-            showToast('ब्राउज़र में GPS उपलब्ध नहीं है।');
-            return;
-          }
-          navigator.geolocation.getCurrentPosition(
-            pos => {
-              $('wsLat').value = pos.coords.latitude.toFixed(6);
-              $('wsLng').value = pos.coords.longitude.toFixed(6);
-              showToast('✔ वर्तमान लोकेशन Lat/Lng में भर दी गई।');
-            },
-            () => showToast('लोकेशन की अनुमति नहीं मिली।')
-          );
-        });
-        // Admin Category Master Form (Create & Edit, NO system Online/Offline dropdown)
-        $('resetCatFormBtn')?.addEventListener('click', () => {
-          $('adminCategoryForm')?.reset();
-          if ($('editCatId')) $('editCatId').value = '';
-          if ($('catFormHeading')) $('catFormHeading').textContent = 'नई वर्कशॉप / ऑनलाइन क्लास कैटेगरी जोड़ें';
-          $('resetCatFormBtn')?.classList.add('hidden');
-          if ($('catEnabled')) $('catEnabled').checked = true;
-          if ($('catAllowDev')) $('catAllowDev').checked = true;
-          if ($('catAllowDealer')) $('catAllowDealer').checked = true;
-        });
-        $('adminCategoryForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editCatId')?.value || '').trim();
-          const name = ($('catName')?.value || '').trim();
-          const typeLabel = ($('catTypeLabel')?.value || '').trim();
-          if (!name) return;
-          const existingCat = editId ? (db.categories || []).find(c => c.id === editId) : null;
-          const derivedMode = inferModeFromLabel(typeLabel + ' ' + name, existingCat ? existingCat.mode : 'Online');
-          const saveCat = () => {
-            const rec = {
-              id: editId || nextId('CAT', db.categories),
-              name,
-              mode: derivedMode,
-              typeLabel,
-              enabled: !!$('catEnabled').checked,
-              allowDeveloper: !!$('catAllowDev').checked,
-              allowDealer: !!$('catAllowDealer').checked
-            };
-            if (editId) {
-              const idx = (db.categories || []).findIndex(c => c.id === editId);
-              if (idx >= 0) db.categories[idx] = rec;
-            } else {
-              db.categories.push(rec);
-            }
-            saveDB();
-            $('resetCatFormBtn')?.click();
-            renderAdminCategoryView();
-            flashScreen('edit');
-            showToast(editId ? '✔ कैटेगरी व माध्यम सफलतापूर्वक अपडेट हो गया।' : '✔ नई वर्कशॉप कैटेगरी जुड़ गई।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप कैटेगरी "${name}"${typeLabel ? ' (माध्यम: ' + typeLabel + ')' : ''} के बदलाव सेव करना चाहते हैं?`, saveCat);
-          } else {
-            saveCat();
-          }
-        });
-
-        $('wsCategoryId')?.addEventListener('change', syncWorkshopCategoryCompat);
-        $('wsOrganizerType')?.addEventListener('change', () => {
-          syncWorkshopOrganizerDealerUI(true);
-          syncWorkshopCategoryCompat();
-        });
-        $('wsOrganizerDealerId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
-        $('wsOrganizerDeveloperId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
-
-        $('resetWsFormBtn')?.addEventListener('click', () => {
-          $('adminWorkshopForm')?.reset();
-          $('editWsId').value = '';
-          $('wsFormHeading').textContent = 'नया वर्कशॉप / मास्टर क्लास जोड़ें';
-          $('resetWsFormBtn')?.classList.add('hidden');
-          $('wsFormErrorBanner')?.classList.add('hidden');
-          syncWorkshopCategoryCompat();
-          syncWorkshopOrganizerDealerUI(true);
-        });
-        $('adminWorkshopForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const errBox = $('wsFormErrorBanner');
-          const showWsFormErr = (msg, focusEl) => {
-            if (errBox) {
-              errBox.textContent = '⚠️ ' + msg;
-              errBox.classList.remove('hidden');
-            }
-            showToast('⚠️ ' + msg);
-            if (focusEl && typeof focusEl.focus === 'function') {
-              focusEl.focus();
-              focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            }
-          };
-          if (errBox) errBox.classList.add('hidden');
-
-          const editId = $('editWsId').value.trim();
-          const catId = $('wsCategoryId')?.value || '';
-          const chosenCat = (db.categories || []).find(c => c.id === catId) || null;
-          const orgType = $('wsOrganizerType')?.value || 'Developer';
-          const organizerName = ($('wsOrganizerName')?.value || '').trim();
-          const contactNo = ($('wsContactNo')?.value || '').trim();
-          const title = ($('wsTitle')?.value || '').trim();
-          const city = ($('wsCity')?.value || '').trim();
-          const venue = ($('wsVenue')?.value || '').trim();
-          const dateVal = ($('wsDate')?.value || '').trim();
-          const timeVal = ($('wsTime')?.value || '').trim();
-          const capVal = Number($('wsCapacity')?.value);
-          const radiusRaw = ($('wsRadius')?.value || '').trim();
-          const radiusVal = radiusRaw ? Number(radiusRaw) : 250;
-
-          if (!catId || !chosenCat) return showWsFormErr('कृपया वर्कशॉप कैटेगरी चुनें।', $('wsCategoryId'));
-          if (!organizerName) return showWsFormErr('कृपया आयोजक / डीलर / इंचार्ज का नाम भरें।', $('wsOrganizerName'));
-          if (!contactNo) return showWsFormErr('कृपया संपर्क नंबर भरें।', $('wsContactNo'));
-          if (!title) return showWsFormErr('कृपया वर्कशॉप / क्लास का शीर्षक भरें।', $('wsTitle'));
-          if (!city) return showWsFormErr('कृपया शहर / प्लेटफॉर्म भरें।', $('wsCity'));
-          if (!venue) return showWsFormErr('कृपया हॉल का पता / मीटिंग लिंक भरें।', $('wsVenue'));
-          if (!dateVal) return showWsFormErr('कृपया दिनांक चुनें।', $('wsDate'));
-          if (!timeVal) return showWsFormErr('कृपया समय भरें (जैसे: 11:00 AM - 03:00 PM)।', $('wsTime'));
-          if (!capVal || capVal < 1) return showWsFormErr('कृपया सीट क्षमता कम से कम 1 भरें।', $('wsCapacity'));
-          if (radiusRaw && radiusVal < 50) return showWsFormErr('अनुमत उपस्थिति दायरा कम से कम 50 मीटर या खाली रखें।', $('wsRadius'));
-
-          const saveWs = (autoEnableCat) => {
-            if (autoEnableCat && chosenCat) {
-              chosenCat.enabled = true;
-              if (orgType === 'Dealer') chosenCat.allowDealer = true;
-              else chosenCat.allowDeveloper = true;
-            }
-            const rec = {
-              id: editId || nextId('WS', db.workshops),
-              categoryId: catId,
-              mode: chosenCat ? chosenCat.mode : inferModeFromLabel($('wsTypeLabelDisplay')?.value || '', 'Online'),
-              organizerType: orgType,
-              organizerDeveloperId: orgType === 'Developer' ? ($('wsOrganizerDeveloperId')?.value || '') : '',
-              organizerDealerId: orgType === 'Dealer' ? ($('wsOrganizerDealerId')?.value || '') : '',
-              organizerName,
-              contactNo,
-              title,
-              city,
-              duration: $('wsDuration').value.trim(),
-              venue,
-              date: dateVal,
-              time: timeVal,
-              lat: Number($('wsLat').value) || 22.0797,
-              lng: Number($('wsLng').value) || 82.1409,
-              radiusMeters: radiusVal || 250,
-              capacity: capVal || 100,
-              status: $('wsStatus')?.value || 'Open'
-            };
-            if (editId) {
-              const idx = db.workshops.findIndex(w => w.id === editId);
-              if (idx >= 0) db.workshops[idx] = rec;
-            } else {
-              db.workshops.push(rec);
-            }
-            lastSavedWsId = rec.id;
-            saveDB();
-            $('resetWsFormBtn')?.click();
-            renderAdminWorkshopsView();
-            const noticeBox = $('wsTableNoticeBanner');
-            if (noticeBox) {
-              const isVisiblePublic = isWorkshopAllowedByCategory(rec) && isWsFutureOrToday(rec);
-              noticeBox.innerHTML = isVisiblePublic
-                ? `✔ <strong>सेव हो गया (${esc(rec.id)}):</strong> ${esc(fmtDateIN(rec.date))} — ${esc(rec.city)} (${esc(rec.title)}) अब डैशबोर्ड, वर्कशॉप सूची और रजिस्ट्रेशन में लाइव है।`
-                : `⚠️ <strong>${esc(rec.id)} सेव हुआ</strong> (${esc(fmtDateIN(rec.date))} — ${esc(rec.city)}), लेकिन वर्तमान स्थिति/कैटेगरी (${esc(getWorkshopStatusMeta(rec).label)}) के कारण यह आगामी पब्लिक सूची में नहीं दिखेगा। नीचे सूची से स्थिति या कैटेगरी ON चेक करें।`;
-              noticeBox.classList.remove('hidden');
-              noticeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }
-            flashScreen('edit');
-            showToast('✔ वर्कशॉप / मास्टर क्लास सफलतापूर्वक सेव हो गया!');
-          };
-
-          const catIsOff = chosenCat.enabled === false || (orgType === 'Dealer' ? chosenCat.allowDealer === false : chosenCat.allowDeveloper === false);
-          if (editId) {
-            askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास के एडिट किए गए बदलाव सेव करना चाहते हैं?', () => saveWs(false));
-          } else if (catIsOff) {
-            askConfirm(
-              `⚠️ "${chosenCat.name}" कैटेगरी या "${orgType === 'Dealer' ? 'डीलर द्वारा' : 'डेवलपर द्वारा'}" विकल्प अभी OFF है।\n\nक्या आप इसे ऑटोमैटिक ON करके यह वर्कशॉप सेव करना चाहते हैं ताकि यह डैशबोर्ड व रजिस्ट्रेशन में दिखाई दे?`,
-              () => saveWs(true)
-            );
-          } else {
-            saveWs(false);
-          }
-        });
-
-        // Admin Expense Head Form (New & Edit)
-        $('resetExpHeadBtn')?.addEventListener('click', () => {
-          $('adminExpenseHeadForm')?.reset();
-          if ($('editExpHeadId')) $('editExpHeadId').value = '';
-          if ($('expHeadFormHeading')) $('expHeadFormHeading').textContent = 'नया एक्सपेंस हेड जोड़ें';
-          $('resetExpHeadBtn')?.classList.add('hidden');
-        });
-        $('adminExpenseHeadForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editExpHeadId')?.value || '').trim();
-          const nm = $('newExpHeadName').value.trim();
-          if (!nm) return;
-          const doSaveHead = () => {
-            if (editId) {
-              const hd = db.expenseHeads.find(h => h.id === editId);
-              if (hd) hd.name = nm;
-            } else {
-              db.expenseHeads.push({ id: nextId('EH', db.expenseHeads), name: nm });
-            }
-            saveDB();
-            $('resetExpHeadBtn')?.click();
-            renderAdminExpHeadView();
-            flashScreen('edit');
-            showToast(editId ? '✔ एक्सपेंस हेड सफलतापूर्वक अपडेट हो गया।' : '✔ नया खर्च शीर्षक जुड़ गया।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप एक्सपेंस हेड का नाम बदलकर "${nm}" करना चाहते हैं?`, doSaveHead);
-          } else {
-            doSaveHead();
-          }
-        });
-
-        // Admin Pricing Form (Multi-Item + End User + Dealer)
-        [
-          'priceMrp',
-          'priceOffer1Enabled',
-          'priceDiscountName',
-          'priceDiscountBadge',
-          'priceDiscountPct',
-          'offerEnabled',
-          'offerTitle',
-          'offerExtraType',
-          'offerExtraValue',
-          'offerEarlyEnabled',
-          'offerEarlyTitle',
-          'offerEarlyCount',
-          'offerEarlyType',
-          'offerEarlyValue',
-          'offerFirstBookEnabled',
-          'offerFirstBookTitle',
-          'offerFirstBookCount',
-          'offerFirstBookType',
-          'offerFirstBookValue',
-          'offer4Enabled',
-          'offer4Title',
-          'offer5Enabled',
-          'offer5Title',
-          'offer5Type',
-          'offer5Value',
-          'offerNote'
-        ].forEach(id => {
-          $(id)?.addEventListener('input', updatePricingPreview);
-          $(id)?.addEventListener('change', updatePricingPreview);
-        });
-        $('swPricingItemSelect')?.addEventListener('change', () => {
-          selectedSoftwareItemId = $('swPricingItemSelect')?.value || 'ITM-1';
-          renderSoftwareView();
-        });
-        $('swMultiItemCompareBox')?.addEventListener('click', e => {
-          const btn = e.target.closest('[data-pick-sw-item]');
-          if (!btn) return;
-          selectedSoftwareItemId = btn.getAttribute('data-pick-sw-item') || 'ITM-1';
-          renderSoftwareView();
-        });
-        $('swPricingWsSelect')?.addEventListener('change', renderSoftwareView);
-
-        $('priceItemSelect')?.addEventListener('change', () => {
-          selectedPricingItemId = $('priceItemSelect').value || 'ITM-1';
-          selectedPricingWsId = 'global';
-          $('priceItemMetaBox')?.classList.add('hidden');
-          renderAdminPricingView();
-        });
-        document.querySelectorAll('#priceModeTabs [data-pricetab]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            activePriceModeTab = btn.getAttribute('data-pricetab') || 'enduser';
-            syncPriceModeTabsUI();
-          });
-        });
-        $('addPriceItemBtn')?.addEventListener('click', () => {
-          if ($('priceItemMetaMode')) $('priceItemMetaMode').value = 'add';
-          if ($('priceItemNameInput')) $('priceItemNameInput').value = '';
-          if ($('priceItemCodeInput')) $('priceItemCodeInput').value = '';
-          if ($('priceItemEnabledChk')) $('priceItemEnabledChk').checked = true;
-          $('priceItemMetaBox')?.classList.remove('hidden');
-          $('priceItemNameInput')?.focus();
-        });
-        $('editPriceItemMetaBtn')?.addEventListener('click', () => {
-          const curItem = getItemById(selectedPricingItemId);
-          if ($('priceItemMetaMode')) $('priceItemMetaMode').value = 'edit';
-          if ($('priceItemNameInput')) $('priceItemNameInput').value = curItem.name || '';
-          if ($('priceItemCodeInput')) $('priceItemCodeInput').value = curItem.code || '';
-          if ($('priceItemEnabledChk')) $('priceItemEnabledChk').checked = curItem.enabled !== false;
-          $('priceItemMetaBox')?.classList.remove('hidden');
-          $('priceItemNameInput')?.focus();
-        });
-        $('cancelPriceItemMetaBtn')?.addEventListener('click', () => {
-          $('priceItemMetaBox')?.classList.add('hidden');
-        });
-        $('savePriceItemMetaBtn')?.addEventListener('click', () => {
-          const mode = $('priceItemMetaMode')?.value || 'add';
-          const name = ($('priceItemNameInput')?.value || '').trim();
-          const code = ($('priceItemCodeInput')?.value || '').trim();
-          const enabled = !!$('priceItemEnabledChk')?.checked;
-          if (!name) {
-            showToast('कृपया आइटम / मॉडल का नाम दर्ज करें।');
-            $('priceItemNameInput')?.focus();
-            return;
-          }
-          const items = getItemsList();
-          if (mode === 'add') {
-            const baseItem = getItemById(selectedPricingItemId);
-            const newId = nextId('ITM', items);
-            const newItem = normalizeItemRecord({
-              id: newId,
-              name,
-              code: code || newId,
-              enabled,
-              pricing: JSON.parse(JSON.stringify(baseItem.pricing || db.pricing || {})),
-              workshopPricing: {},
-              dealerCommonPrice: Number(baseItem.dealerCommonPrice) || 5000,
-              dealerCustomPrices: {}
-            }, items.length, db.pricing, {});
-            db.items.push(newItem);
-            selectedPricingItemId = newId;
-            selectedPricingWsId = 'global';
-            showToast(`✔ नया आइटम "${name}" जुड़ गया — अब इसका एंड यूज़र और डीलर प्राइस सेट करें।`);
-          } else {
-            const curItem = getItemById(selectedPricingItemId);
-            curItem.name = name;
-            curItem.code = code;
-            curItem.enabled = enabled;
-            showToast(`✔ आइटम "${name}" अपडेट हो गया।`);
-          }
-          $('priceItemMetaBox')?.classList.add('hidden');
-          saveDB();
-          renderAdminPricingView();
-          flashScreen('edit');
-        });
-        $('deletePriceItemBtn')?.addEventListener('click', () => {
-          const items = getItemsList();
-          const curItem = getItemById(selectedPricingItemId);
-          if (items.length <= 1 || curItem.id === items[0].id) {
-            showToast('मुख्य आइटम को डिलीट नहीं किया जा सकता।');
-            return;
-          }
-          askConfirm(`⚠️ क्या आप आइटम "${curItem.name}" को हटाना चाहते हैं?`, () => {
-            db.items = items.filter(it => it.id !== curItem.id);
-            selectedPricingItemId = db.items[0].id;
-            selectedPricingWsId = 'global';
-            saveDB();
-            renderAdminPricingView();
-            flashScreen('delete');
-            showToast('आइटम डिलीट किया गया।');
-          });
-        });
-
-        $('priceTargetWsId')?.addEventListener('change', () => {
-          selectedPricingWsId = $('priceTargetWsId').value || 'global';
-          renderAdminPricingView();
-        });
-
-        $('resetWsPriceBtn')?.addEventListener('click', () => {
-          const wsId = selectedPricingWsId;
-          const items = getItemsList();
-          const curItem = getItemById(selectedPricingItemId);
-          if (!wsId || wsId === 'global' || !curItem.workshopPricing || !curItem.workshopPricing[wsId]) return;
-          const ws = getWorkshopById(wsId);
-          askConfirm(`⚠️ क्या आप "${curItem.name}" के लिए "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग हटाकर ग्लोबल प्राइस पर वापस लाना चाहते हैं?`, () => {
-            delete curItem.workshopPricing[wsId];
-            if (curItem.id === items[0].id && db.workshopPricing) {
-              delete db.workshopPricing[wsId];
-            }
-            saveDB();
-            renderAdminPricingView();
-            flashScreen('delete');
-            showToast('वर्कशॉप की कस्टम प्राइसिंग हटाकर डिफ़ॉल्ट ग्लोबल कर दी गई।');
-          });
-        });
-
-        $('adminPricingForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const items = getItemsList();
-          const curItem = getItemById(selectedPricingItemId);
-          const targetWsId = ($('priceTargetWsId')?.value || selectedPricingWsId || 'global').trim();
-          const newPricingObj = {
-            mrp: Number($('priceMrp').value) || 0,
-            offer1Enabled: $('priceOffer1Enabled') ? !!$('priceOffer1Enabled').checked : true,
-            discountName: ($('priceDiscountName').value || 'सामान्य डिस्काउंट').trim(),
-            discountBadge: ($('priceDiscountBadge')?.value || '').trim(),
-            discountPct: Number($('priceDiscountPct').value) || 0,
-            offerEnabled: !!$('offerEnabled').checked,
-            offerTitle: $('offerTitle').value.trim(),
-            offerExtraType: $('offerExtraType').value,
-            offerExtraValue: Number($('offerExtraValue').value) || 0,
-            offerEarlyEnabled: !!$('offerEarlyEnabled').checked,
-            offerEarlyTitle: $('offerEarlyTitle').value.trim(),
-            offerEarlyCount: Math.max(1, Number($('offerEarlyCount').value) || 1),
-            offerEarlyType: $('offerEarlyType').value,
-            offerEarlyValue: Number($('offerEarlyValue').value) || 0,
-            offerFirstBookEnabled: !!$('offerFirstBookEnabled').checked,
-            offerFirstBookTitle: $('offerFirstBookTitle').value.trim(),
-            offerFirstBookCount: Math.max(1, Number($('offerFirstBookCount').value) || 1),
-            offerFirstBookType: $('offerFirstBookType').value,
-            offerFirstBookValue: Number($('offerFirstBookValue').value) || 0,
-            offer4Enabled: !!$('offer4Enabled')?.checked,
-            offer4Title: ($('offer4Title')?.value || '').trim(),
-            offer5Enabled: !!$('offer5Enabled')?.checked,
-            offer5Title: ($('offer5Title')?.value || '').trim(),
-            offer5Type: $('offer5Type')?.value || 'none',
-            offer5Value: Number($('offer5Value')?.value) || 0,
-            offerNote: $('offerNote').value.trim(),
-            allowInstallment: !!$('priceAllowInstallment')?.checked,
-            installmentCount: Math.max(1, Number($('priceInstallmentCount')?.value) || 2),
-            installmentDurationDays: Math.max(1, Number($('priceInstallmentDuration')?.value) || 30)
-          };
-          const targetWs = targetWsId !== 'global' ? getWorkshopById(targetWsId) : null;
-          const msg = targetWs
-            ? `क्या आप "${curItem.name}" के लिए वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)})" की प्राइसिंग व ऑफर सेव करना चाहते हैं?`
-            : `क्या आप "${curItem.name}" की ग्लोबल एंड यूज़र प्राइसिंग व ऑफर अपडेट करना चाहते हैं?`;
-          askConfirm(msg, () => {
-            if (targetWsId === 'global') {
-              curItem.pricing = newPricingObj;
-              if (curItem.id === items[0].id) db.pricing = newPricingObj;
-            } else {
-              if (!curItem.workshopPricing || typeof curItem.workshopPricing !== 'object') curItem.workshopPricing = {};
-              curItem.workshopPricing[targetWsId] = newPricingObj;
-              if (curItem.id === items[0].id) {
-                if (!db.workshopPricing || typeof db.workshopPricing !== 'object') db.workshopPricing = {};
-                db.workshopPricing[targetWsId] = newPricingObj;
-              }
-            }
-            saveDB();
-            renderAdminPricingView();
-            flashScreen('edit');
-            showToast(
-              targetWs
-                ? `✔ "${curItem.name}" — वर्कशॉप "${targetWs.city}" की कस्टम प्राइसिंग सेव हो गई।`
-                : `✔ "${curItem.name}" की एंड यूज़र प्राइसिंग व ऑफर अपडेट हो गया।`
-            );
-          });
-        });
-
-        $('dealerCommonPriceForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const curItem = getItemById(selectedPricingItemId);
-          const val = Math.max(0, Number($('dealerCommonPriceInput')?.value) || 0);
-          curItem.dealerCommonPrice = val;
-          saveDB();
-          renderAdminPricingView();
-          flashScreen('edit');
-          showToast(`✔ "${curItem.name}" का कॉमन डीलर प्राइस ${fmtMoney(val)} सेव हो गया।`);
-        });
-
-        $('selectiveDealerPriceForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const curItem = getItemById(selectedPricingItemId);
-          const dlrId = $('selectiveDealerSelect')?.value || '';
-          if (!dlrId) {
-            showToast('कृपया डीलर चुनें।');
-            return;
-          }
-          const dlr = (db.dealers || []).find(d => d.id === dlrId);
-          const priceVal = Math.max(0, Number($('selectiveDealerPriceInput')?.value) || 0);
-          const note = ($('selectiveDealerNoteInput')?.value || '').trim();
-          if (!curItem.dealerCustomPrices || typeof curItem.dealerCustomPrices !== 'object') curItem.dealerCustomPrices = {};
-          curItem.dealerCustomPrices[dlrId] = {
-            price: priceVal,
-            note,
-            updatedAt: new Date().toISOString()
-          };
-          saveDB();
-          if ($('selectiveDealerNoteInput')) $('selectiveDealerNoteInput').value = '';
-          renderAdminPricingView();
-          flashScreen('edit');
-          showToast(`✔ ${dlr ? dlr.name : 'डीलर'} के लिए "${curItem.name}" का पर्टिकुलर प्राइस ${fmtMoney(priceVal)} सेव हो गया।`);
-        });
-
-        $('selectiveDealerPriceTableWrap')?.addEventListener('click', e => {
-          const editBtn = e.target.closest('[data-edit-dlr-price]');
-          if (editBtn) {
-            const dId = editBtn.getAttribute('data-edit-dlr-price');
-            const curItem = getItemById(selectedPricingItemId);
-            const eff = getEffectiveDealerPrice(curItem.id, dId);
-            if ($('selectiveDealerSelect')) $('selectiveDealerSelect').value = dId;
-            if ($('selectiveDealerPriceInput')) $('selectiveDealerPriceInput').value = eff.price;
-            if ($('selectiveDealerNoteInput')) $('selectiveDealerNoteInput').value = eff.isCustom ? eff.note : '';
-            $('selectiveDealerPriceInput')?.focus();
-            return;
-          }
-          const resetBtn = e.target.closest('[data-reset-dlr-price]');
-          if (resetBtn) {
-            const dId = resetBtn.getAttribute('data-reset-dlr-price');
-            const curItem = getItemById(selectedPricingItemId);
-            const dlr = (db.dealers || []).find(d => d.id === dId);
-            askConfirm(`क्या आप ${dlr ? dlr.name : 'इस डीलर'} का पर्टिकुलर प्राइस हटाकर वापस कॉमन डीलर प्राइस (${fmtMoney(curItem.dealerCommonPrice)}) लागू करना चाहते हैं?`, () => {
-              if (curItem.dealerCustomPrices) delete curItem.dealerCustomPrices[dId];
-              saveDB();
-              renderAdminPricingView();
-              flashScreen('delete');
-              showToast('✔ डीलर पर वापस कॉमन प्राइस लागू हो गया।');
-            });
-          }
-        });
-
-        $('allItemsPriceSummaryWrap')?.addEventListener('click', e => {
-          const btn = e.target.closest('[data-select-price-item]');
-          if (!btn) return;
-          selectedPricingItemId = btn.getAttribute('data-select-price-item') || 'ITM-1';
-          selectedPricingWsId = 'global';
-          renderAdminPricingView();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        });
-
-        // Admin Dealer Form (Add + Edit)
-        $('resetDealerFormBtn')?.addEventListener('click', () => {
-          $('adminDealerForm')?.reset();
-          if ($('editDealerId')) $('editDealerId').value = '';
-          if ($('dealerFormHeading')) $('dealerFormHeading').textContent = 'नया डीलर जोड़ें';
-          $('resetDealerFormBtn')?.classList.add('hidden');
-        });
-        $('adminDealerForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editDealerId')?.value || '').trim();
-          const uid = $('dealerUserId').value.trim();
-          if (db.dealers.some(d => d.id !== editId && String(d.userId || '').toLowerCase() === uid.toLowerCase())) {
-            showToast('यह डीलर User ID पहले से मौजूद है।');
-            return;
-          }
-          const doSaveDealer = () => {
-            const prev = editId ? db.dealers.find(d => d.id === editId) : null;
-            const rec = {
-              id: editId || nextId('DLR', db.dealers),
-              name: $('dealerName').value.trim(),
-              city: $('dealerCity').value.trim(),
-              mobile: $('dealerMobile').value.trim(),
-              email: $('dealerEmail').value.trim(),
-              userId: uid,
-              password: $('dealerPassword').value.trim() || (prev && prev.password) || gen4DigitPin(),
-              commType: $('dealerCommType').value,
-              commValue: Number($('dealerCommValue').value) || 0,
-              target: Number($('dealerTarget').value) || 10
-            };
-            if (editId) {
-              const idx = db.dealers.findIndex(d => d.id === editId);
-              if (idx >= 0) db.dealers[idx] = rec;
-            } else {
-              db.dealers.push(rec);
-            }
-            saveDB();
-            $('resetDealerFormBtn')?.click();
-            renderAdminDealersView();
-            flashScreen('edit');
-            showToast(editId ? '✔ डीलर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डीलर जुड़ गया।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप डीलर "${$('dealerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDealer);
-          } else {
-            doSaveDealer();
-          }
-        });
-
-        // Admin Developer Form (Add + Edit)
-        $('resetDevFormBtn')?.addEventListener('click', resetDeveloperForm);
-        $('adminDeveloperForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editDevId')?.value || '').trim();
-          const doSaveDev = () => {
-            const rec = {
-              id: editId || nextId('DEV', db.developers || []),
-              name: $('devName').value.trim(),
-              city: $('devCity').value.trim(),
-              mobile: $('devMobile').value.trim(),
-              email: $('devEmail').value.trim(),
-              roleNote: $('devRoleNote').value.trim(),
-              status: $('devStatus')?.value || 'Active'
-            };
-            if (!Array.isArray(db.developers)) db.developers = [];
-            if (editId) {
-              const idx = db.developers.findIndex(d => d.id === editId);
-              if (idx >= 0) db.developers[idx] = rec;
-            } else {
-              db.developers.push(rec);
-            }
-            saveDB();
-            resetDeveloperForm();
-            renderAdminDevelopersView();
-            syncWorkshopOrganizerDealerUI(false);
-            flashScreen('edit');
-            showToast(editId ? '✔ डेवलपर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डेवलपर जुड़ गया।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप डेवलपर "${$('devName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDev);
-          } else {
-            doSaveDev();
-          }
-        });
-
-        // Admin Promoter Form (Add + Edit)
-        $('resetPartnerFormBtn')?.addEventListener('click', () => {
-          $('adminPartnerForm')?.reset();
-          if ($('editPartnerId')) $('editPartnerId').value = '';
-          if ($('partnerFormHeading')) $('partnerFormHeading').textContent = 'मैनेजर जोड़ें';
-          $('resetPartnerFormBtn')?.classList.add('hidden');
-        });
-        $('adminPartnerForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editPartnerId')?.value || '').trim();
-          const doSavePartner = () => {
-            const rec = {
-              id: editId || nextId('PRT', db.partners),
-              name: $('partnerName').value.trim(),
-              mobile: $('partnerMobile').value.trim(),
-              sharePct: Number($('partnerSharePct').value) || 0,
-              roleNote: $('partnerRoleNote').value.trim()
-            };
-            if (editId) {
-              const idx = db.partners.findIndex(p => p.id === editId);
-              if (idx >= 0) db.partners[idx] = rec;
-            } else {
-              db.partners.push(rec);
-            }
-            saveDB();
-            $('resetPartnerFormBtn')?.click();
-            renderAdminPartnersView();
-            flashScreen('edit');
-            showToast(editId ? '✔ मैनेजर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया मैनेजर जुड़ गया।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप मैनेजर "${$('partnerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSavePartner);
-          } else {
-            doSavePartner();
-          }
-        });
-
-        // Admin Staff Form (Add + Edit)
-        $('resetStaffFormBtn')?.addEventListener('click', () => {
-          $('adminStaffForm')?.reset();
-          if ($('editStaffId')) $('editStaffId').value = '';
-          if ($('staffFormHeading')) $('staffFormHeading').textContent = 'नया स्टाफ जोड़ें';
-          $('resetStaffFormBtn')?.classList.add('hidden');
-        });
-        $('adminStaffForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editStaffId')?.value || '').trim();
-          const doSaveStaff = () => {
-            const rec = {
-              id: editId || nextId('STF', db.staff),
-              name: $('staffName').value.trim(),
-              mobile: $('staffMobile').value.trim(),
-              role: $('staffRole').value.trim(),
-              salary: Number($('staffSalary').value) || 0,
-              city: $('staffCity').value.trim()
-            };
-            if (editId) {
-              const idx = db.staff.findIndex(s => s.id === editId);
-              if (idx >= 0) db.staff[idx] = rec;
-            } else {
-              db.staff.push(rec);
-            }
-            saveDB();
-            $('resetStaffFormBtn')?.click();
-            renderAdminStaffView();
-            flashScreen('edit');
-            showToast(editId ? '✔ स्टाफ विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया स्टाफ सदस्य जुड़ गया।');
-          };
-          if (editId) {
-            askConfirm(`क्या आप स्टाफ "${$('staffName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveStaff);
-          } else {
-            doSaveStaff();
-          }
-        });
-
-        // Admin User Create & Edit Form
-        if ($('resetAdminFormBtn')) {
-          $('resetAdminFormBtn')?.addEventListener('click', () => {
-            $('adminCreateUserForm')?.reset();
-            populateUserMasterRoleSelect();
-            if ($('editAdminId')) $('editAdminId').value = '';
-            if ($('adminFormHeading')) $('adminFormHeading').textContent = 'नया यूज़र / एडमिन बनाएं';
-            $('resetAdminFormBtn')?.classList.add('hidden');
-          });
+        if (editId) {
+          const idx = (db.categories || []).findIndex(c => c.id === editId);
+          if (idx >= 0) db.categories[idx] = rec;
+        } else {
+          db.categories.push(rec);
         }
-        $('jumpToRoleMgrBtn')?.addEventListener('click', () => {
-          activeUserMgmtTab = 'users';
-          syncUserMgmtTabsUI();
-          document.querySelectorAll('.sidebar [data-view], #groupTopSubNavBar [data-view]').forEach(b => {
-            b.classList.toggle('active', b.getAttribute('data-view') === 'm-admin');
-          });
-          renderAdminUsersView();
-          resetRoleManageForm();
-          $('roleLabelInput')?.focus();
-          $('roleSyncManagerCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
-        $('roleResetBtn')?.addEventListener('click', () => {
-          resetRoleManageForm();
-        });
-        $('roleManageForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editKey = ($('editRoleKey')?.value || '').trim();
-          const label = ($('roleLabelInput')?.value || '').trim();
-          const scopeVal = ($('roleLoginScopeInput')?.value || 'user').trim();
-          if (!label) return;
-          const roles = getRolesList();
-          if (roles.some(r => r.key !== editKey && r.label.toLowerCase() === label.toLowerCase())) {
-            showToast('यह रोल नाम पहले से मौजूद है। कृपया दूसरा नाम चुनें।');
-            return;
-          }
-          if (editKey) {
-            const target = (db.roles || []).find(r => r.key === editKey);
-            if (!target) return;
-            target.label = label;
-            if (!target.isGuest && !target.lockedAllTrue) {
-              target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
-            }
-            target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
-            ensureRolesInitialized(db);
-            saveDB();
-            resetRoleManageForm();
-            renderAdminUsersView();
-            renderPermissionsMatrix();
-            applyThemeAndPermissions();
-            flashScreen('edit');
-            showToast(`✔ रोल "${label}" अपडेट हो गया — यूज़र मास्टर व परमिशन में नाम सिंक हो गया!`);
-          } else {
-            let baseSlug = label.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
-            if (!baseSlug) baseSlug = 'Role';
-            let newKey = baseSlug;
-            let n = 1;
-            while (roles.some(r => r.key.toLowerCase() === newKey.toLowerCase())) {
-              n += 1;
-              newKey = `${baseSlug}_${n}`;
-            }
-            const loginScope = scopeVal === 'admin' ? 'admin' : 'user';
-            if (!Array.isArray(db.roles)) db.roles = getRolesList();
-            db.roles.push({
-              key: newKey,
-              label,
-              loginScope,
-              isCore: false,
-              isGuest: false,
-              lockedAllTrue: false,
-              _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser)
-            });
-            if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
-            db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
-            ensureRolesInitialized(db);
-            saveDB();
-            resetRoleManageForm();
-            renderAdminUsersView();
-            populateUserMasterRoleSelect(newKey);
-            renderPermissionsMatrix();
-            applyThemeAndPermissions();
-            flashScreen('save');
-            showToast(`✔ नया रोल "${label}" जुड़ गया व परमिशन मैट्रिक्स में ऑटो-क्रिएट हो गया!`);
-          }
-        });
-        $('rolesManageListWrap')?.addEventListener('click', e => {
-          const editBtn = e.target.closest('[data-edit-role-key]');
-          if (editBtn) {
-            loadRoleIntoForm(editBtn.getAttribute('data-edit-role-key'));
-            return;
-          }
-          const delBtn = e.target.closest('[data-del-role-key]');
-          if (delBtn) {
-            const key = delBtn.getAttribute('data-del-role-key');
-            const rDef = getRolesList().find(x => x.key === key);
-            if (!rDef || rDef.isCore || rDef.isGuest || rDef.lockedAllTrue) return;
-            const usedCount = (db.admins || []).filter(a => resolvePermissionRoleFromUserRole(a.role) === key).length;
-            if (usedCount > 0) {
-              showToast(`⚠️ रोल "${rDef.label}" में ${usedCount} यूज़र अकाउंट हैं। हटाने से पहले उनका रोल बदलें।`, 4200);
-              return;
-            }
-            askConfirm(`⚠️ क्या आप वाकई रोल "${rDef.label}" को हटाना चाहते हैं? (परमिशन कॉलम भी हट जाएगा)`, () => {
-              db.roles = (db.roles || []).filter(x => x.key !== key);
-              if (db.rolePermissions) delete db.rolePermissions[key];
-              ensureRolesInitialized(db);
-              saveDB();
-              resetRoleManageForm();
-              renderAdminUsersView();
-              renderPermissionsMatrix();
-              applyThemeAndPermissions();
-              flashScreen('delete');
-              showToast(`✔ रोल "${rDef.label}" हटाया गया।`);
-            });
-          }
-        });
-        document.querySelectorAll('#userMgmtTabs [data-umtab]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            activeUserMgmtTab = btn.getAttribute('data-umtab') || 'permissions';
-            syncUserMgmtTabsUI();
-            const activeNavKey = (currentView === 'm-permissions' && activeUserMgmtTab === 'users') ? 'm-admin' : currentView;
-            document.querySelectorAll('.sidebar [data-view], #groupTopSubNavBar [data-view]').forEach(b => {
-              b.classList.toggle('active', b.getAttribute('data-view') === activeNavKey);
-            });
-            if (activeUserMgmtTab === 'users') renderAdminUsersView();
-            else renderPermissionsMatrix();
-          });
-        });
-        $('adminCreateUserForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editAdminId')?.value || '').trim();
-          const uid = $('newAdminId').value.trim();
-          if (db.admins.some(a => a.id !== editId && a.userId.toLowerCase() === uid.toLowerCase())) {
-            showToast('यह User ID पहले से मौजूद है।');
-            return;
-          }
-          const doSaveAdmin = () => {
-            const prevRec = editId ? (db.admins || []).find(a => a.id === editId) : null;
-            const nowIso = new Date().toISOString();
-            const rec = {
-              id: editId || nextId('ADM', db.admins),
-              name: $('newAdminName').value.trim(),
-              mobile: ($('newAdminMobile')?.value || '').replace(/\D/g, '').slice(-10),
-              userId: uid,
-              password: $('newAdminPass').value.trim(),
-              role: $('newAdminRole').value || 'Admin',
-              city: $('newAdminCity').value.trim(),
-              _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser),
-              createdAt: (prevRec && prevRec.createdAt) || nowIso,
-              updatedAt: nowIso
-            };
-            if (editId) {
-              const idx = db.admins.findIndex(a => a.id === editId);
-              if (idx >= 0) db.admins[idx] = rec;
-            } else {
-              db.admins.push(rec);
-            }
-            refreshLocalAdminVerifiers();
-            saveDB();
-            $('resetAdminFormBtn')?.click();
-            renderAdminUsersView();
-            flashScreen('edit');
-            if (_cloudFs && _cloudAuth && !_cloudAuth.currentUser) {
-              showToast('✔ पासवर्ड सेव हुआ! ⚠️ अन्य मोबाइल/डिवाइस में सिंक करने के लिए "बैकअप व सेटिंग्स" में Firebase लॉगिन करें।', 5200);
-            } else {
-              showToast(editId ? '✔ एडमिन अकाउंट क्लाउड व लोकल दोनों में अपडेट हो गया।' : '✔ नया एडमिन यूज़र तैयार हो गया।');
-            }
-          };
-          if (editId) {
-            askConfirm(`क्या आप एडमिन "${uid}" के बदलाव सेव करना चाहते हैं?`, doSaveAdmin);
-          } else {
-            doSaveAdmin();
-          }
-        });
+        saveDB();
+        $('resetCatFormBtn')?.click();
+        renderAdminCategoryView();
+        flashScreen('edit');
+        showToast(editId ? '✔ कैटेगरी व माध्यम सफलतापूर्वक अपडेट हो गया।' : '✔ नई वर्कशॉप कैटेगरी जुड़ गई।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप कैटेगरी "${name}"${typeLabel ? ' (माध्यम: ' + typeLabel + ')' : ''} के बदलाव सेव करना चाहते हैं?`, saveCat);
+      } else {
+        saveCat();
+      }
+    });
 
-        // Member Master CRUD, Sync & Filters
-        $('memBizOtherChk')?.addEventListener('change', () => {
-          const isOn = !!$('memBizOtherChk')?.checked;
-          $('memBizOtherWrap')?.classList.toggle('hidden', !isOn);
-          if (!isOn && $('memBizOtherText')) $('memBizOtherText').value = '';
-        });
-        $('regenMemPinBtn')?.addEventListener('click', () => {
-          if ($('memPin')) $('memPin').value = gen4DigitPin();
-        });
-        $('toggleMemberFormBtn')?.addEventListener('click', () => {
-          const card = $('memberFormCard');
-          if (!card) return;
-          const willShow = card.classList.contains('hidden');
-          card.classList.toggle('hidden', !willShow);
-          $('toggleMemberFormBtn').textContent = willShow ? '✕ फॉर्म बंद करें' : '➕ नया पार्टी जोड़ें';
-          if (willShow && !($('editMemberId')?.value || '').trim()) {
-            $('resetMemberFormBtn')?.click();
+    $('wsCategoryId')?.addEventListener('change', syncWorkshopCategoryCompat);
+    $('wsOrganizerType')?.addEventListener('change', () => {
+      syncWorkshopOrganizerDealerUI(true);
+      syncWorkshopCategoryCompat();
+    });
+    $('wsOrganizerDealerId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
+    $('wsOrganizerDeveloperId')?.addEventListener('change', () => syncWorkshopOrganizerDealerUI(true));
+
+    $('resetWsFormBtn')?.addEventListener('click', () => {
+      $('adminWorkshopForm')?.reset();
+      $('editWsId').value = '';
+      $('wsFormHeading').textContent = 'नया वर्कशॉप / मास्टर क्लास जोड़ें';
+      $('resetWsFormBtn')?.classList.add('hidden');
+      $('wsFormErrorBanner')?.classList.add('hidden');
+      syncWorkshopCategoryCompat();
+      syncWorkshopOrganizerDealerUI(true);
+    });
+    $('adminWorkshopForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const errBox = $('wsFormErrorBanner');
+      const showWsFormErr = (msg, focusEl) => {
+        if (errBox) {
+          errBox.textContent = '⚠️ ' + msg;
+          errBox.classList.remove('hidden');
+        }
+        showToast('⚠️ ' + msg);
+        if (focusEl && typeof focusEl.focus === 'function') {
+          focusEl.focus();
+          focusEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      };
+      if (errBox) errBox.classList.add('hidden');
+
+      const editId = $('editWsId').value.trim();
+      const catId = $('wsCategoryId')?.value || '';
+      const chosenCat = (db.categories || []).find(c => c.id === catId) || null;
+      const orgType = $('wsOrganizerType')?.value || 'Developer';
+      const organizerName = ($('wsOrganizerName')?.value || '').trim();
+      const contactNo = ($('wsContactNo')?.value || '').trim();
+      const title = ($('wsTitle')?.value || '').trim();
+      const city = ($('wsCity')?.value || '').trim();
+      const venue = ($('wsVenue')?.value || '').trim();
+      const dateVal = ($('wsDate')?.value || '').trim();
+      const timeVal = ($('wsTime')?.value || '').trim();
+      const capVal = Number($('wsCapacity')?.value);
+      const radiusRaw = ($('wsRadius')?.value || '').trim();
+      const radiusVal = radiusRaw ? Number(radiusRaw) : 250;
+
+      if (!catId || !chosenCat) return showWsFormErr('कृपया वर्कशॉप कैटेगरी चुनें।', $('wsCategoryId'));
+      if (!organizerName) return showWsFormErr('कृपया आयोजक / डीलर / इंचार्ज का नाम भरें।', $('wsOrganizerName'));
+      if (!contactNo) return showWsFormErr('कृपया संपर्क नंबर भरें।', $('wsContactNo'));
+      if (!title) return showWsFormErr('कृपया वर्कशॉप / क्लास का शीर्षक भरें।', $('wsTitle'));
+      if (!city) return showWsFormErr('कृपया शहर / प्लेटफॉर्म भरें।', $('wsCity'));
+      if (!venue) return showWsFormErr('कृपया हॉल का पता / मीटिंग लिंक भरें।', $('wsVenue'));
+      if (!dateVal) return showWsFormErr('कृपया दिनांक चुनें।', $('wsDate'));
+      if (!timeVal) return showWsFormErr('कृपया समय भरें (जैसे: 11:00 AM - 03:00 PM)।', $('wsTime'));
+      if (!capVal || capVal < 1) return showWsFormErr('कृपया सीट क्षमता कम से कम 1 भरें।', $('wsCapacity'));
+      if (radiusRaw && radiusVal < 50) return showWsFormErr('अनुमत उपस्थिति दायरा कम से कम 50 मीटर या खाली रखें।', $('wsRadius'));
+
+      const saveWs = (autoEnableCat) => {
+        if (autoEnableCat && chosenCat) {
+          chosenCat.enabled = true;
+          if (orgType === 'Dealer') chosenCat.allowDealer = true;
+          else chosenCat.allowDeveloper = true;
+        }
+        const rec = {
+          id: editId || nextId('WS', db.workshops),
+          categoryId: catId,
+          mode: chosenCat ? chosenCat.mode : inferModeFromLabel($('wsTypeLabelDisplay')?.value || '', 'Online'),
+          organizerType: orgType,
+          organizerDeveloperId: orgType === 'Developer' ? ($('wsOrganizerDeveloperId')?.value || '') : '',
+          organizerDealerId: orgType === 'Dealer' ? ($('wsOrganizerDealerId')?.value || '') : '',
+          organizerName,
+          contactNo,
+          title,
+          city,
+          duration: $('wsDuration').value.trim(),
+          venue,
+          date: dateVal,
+          time: timeVal,
+          lat: Number($('wsLat').value) || 22.0797,
+          lng: Number($('wsLng').value) || 82.1409,
+          radiusMeters: radiusVal || 250,
+          capacity: capVal || 100,
+          status: $('wsStatus')?.value || 'Open'
+        };
+        if (editId) {
+          const idx = db.workshops.findIndex(w => w.id === editId);
+          if (idx >= 0) db.workshops[idx] = rec;
+        } else {
+          db.workshops.push(rec);
+        }
+        lastSavedWsId = rec.id;
+        saveDB();
+        $('resetWsFormBtn')?.click();
+        renderAdminWorkshopsView();
+        const noticeBox = $('wsTableNoticeBanner');
+        if (noticeBox) {
+          const isVisiblePublic = isWorkshopAllowedByCategory(rec) && isWsFutureOrToday(rec);
+          noticeBox.innerHTML = isVisiblePublic
+            ? `✔ <strong>सेव हो गया (${esc(rec.id)}):</strong> ${esc(fmtDateIN(rec.date))} — ${esc(rec.city)} (${esc(rec.title)}) अब डैशबोर्ड, वर्कशॉप सूची और रजिस्ट्रेशन में लाइव है।`
+            : `⚠️ <strong>${esc(rec.id)} सेव हुआ</strong> (${esc(fmtDateIN(rec.date))} — ${esc(rec.city)}), लेकिन वर्तमान स्थिति/कैटेगरी (${esc(getWorkshopStatusMeta(rec).label)}) के कारण यह आगामी पब्लिक सूची में नहीं दिखेगा। नीचे सूची से स्थिति या कैटेगरी ON चेक करें।`;
+          noticeBox.classList.remove('hidden');
+          noticeBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+        flashScreen('edit');
+        showToast('✔ वर्कशॉप / मास्टर क्लास सफलतापूर्वक सेव हो गया!');
+      };
+
+      const catIsOff = chosenCat.enabled === false || (orgType === 'Dealer' ? chosenCat.allowDealer === false : chosenCat.allowDeveloper === false);
+      if (editId) {
+        askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास के एडिट किए गए बदलाव सेव करना चाहते हैं?', () => saveWs(false));
+      } else if (catIsOff) {
+        askConfirm(
+          `⚠️ "${chosenCat.name}" कैटेगरी या "${orgType === 'Dealer' ? 'डीलर द्वारा' : 'डेवलपर द्वारा'}" विकल्प अभी OFF है।\n\nक्या आप इसे ऑटोमैटिक ON करके यह वर्कशॉप सेव करना चाहते हैं ताकि यह डैशबोर्ड व रजिस्ट्रेशन में दिखाई दे?`,
+          () => saveWs(true)
+        );
+      } else {
+        saveWs(false);
+      }
+    });
+
+    // Admin Expense Head Form (New & Edit)
+    $('resetExpHeadBtn')?.addEventListener('click', () => {
+      $('adminExpenseHeadForm')?.reset();
+      if ($('editExpHeadId')) $('editExpHeadId').value = '';
+      if ($('expHeadFormHeading')) $('expHeadFormHeading').textContent = 'नया एक्सपेंस हेड जोड़ें';
+      $('resetExpHeadBtn')?.classList.add('hidden');
+    });
+    $('adminExpenseHeadForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editExpHeadId')?.value || '').trim();
+      const nm = $('newExpHeadName').value.trim();
+      if (!nm) return;
+      const doSaveHead = () => {
+        if (editId) {
+          const hd = db.expenseHeads.find(h => h.id === editId);
+          if (hd) hd.name = nm;
+        } else {
+          db.expenseHeads.push({ id: nextId('EH', db.expenseHeads), name: nm });
+        }
+        saveDB();
+        $('resetExpHeadBtn')?.click();
+        renderAdminExpHeadView();
+        flashScreen('edit');
+        showToast(editId ? '✔ एक्सपेंस हेड सफलतापूर्वक अपडेट हो गया।' : '✔ नया खर्च शीर्षक जुड़ गया।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप एक्सपेंस हेड का नाम बदलकर "${nm}" करना चाहते हैं?`, doSaveHead);
+      } else {
+        doSaveHead();
+      }
+    });
+
+    // Admin Pricing Form (Multi-Item + End User + Dealer)
+    [
+      'priceMrp',
+      'priceOffer1Enabled',
+      'priceDiscountName',
+      'priceDiscountBadge',
+      'priceDiscountPct',
+      'offerEnabled',
+      'offerTitle',
+      'offerExtraType',
+      'offerExtraValue',
+      'offerEarlyEnabled',
+      'offerEarlyTitle',
+      'offerEarlyCount',
+      'offerEarlyType',
+      'offerEarlyValue',
+      'offerFirstBookEnabled',
+      'offerFirstBookTitle',
+      'offerFirstBookCount',
+      'offerFirstBookType',
+      'offerFirstBookValue',
+      'offer4Enabled',
+      'offer4Title',
+      'offer5Enabled',
+      'offer5Title',
+      'offer5Type',
+      'offer5Value',
+      'offerNote'
+    ].forEach(id => {
+      $(id)?.addEventListener('input', updatePricingPreview);
+      $(id)?.addEventListener('change', updatePricingPreview);
+    });
+    $('swPricingItemSelect')?.addEventListener('change', () => {
+      selectedSoftwareItemId = $('swPricingItemSelect')?.value || 'ITM-1';
+      renderSoftwareView();
+    });
+    $('swMultiItemCompareBox')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-pick-sw-item]');
+      if (!btn) return;
+      selectedSoftwareItemId = btn.getAttribute('data-pick-sw-item') || 'ITM-1';
+      renderSoftwareView();
+    });
+    $('swPricingWsSelect')?.addEventListener('change', renderSoftwareView);
+
+    $('priceItemSelect')?.addEventListener('change', () => {
+      selectedPricingItemId = $('priceItemSelect').value || 'ITM-1';
+      selectedPricingWsId = 'global';
+      $('priceItemMetaBox')?.classList.add('hidden');
+      renderAdminPricingView();
+    });
+    document.querySelectorAll('#priceModeTabs [data-pricetab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activePriceModeTab = btn.getAttribute('data-pricetab') || 'enduser';
+        syncPriceModeTabsUI();
+      });
+    });
+    $('addPriceItemBtn')?.addEventListener('click', () => {
+      if ($('priceItemMetaMode')) $('priceItemMetaMode').value = 'add';
+      if ($('priceItemNameInput')) $('priceItemNameInput').value = '';
+      if ($('priceItemCodeInput')) $('priceItemCodeInput').value = '';
+      if ($('priceItemEnabledChk')) $('priceItemEnabledChk').checked = true;
+      $('priceItemMetaBox')?.classList.remove('hidden');
+      $('priceItemNameInput')?.focus();
+    });
+    $('editPriceItemMetaBtn')?.addEventListener('click', () => {
+      const curItem = getItemById(selectedPricingItemId);
+      if ($('priceItemMetaMode')) $('priceItemMetaMode').value = 'edit';
+      if ($('priceItemNameInput')) $('priceItemNameInput').value = curItem.name || '';
+      if ($('priceItemCodeInput')) $('priceItemCodeInput').value = curItem.code || '';
+      if ($('priceItemEnabledChk')) $('priceItemEnabledChk').checked = curItem.enabled !== false;
+      $('priceItemMetaBox')?.classList.remove('hidden');
+      $('priceItemNameInput')?.focus();
+    });
+    $('cancelPriceItemMetaBtn')?.addEventListener('click', () => {
+      $('priceItemMetaBox')?.classList.add('hidden');
+    });
+    $('savePriceItemMetaBtn')?.addEventListener('click', () => {
+      const mode = $('priceItemMetaMode')?.value || 'add';
+      const name = ($('priceItemNameInput')?.value || '').trim();
+      const code = ($('priceItemCodeInput')?.value || '').trim();
+      const enabled = !!$('priceItemEnabledChk')?.checked;
+      if (!name) {
+        showToast('कृपया आइटम / मॉडल का नाम दर्ज करें।');
+        $('priceItemNameInput')?.focus();
+        return;
+      }
+      const items = getItemsList();
+      if (mode === 'add') {
+        const baseItem = getItemById(selectedPricingItemId);
+        const newId = nextId('ITM', items);
+        const newItem = normalizeItemRecord({
+          id: newId,
+          name,
+          code: code || newId,
+          enabled,
+          pricing: JSON.parse(JSON.stringify(baseItem.pricing || db.pricing || {})),
+          workshopPricing: {},
+          dealerCommonPrice: Number(baseItem.dealerCommonPrice) || 5000,
+          dealerCustomPrices: {}
+        }, items.length, db.pricing, {});
+        db.items.push(newItem);
+        selectedPricingItemId = newId;
+        selectedPricingWsId = 'global';
+        showToast(`✔ नया आइटम "${name}" जुड़ गया — अब इसका एंड यूज़र और डीलर प्राइस सेट करें।`);
+      } else {
+        const curItem = getItemById(selectedPricingItemId);
+        curItem.name = name;
+        curItem.code = code;
+        curItem.enabled = enabled;
+        showToast(`✔ आइटम "${name}" अपडेट हो गया।`);
+      }
+      $('priceItemMetaBox')?.classList.add('hidden');
+      saveDB();
+      renderAdminPricingView();
+      flashScreen('edit');
+    });
+    $('deletePriceItemBtn')?.addEventListener('click', () => {
+      const items = getItemsList();
+      const curItem = getItemById(selectedPricingItemId);
+      if (items.length <= 1 || curItem.id === items[0].id) {
+        showToast('मुख्य आइटम को डिलीट नहीं किया जा सकता।');
+        return;
+      }
+      askConfirm(`⚠️ क्या आप आइटम "${curItem.name}" को हटाना चाहते हैं?`, () => {
+        db.items = items.filter(it => it.id !== curItem.id);
+        selectedPricingItemId = db.items[0].id;
+        selectedPricingWsId = 'global';
+        saveDB();
+        renderAdminPricingView();
+        flashScreen('delete');
+        showToast('आइटम डिलीट किया गया।');
+      });
+    });
+
+    $('priceTargetWsId')?.addEventListener('change', () => {
+      selectedPricingWsId = $('priceTargetWsId').value || 'global';
+      renderAdminPricingView();
+    });
+
+    $('resetWsPriceBtn')?.addEventListener('click', () => {
+      const wsId = selectedPricingWsId;
+      const items = getItemsList();
+      const curItem = getItemById(selectedPricingItemId);
+      if (!wsId || wsId === 'global' || !curItem.workshopPricing || !curItem.workshopPricing[wsId]) return;
+      const ws = getWorkshopById(wsId);
+      askConfirm(`⚠️ क्या आप "${curItem.name}" के लिए "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग हटाकर ग्लोबल प्राइस पर वापस लाना चाहते हैं?`, () => {
+        delete curItem.workshopPricing[wsId];
+        if (curItem.id === items[0].id && db.workshopPricing) {
+          delete db.workshopPricing[wsId];
+        }
+        saveDB();
+        renderAdminPricingView();
+        flashScreen('delete');
+        showToast('वर्कशॉप की कस्टम प्राइसिंग हटाकर डिफ़ॉल्ट ग्लोबल कर दी गई।');
+      });
+    });
+
+    $('adminPricingForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const items = getItemsList();
+      const curItem = getItemById(selectedPricingItemId);
+      const targetWsId = ($('priceTargetWsId')?.value || selectedPricingWsId || 'global').trim();
+      const newPricingObj = {
+        mrp: Number($('priceMrp').value) || 0,
+        offer1Enabled: $('priceOffer1Enabled') ? !!$('priceOffer1Enabled').checked : true,
+        discountName: ($('priceDiscountName').value || 'सामान्य डिस्काउंट').trim(),
+        discountBadge: ($('priceDiscountBadge')?.value || '').trim(),
+        discountPct: Number($('priceDiscountPct').value) || 0,
+        offerEnabled: !!$('offerEnabled').checked,
+        offerTitle: $('offerTitle').value.trim(),
+        offerExtraType: $('offerExtraType').value,
+        offerExtraValue: Number($('offerExtraValue').value) || 0,
+        offerEarlyEnabled: !!$('offerEarlyEnabled').checked,
+        offerEarlyTitle: $('offerEarlyTitle').value.trim(),
+        offerEarlyCount: Math.max(1, Number($('offerEarlyCount').value) || 1),
+        offerEarlyType: $('offerEarlyType').value,
+        offerEarlyValue: Number($('offerEarlyValue').value) || 0,
+        offerFirstBookEnabled: !!$('offerFirstBookEnabled').checked,
+        offerFirstBookTitle: $('offerFirstBookTitle').value.trim(),
+        offerFirstBookCount: Math.max(1, Number($('offerFirstBookCount').value) || 1),
+        offerFirstBookType: $('offerFirstBookType').value,
+        offerFirstBookValue: Number($('offerFirstBookValue').value) || 0,
+        offer4Enabled: !!$('offer4Enabled')?.checked,
+        offer4Title: ($('offer4Title')?.value || '').trim(),
+        offer5Enabled: !!$('offer5Enabled')?.checked,
+        offer5Title: ($('offer5Title')?.value || '').trim(),
+        offer5Type: $('offer5Type')?.value || 'none',
+        offer5Value: Number($('offer5Value')?.value) || 0,
+        offerNote: $('offerNote').value.trim(),
+        allowInstallment: !!$('priceAllowInstallment')?.checked,
+        installmentCount: Math.max(1, Number($('priceInstallmentCount')?.value) || 2),
+        installmentDurationDays: Math.max(1, Number($('priceInstallmentDuration')?.value) || 30)
+      };
+      const targetWs = targetWsId !== 'global' ? getWorkshopById(targetWsId) : null;
+      const msg = targetWs
+        ? `क्या आप "${curItem.name}" के लिए वर्कशॉप "${targetWs.city} (${fmtDateIN(targetWs.date)})" की प्राइसिंग व ऑफर सेव करना चाहते हैं?`
+        : `क्या आप "${curItem.name}" की ग्लोबल एंड यूज़र प्राइसिंग व ऑफर अपडेट करना चाहते हैं?`;
+      askConfirm(msg, () => {
+        if (targetWsId === 'global') {
+          curItem.pricing = newPricingObj;
+          if (curItem.id === items[0].id) db.pricing = newPricingObj;
+        } else {
+          if (!curItem.workshopPricing || typeof curItem.workshopPricing !== 'object') curItem.workshopPricing = {};
+          curItem.workshopPricing[targetWsId] = newPricingObj;
+          if (curItem.id === items[0].id) {
+            if (!db.workshopPricing || typeof db.workshopPricing !== 'object') db.workshopPricing = {};
+            db.workshopPricing[targetWsId] = newPricingObj;
           }
-        });
-        $('closeMemberFormBtn')?.addEventListener('click', () => {
-          $('memberFormCard')?.classList.add('hidden');
-          if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
-          $('resetMemberFormBtn')?.click();
-        });
-        $('syncMembersNowBtn')?.addEventListener('click', () => {
-          const removedDup = deduplicateMembersList(db);
-          syncMembersFromRegistrations(db, true);
-          deduplicateMembersList(db);
+        }
+        saveDB();
+        renderAdminPricingView();
+        flashScreen('edit');
+        showToast(
+          targetWs
+            ? `✔ "${curItem.name}" — वर्कशॉप "${targetWs.city}" की कस्टम प्राइसिंग सेव हो गई।`
+            : `✔ "${curItem.name}" की एंड यूज़र प्राइसिंग व ऑफर अपडेट हो गया।`
+        );
+      });
+    });
+
+    $('dealerCommonPriceForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const curItem = getItemById(selectedPricingItemId);
+      const val = Math.max(0, Number($('dealerCommonPriceInput')?.value) || 0);
+      curItem.dealerCommonPrice = val;
+      saveDB();
+      renderAdminPricingView();
+      flashScreen('edit');
+      showToast(`✔ "${curItem.name}" का कॉमन डीलर प्राइस ${fmtMoney(val)} सेव हो गया।`);
+    });
+
+    $('selectiveDealerPriceForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const curItem = getItemById(selectedPricingItemId);
+      const dlrId = $('selectiveDealerSelect')?.value || '';
+      if (!dlrId) {
+        showToast('कृपया डीलर चुनें।');
+        return;
+      }
+      const dlr = (db.dealers || []).find(d => d.id === dlrId);
+      const priceVal = Math.max(0, Number($('selectiveDealerPriceInput')?.value) || 0);
+      const note = ($('selectiveDealerNoteInput')?.value || '').trim();
+      if (!curItem.dealerCustomPrices || typeof curItem.dealerCustomPrices !== 'object') curItem.dealerCustomPrices = {};
+      curItem.dealerCustomPrices[dlrId] = {
+        price: priceVal,
+        note,
+        updatedAt: new Date().toISOString()
+      };
+      saveDB();
+      if ($('selectiveDealerNoteInput')) $('selectiveDealerNoteInput').value = '';
+      renderAdminPricingView();
+      flashScreen('edit');
+      showToast(`✔ ${dlr ? dlr.name : 'डीलर'} के लिए "${curItem.name}" का पर्टिकुलर प्राइस ${fmtMoney(priceVal)} सेव हो गया।`);
+    });
+
+    $('selectiveDealerPriceTableWrap')?.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-edit-dlr-price]');
+      if (editBtn) {
+        const dId = editBtn.getAttribute('data-edit-dlr-price');
+        const curItem = getItemById(selectedPricingItemId);
+        const eff = getEffectiveDealerPrice(curItem.id, dId);
+        if ($('selectiveDealerSelect')) $('selectiveDealerSelect').value = dId;
+        if ($('selectiveDealerPriceInput')) $('selectiveDealerPriceInput').value = eff.price;
+        if ($('selectiveDealerNoteInput')) $('selectiveDealerNoteInput').value = eff.isCustom ? eff.note : '';
+        $('selectiveDealerPriceInput')?.focus();
+        return;
+      }
+      const resetBtn = e.target.closest('[data-reset-dlr-price]');
+      if (resetBtn) {
+        const dId = resetBtn.getAttribute('data-reset-dlr-price');
+        const curItem = getItemById(selectedPricingItemId);
+        const dlr = (db.dealers || []).find(d => d.id === dId);
+        askConfirm(`क्या आप ${dlr ? dlr.name : 'इस डीलर'} का पर्टिकुलर प्राइस हटाकर वापस कॉमन डीलर प्राइस (${fmtMoney(curItem.dealerCommonPrice)}) लागू करना चाहते हैं?`, () => {
+          if (curItem.dealerCustomPrices) delete curItem.dealerCustomPrices[dId];
           saveDB();
-          renderAdminMembersView();
-          showToast(`✔ डेटाबेस कंपाइल व सिंक पूर्ण! कुल ${(db.members || []).length} यूनिक पार्टी${removedDup ? ` (${removedDup} डुप्लीकेट हटे)` : ''}।`);
+          renderAdminPricingView();
+          flashScreen('delete');
+          showToast('✔ डीलर पर वापस कॉमन प्राइस लागू हो गया।');
         });
-        $('partyExcelSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
-        $('partyImpSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
-        $('partyExcelImportBtn')?.addEventListener('click', () => {
-          syncPartySourceDatalists();
-          if ($('partyExcelImportInput')) $('partyExcelImportInput').value = '';
-          $('partyImportModal')?.classList.remove('hidden');
+      }
+    });
+
+    $('allItemsPriceSummaryWrap')?.addEventListener('click', e => {
+      const btn = e.target.closest('[data-select-price-item]');
+      if (!btn) return;
+      selectedPricingItemId = btn.getAttribute('data-select-price-item') || 'ITM-1';
+      selectedPricingWsId = 'global';
+      renderAdminPricingView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    // Admin Dealer Form (Add + Edit)
+    $('resetDealerFormBtn')?.addEventListener('click', () => {
+      $('adminDealerForm')?.reset();
+      if ($('editDealerId')) $('editDealerId').value = '';
+      if ($('dealerFormHeading')) $('dealerFormHeading').textContent = 'नया डीलर जोड़ें';
+      $('resetDealerFormBtn')?.classList.add('hidden');
+    });
+    $('adminDealerForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editDealerId')?.value || '').trim();
+      const uid = $('dealerUserId').value.trim();
+      if (db.dealers.some(d => d.id !== editId && String(d.userId || '').toLowerCase() === uid.toLowerCase())) {
+        showToast('यह डीलर User ID पहले से मौजूद है।');
+        return;
+      }
+      const doSaveDealer = () => {
+        const prev = editId ? db.dealers.find(d => d.id === editId) : null;
+        const rec = {
+          id: editId || nextId('DLR', db.dealers),
+          name: $('dealerName').value.trim(),
+          city: $('dealerCity').value.trim(),
+          mobile: $('dealerMobile').value.trim(),
+          email: $('dealerEmail').value.trim(),
+          userId: uid,
+          password: $('dealerPassword').value.trim() || (prev && prev.password) || gen4DigitPin(),
+          commType: $('dealerCommType').value,
+          commValue: Number($('dealerCommValue').value) || 0,
+          target: Number($('dealerTarget').value) || 10
+        };
+        if (editId) {
+          const idx = db.dealers.findIndex(d => d.id === editId);
+          if (idx >= 0) db.dealers[idx] = rec;
+        } else {
+          db.dealers.push(rec);
+        }
+        saveDB();
+        $('resetDealerFormBtn')?.click();
+        renderAdminDealersView();
+        flashScreen('edit');
+        showToast(editId ? '✔ डीलर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डीलर जुड़ गया।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप डीलर "${$('dealerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDealer);
+      } else {
+        doSaveDealer();
+      }
+    });
+
+    // Admin Developer Form (Add + Edit)
+    $('resetDevFormBtn')?.addEventListener('click', resetDeveloperForm);
+    $('adminDeveloperForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editDevId')?.value || '').trim();
+      const doSaveDev = () => {
+        const rec = {
+          id: editId || nextId('DEV', db.developers || []),
+          name: $('devName').value.trim(),
+          city: $('devCity').value.trim(),
+          mobile: $('devMobile').value.trim(),
+          email: $('devEmail').value.trim(),
+          roleNote: $('devRoleNote').value.trim(),
+          status: $('devStatus')?.value || 'Active'
+        };
+        if (!Array.isArray(db.developers)) db.developers = [];
+        if (editId) {
+          const idx = db.developers.findIndex(d => d.id === editId);
+          if (idx >= 0) db.developers[idx] = rec;
+        } else {
+          db.developers.push(rec);
+        }
+        saveDB();
+        resetDeveloperForm();
+        renderAdminDevelopersView();
+        syncWorkshopOrganizerDealerUI(false);
+        flashScreen('edit');
+        showToast(editId ? '✔ डेवलपर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया डेवलपर जुड़ गया।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप डेवलपर "${$('devName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveDev);
+      } else {
+        doSaveDev();
+      }
+    });
+
+    // Admin Promoter Form (Add + Edit)
+    $('resetPartnerFormBtn')?.addEventListener('click', () => {
+      $('adminPartnerForm')?.reset();
+      if ($('editPartnerId')) $('editPartnerId').value = '';
+      if ($('partnerFormHeading')) $('partnerFormHeading').textContent = 'मैनेजर जोड़ें';
+      $('resetPartnerFormBtn')?.classList.add('hidden');
+    });
+    $('adminPartnerForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editPartnerId')?.value || '').trim();
+      const doSavePartner = () => {
+        const rec = {
+          id: editId || nextId('PRT', db.partners),
+          name: $('partnerName').value.trim(),
+          mobile: $('partnerMobile').value.trim(),
+          sharePct: Number($('partnerSharePct').value) || 0,
+          roleNote: $('partnerRoleNote').value.trim()
+        };
+        if (editId) {
+          const idx = db.partners.findIndex(p => p.id === editId);
+          if (idx >= 0) db.partners[idx] = rec;
+        } else {
+          db.partners.push(rec);
+        }
+        saveDB();
+        $('resetPartnerFormBtn')?.click();
+        renderAdminPartnersView();
+        flashScreen('edit');
+        showToast(editId ? '✔ मैनेजर विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया मैनेजर जुड़ गया।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप मैनेजर "${$('partnerName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSavePartner);
+      } else {
+        doSavePartner();
+      }
+    });
+
+    // Admin Staff Form (Add + Edit)
+    $('resetStaffFormBtn')?.addEventListener('click', () => {
+      $('adminStaffForm')?.reset();
+      if ($('editStaffId')) $('editStaffId').value = '';
+      if ($('staffFormHeading')) $('staffFormHeading').textContent = 'नया स्टाफ जोड़ें';
+      $('resetStaffFormBtn')?.classList.add('hidden');
+    });
+    $('adminStaffForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editStaffId')?.value || '').trim();
+      const doSaveStaff = () => {
+        const rec = {
+          id: editId || nextId('STF', db.staff),
+          name: $('staffName').value.trim(),
+          mobile: $('staffMobile').value.trim(),
+          role: $('staffRole').value.trim(),
+          salary: Number($('staffSalary').value) || 0,
+          city: $('staffCity').value.trim()
+        };
+        if (editId) {
+          const idx = db.staff.findIndex(s => s.id === editId);
+          if (idx >= 0) db.staff[idx] = rec;
+        } else {
+          db.staff.push(rec);
+        }
+        saveDB();
+        $('resetStaffFormBtn')?.click();
+        renderAdminStaffView();
+        flashScreen('edit');
+        showToast(editId ? '✔ स्टाफ विवरण सफलतापूर्वक अपडेट हो गया।' : '✔ नया स्टाफ सदस्य जुड़ गया।');
+      };
+      if (editId) {
+        askConfirm(`क्या आप स्टाफ "${$('staffName').value.trim()}" के बदलाव सेव करना चाहते हैं?`, doSaveStaff);
+      } else {
+        doSaveStaff();
+      }
+    });
+
+    // Admin User Create & Edit Form
+    if ($('resetAdminFormBtn')) {
+      $('resetAdminFormBtn')?.addEventListener('click', () => {
+        $('adminCreateUserForm')?.reset();
+        populateUserMasterRoleSelect();
+        if ($('editAdminId')) $('editAdminId').value = '';
+        if ($('adminFormHeading')) $('adminFormHeading').textContent = 'नया यूज़र / एडमिन बनाएं';
+        $('resetAdminFormBtn')?.classList.add('hidden');
+      });
+    }
+    $('jumpToRoleMgrBtn')?.addEventListener('click', () => {
+      activeUserMgmtTab = 'users';
+      syncUserMgmtTabsUI();
+      document.querySelectorAll('.sidebar [data-view], #groupTopSubNavBar [data-view]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-view') === 'm-admin');
+      });
+      renderAdminUsersView();
+      resetRoleManageForm();
+      $('roleLabelInput')?.focus();
+      $('roleSyncManagerCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    $('roleResetBtn')?.addEventListener('click', () => {
+      resetRoleManageForm();
+    });
+    $('roleManageForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editKey = ($('editRoleKey')?.value || '').trim();
+      const label = ($('roleLabelInput')?.value || '').trim();
+      const scopeVal = ($('roleLoginScopeInput')?.value || 'user').trim();
+      if (!label) return;
+      const roles = getRolesList();
+      if (roles.some(r => r.key !== editKey && r.label.toLowerCase() === label.toLowerCase())) {
+        showToast('यह रोल नाम पहले से मौजूद है। कृपया दूसरा नाम चुनें।');
+        return;
+      }
+      if (editKey) {
+        const target = (db.roles || []).find(r => r.key === editKey);
+        if (!target) return;
+        target.label = label;
+        if (!target.isGuest && !target.lockedAllTrue) {
+          target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
+        }
+        target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
+        ensureRolesInitialized(db);
+        saveDB();
+        resetRoleManageForm();
+        renderAdminUsersView();
+        renderPermissionsMatrix();
+        applyThemeAndPermissions();
+        flashScreen('edit');
+        showToast(`✔ रोल "${label}" अपडेट हो गया — यूज़र मास्टर व परमिशन में नाम सिंक हो गया!`);
+      } else {
+        let baseSlug = label.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+        if (!baseSlug) baseSlug = 'Role';
+        let newKey = baseSlug;
+        let n = 1;
+        while (roles.some(r => r.key.toLowerCase() === newKey.toLowerCase())) {
+          n += 1;
+          newKey = `${baseSlug}_${n}`;
+        }
+        const loginScope = scopeVal === 'admin' ? 'admin' : 'user';
+        if (!Array.isArray(db.roles)) db.roles = getRolesList();
+        db.roles.push({
+          key: newKey,
+          label,
+          loginScope,
+          isCore: false,
+          isGuest: false,
+          lockedAllTrue: false,
+          _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser)
         });
-        $('partyImpConfirmBtn')?.addEventListener('click', async () => {
-          const file = $('partyExcelImportInput')?.files?.[0];
-          if (!file) {
-            showToast('कृपया पहले .xlsx या .csv फ़ाइल चुनें।');
-            return;
-          }
-          const dataSource = registerPartySourceMaster($('partyImpSourceType')?.value || 'फोटोग्राफर संघ');
-          const sourceDetail = ($('partyImpSourceDetail')?.value || '').trim();
-          $('partyImportModal')?.classList.add('hidden');
-          await handlePartyMasterExcelImport(file, { dataSource, sourceDetail });
+        if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
+        db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
+        ensureRolesInitialized(db);
+        saveDB();
+        resetRoleManageForm();
+        renderAdminUsersView();
+        populateUserMasterRoleSelect(newKey);
+        renderPermissionsMatrix();
+        applyThemeAndPermissions();
+        flashScreen('save');
+        showToast(`✔ नया रोल "${label}" जुड़ गया व परमिशन मैट्रिक्स में ऑटो-क्रिएट हो गया!`);
+      }
+    });
+    $('rolesManageListWrap')?.addEventListener('click', e => {
+      const editBtn = e.target.closest('[data-edit-role-key]');
+      if (editBtn) {
+        loadRoleIntoForm(editBtn.getAttribute('data-edit-role-key'));
+        return;
+      }
+      const delBtn = e.target.closest('[data-del-role-key]');
+      if (delBtn) {
+        const key = delBtn.getAttribute('data-del-role-key');
+        const rDef = getRolesList().find(x => x.key === key);
+        if (!rDef || rDef.isCore || rDef.isGuest || rDef.lockedAllTrue) return;
+        const usedCount = (db.admins || []).filter(a => resolvePermissionRoleFromUserRole(a.role) === key).length;
+        if (usedCount > 0) {
+          showToast(`⚠️ रोल "${rDef.label}" में ${usedCount} यूज़र अकाउंट हैं। हटाने से पहले उनका रोल बदलें।`, 4200);
+          return;
+        }
+        askConfirm(`⚠️ क्या आप वाकई रोल "${rDef.label}" को हटाना चाहते हैं? (परमिशन कॉलम भी हट जाएगा)`, () => {
+          db.roles = (db.roles || []).filter(x => x.key !== key);
+          if (db.rolePermissions) delete db.rolePermissions[key];
+          ensureRolesInitialized(db);
+          saveDB();
+          resetRoleManageForm();
+          renderAdminUsersView();
+          renderPermissionsMatrix();
+          applyThemeAndPermissions();
+          flashScreen('delete');
+          showToast(`✔ रोल "${rDef.label}" हटाया गया।`);
         });
-        ['memberSearchInput', 'memberFilterStatus', 'memberFilterSource', 'memberFilterState', 'memberFilterCity'].forEach(id => {
-          $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
+      }
+    });
+    document.querySelectorAll('#userMgmtTabs [data-umtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeUserMgmtTab = btn.getAttribute('data-umtab') || 'permissions';
+        syncUserMgmtTabsUI();
+        const activeNavKey = (currentView === 'm-permissions' && activeUserMgmtTab === 'users') ? 'm-admin' : currentView;
+        document.querySelectorAll('.sidebar [data-view], #groupTopSubNavBar [data-view]').forEach(b => {
+          b.classList.toggle('active', b.getAttribute('data-view') === activeNavKey);
         });
-        $('resetMemberFormBtn')?.addEventListener('click', () => {
-          $('adminMemberForm')?.reset();
-          if ($('editMemberId')) $('editMemberId').value = '';
-          if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया पार्टी जोड़ें / एडिट करें';
-          $('resetMemberFormBtn')?.classList.add('hidden');
-          $('memBizOtherWrap')?.classList.add('hidden');
-          if ($('memPin')) $('memPin').value = gen4DigitPin();
-          if ($('memState')) $('memState').value = 'CG';
-          syncPartySourceDatalists();
-          if ($('memDataSource')) $('memDataSource').value = 'Manual Entry';
-          if ($('memSourceDetail')) $('memSourceDetail').value = '';
-          if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
+        if (activeUserMgmtTab === 'users') renderAdminUsersView();
+        else renderPermissionsMatrix();
+      });
+    });
+    $('adminCreateUserForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editAdminId')?.value || '').trim();
+      const uid = $('newAdminId').value.trim();
+      if (db.admins.some(a => a.id !== editId && a.userId.toLowerCase() === uid.toLowerCase())) {
+        showToast('यह User ID पहले से मौजूद है।');
+        return;
+      }
+      const doSaveAdmin = () => {
+        const prevRec = editId ? (db.admins || []).find(a => a.id === editId) : null;
+        const nowIso = new Date().toISOString();
+        const rec = {
+          id: editId || nextId('ADM', db.admins),
+          name: $('newAdminName').value.trim(),
+          mobile: ($('newAdminMobile')?.value || '').replace(/\D/g, '').slice(-10),
+          userId: uid,
+          password: $('newAdminPass').value.trim(),
+          role: $('newAdminRole').value || 'Admin',
+          city: $('newAdminCity').value.trim(),
+          _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser),
+          createdAt: (prevRec && prevRec.createdAt) || nowIso,
+          updatedAt: nowIso
+        };
+        if (editId) {
+          const idx = db.admins.findIndex(a => a.id === editId);
+          if (idx >= 0) db.admins[idx] = rec;
+        } else {
+          db.admins.push(rec);
+        }
+        refreshLocalAdminVerifiers();
+        saveDB();
+        $('resetAdminFormBtn')?.click();
+        renderAdminUsersView();
+        flashScreen('edit');
+        if (_cloudFs && _cloudAuth && !_cloudAuth.currentUser) {
+          showToast('✔ पासवर्ड सेव हुआ! ⚠️ अन्य मोबाइल/डिवाइस में सिंक करने के लिए "बैकअप व सेटिंग्स" में Firebase लॉगिन करें।', 5200);
+        } else {
+          showToast(editId ? '✔ एडमिन अकाउंट क्लाउड व लोकल दोनों में अपडेट हो गया।' : '✔ नया एडमिन यूज़र तैयार हो गया।');
+        }
+      };
+      if (editId) {
+        askConfirm(`क्या आप एडमिन "${uid}" के बदलाव सेव करना चाहते हैं?`, doSaveAdmin);
+      } else {
+        doSaveAdmin();
+      }
+    });
+
+    // Member Master CRUD, Sync & Filters
+    $('memBizOtherChk')?.addEventListener('change', () => {
+      const isOn = !!$('memBizOtherChk')?.checked;
+      $('memBizOtherWrap')?.classList.toggle('hidden', !isOn);
+      if (!isOn && $('memBizOtherText')) $('memBizOtherText').value = '';
+    });
+    $('regenMemPinBtn')?.addEventListener('click', () => {
+      if ($('memPin')) $('memPin').value = gen4DigitPin();
+    });
+    $('toggleMemberFormBtn')?.addEventListener('click', () => {
+      const card = $('memberFormCard');
+      if (!card) return;
+      const willShow = card.classList.contains('hidden');
+      card.classList.toggle('hidden', !willShow);
+      $('toggleMemberFormBtn').textContent = willShow ? '✕ फॉर्म बंद करें' : '➕ नया पार्टी जोड़ें';
+      if (willShow && !($('editMemberId')?.value || '').trim()) {
+        $('resetMemberFormBtn')?.click();
+      }
+    });
+    $('closeMemberFormBtn')?.addEventListener('click', () => {
+      $('memberFormCard')?.classList.add('hidden');
+      if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
+      $('resetMemberFormBtn')?.click();
+    });
+    $('syncMembersNowBtn')?.addEventListener('click', () => {
+      const removedDup = deduplicateMembersList(db);
+      syncMembersFromRegistrations(db, true);
+      deduplicateMembersList(db);
+      saveDB();
+      renderAdminMembersView();
+      showToast(`✔ डेटाबेस कंपाइल व सिंक पूर्ण! कुल ${(db.members || []).length} यूनिक पार्टी${removedDup ? ` (${removedDup} डुप्लीकेट हटे)` : ''}।`);
+    });
+    $('partyExcelSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
+    $('partyImpSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
+    $('partyExcelImportBtn')?.addEventListener('click', () => {
+      syncPartySourceDatalists();
+      if ($('partyExcelImportInput')) $('partyExcelImportInput').value = '';
+      $('partyImportModal')?.classList.remove('hidden');
+    });
+    $('partyImpConfirmBtn')?.addEventListener('click', async () => {
+      const file = $('partyExcelImportInput')?.files?.[0];
+      if (!file) {
+        showToast('कृपया पहले .xlsx या .csv फ़ाइल चुनें।');
+        return;
+      }
+      const dataSource = registerPartySourceMaster($('partyImpSourceType')?.value || 'फोटोग्राफर संघ');
+      const sourceDetail = ($('partyImpSourceDetail')?.value || '').trim();
+      $('partyImportModal')?.classList.add('hidden');
+      await handlePartyMasterExcelImport(file, { dataSource, sourceDetail });
+    });
+    ['memberSearchInput', 'memberFilterStatus', 'memberFilterSource', 'memberFilterState', 'memberFilterCity'].forEach(id => {
+      $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
+    });
+    $('resetMemberFormBtn')?.addEventListener('click', () => {
+      $('adminMemberForm')?.reset();
+      if ($('editMemberId')) $('editMemberId').value = '';
+      if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया पार्टी जोड़ें / एडिट करें';
+      $('resetMemberFormBtn')?.classList.add('hidden');
+      $('memBizOtherWrap')?.classList.add('hidden');
+      if ($('memPin')) $('memPin').value = gen4DigitPin();
+      if ($('memState')) $('memState').value = 'CG';
+      syncPartySourceDatalists();
+      if ($('memDataSource')) $('memDataSource').value = 'Manual Entry';
+      if ($('memSourceDetail')) $('memSourceDetail').value = '';
+      if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
+    });
+    $('adminMemberForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editMemberId')?.value || '').trim();
+      const mobile = ($('memMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
+      const name = ($('memName')?.value || '').trim();
+      const studio = ($('memStudio')?.value || '').trim();
+      const address = ($('memAddress')?.value || '').trim();
+      const clientCity = ($('memCity')?.value || '').trim();
+      const state = formatPartyStateShort(($('memState')?.value || '').trim().toUpperCase());
+      const email = ($('memEmail')?.value || '').trim();
+      const pin = ($('memPin')?.value || '').replace(/\D/g, '');
+      const dealerId = ($('memDealerId')?.value || '').trim();
+      const dataSource = registerPartySourceMaster($('memDataSource')?.value || 'Manual Entry');
+      const sourceDetail = ($('memSourceDetail')?.value || '').trim();
+      const isRegularClient = !!$('memIsRegularClient')?.checked;
+      const status = $('memStatus')?.value || 'Active';
+      const note = ($('memNote')?.value || '').trim();
+
+      if (!name || mobile.length !== 10 || !address || !clientCity || !state) {
+        showToast('कृपया नाम, 10 अंकों का मोबाइल, पता, शहर व स्टेट सही से भरें।');
+        return;
+      }
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('लॉगिन PIN ठीक 4 अंकों का होना चाहिए।');
+        $('memPin')?.focus();
+        return;
+      }
+
+      const bizChecked = Array.from(document.querySelectorAll('.mem-biz-chk:checked')).map(c => c.value);
+      const bizOtherTxt = ($('memBizOtherText')?.value || '').trim();
+      if ($('memBizOtherChk')?.checked && !bizOtherTxt) {
+        showToast('कृपया Other व्यवसाय के आगे विवरण लिखें।');
+        $('memBizOtherText')?.focus();
+        return;
+      }
+      const businessTypes = bizChecked.map(v => (v === 'Other' && bizOtherTxt ? `Other (${bizOtherTxt})` : v));
+      const businessType = businessTypes.join(', ');
+
+      if (!Array.isArray(db.members)) db.members = [];
+      const dupMob = db.members.find(m => m.id !== editId && String(m.mobile || '').trim() === mobile);
+      if (dupMob) {
+        showToast('⚠️ यह मोबाइल नंबर (' + mobile + ') पहले से पार्टी मास्टर में दर्ज है (' + dupMob.name + ')!');
+        return;
+      }
+
+      const doSaveMember = () => {
+        const existing = editId ? db.members.find(m => m.id === editId) : null;
+        const prevMob = existing ? String(existing.mobile || '').trim() : mobile;
+        const rec = Object.assign({}, existing || {}, {
+          id: editId || nextId('MBR', db.members),
+          name,
+          mobile,
+          userId: mobile,
+          pin,
+          studio,
+          address,
+          clientCity,
+          state,
+          email,
+          businessType,
+          businessTypes,
+          businessOther: bizOtherTxt,
+          dealerId,
+          dataSource,
+          sourceDetail,
+          isRegularClient,
+          status,
+          note,
+          joinedDate: (existing && existing.joinedDate) || getTodayIsoLocal(),
+          createdAt: (existing && existing.createdAt) || new Date().toISOString(),
+          updatedAt: new Date().toISOString()
         });
-        $('adminMemberForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          const editId = ($('editMemberId')?.value || '').trim();
-          const mobile = ($('memMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
-          const name = ($('memName')?.value || '').trim();
-          const studio = ($('memStudio')?.value || '').trim();
-          const address = ($('memAddress')?.value || '').trim();
-          const clientCity = ($('memCity')?.value || '').trim();
-          const state = formatPartyStateShort(($('memState')?.value || '').trim().toUpperCase());
-          const email = ($('memEmail')?.value || '').trim();
-          const pin = ($('memPin')?.value || '').replace(/\D/g, '');
-          const dealerId = ($('memDealerId')?.value || '').trim();
-          const dataSource = registerPartySourceMaster($('memDataSource')?.value || 'Manual Entry');
-          const sourceDetail = ($('memSourceDetail')?.value || '').trim();
-          const isRegularClient = !!$('memIsRegularClient')?.checked;
-          const status = $('memStatus')?.value || 'Active';
-          const note = ($('memNote')?.value || '').trim();
+        if (editId) {
+          const idx = db.members.findIndex(m => m.id === editId);
+          if (idx >= 0) db.members[idx] = rec;
+        } else {
+          db.members.push(rec);
+        }
 
-          if (!name || mobile.length !== 10 || !address || !clientCity || !state) {
-            showToast('कृपया नाम, 10 अंकों का मोबाइल, पता, शहर व स्टेट सही से भरें।');
-            return;
+        // Cascade profile edits to all registrations & follow-ups for this member!
+        (db.registrations || []).forEach(r => {
+          if (String(r.mobile || '').trim() === prevMob || (editId && String(r.mobile || '').trim() === mobile)) {
+            r.name = name;
+            r.mobile = mobile;
+            r.userId = mobile;
+            r.pin = pin;
+            r.studio = studio;
+            r.address = address;
+            r.clientCity = clientCity;
+            r.state = state;
+            r.email = email;
+            r.businessType = businessType;
+            r.businessTypes = businessTypes.slice();
+            r.businessOther = bizOtherTxt;
+            r.isRegularClient = isRegularClient;
+            if (dealerId) r.dealerId = dealerId;
           }
-          if (!/^\d{4}$/.test(pin)) {
-            showToast('लॉगिन PIN ठीक 4 अंकों का होना चाहिए।');
-            $('memPin')?.focus();
-            return;
-          }
-
-          const bizChecked = Array.from(document.querySelectorAll('.mem-biz-chk:checked')).map(c => c.value);
-          const bizOtherTxt = ($('memBizOtherText')?.value || '').trim();
-          if ($('memBizOtherChk')?.checked && !bizOtherTxt) {
-            showToast('कृपया Other व्यवसाय के आगे विवरण लिखें।');
-            $('memBizOtherText')?.focus();
-            return;
-          }
-          const businessTypes = bizChecked.map(v => (v === 'Other' && bizOtherTxt ? `Other (${bizOtherTxt})` : v));
-          const businessType = businessTypes.join(', ');
-
-          if (!Array.isArray(db.members)) db.members = [];
-          const dupMob = db.members.find(m => m.id !== editId && String(m.mobile || '').trim() === mobile);
-          if (dupMob) {
-            showToast('⚠️ यह मोबाइल नंबर (' + mobile + ') पहले से पार्टी मास्टर में दर्ज है (' + dupMob.name + ')!');
-            return;
-          }
-
-          const doSaveMember = () => {
-            const existing = editId ? db.members.find(m => m.id === editId) : null;
-            const prevMob = existing ? String(existing.mobile || '').trim() : mobile;
-            const rec = Object.assign({}, existing || {}, {
-              id: editId || nextId('MBR', db.members),
-              name,
-              mobile,
-              userId: mobile,
-              pin,
-              studio,
-              address,
-              clientCity,
-              state,
-              email,
-              businessType,
-              businessTypes,
-              businessOther: bizOtherTxt,
-              dealerId,
-              dataSource,
-              sourceDetail,
-              isRegularClient,
-              status,
-              note,
-              joinedDate: (existing && existing.joinedDate) || getTodayIsoLocal(),
-              createdAt: (existing && existing.createdAt) || new Date().toISOString(),
-              updatedAt: new Date().toISOString()
-            });
-            if (editId) {
-              const idx = db.members.findIndex(m => m.id === editId);
-              if (idx >= 0) db.members[idx] = rec;
-            } else {
-              db.members.push(rec);
-            }
-
-            // Cascade profile edits to all registrations & follow-ups for this member!
-            (db.registrations || []).forEach(r => {
-              if (String(r.mobile || '').trim() === prevMob || (editId && String(r.mobile || '').trim() === mobile)) {
-                r.name = name;
-                r.mobile = mobile;
-                r.userId = mobile;
-                r.pin = pin;
-                r.studio = studio;
-                r.address = address;
-                r.clientCity = clientCity;
-                r.state = state;
-                r.email = email;
-                r.businessType = businessType;
-                r.businessTypes = businessTypes.slice();
-                r.businessOther = bizOtherTxt;
-                r.isRegularClient = isRegularClient;
-                if (dealerId) r.dealerId = dealerId;
-              }
-            });
-            (db.followups || []).forEach(f => {
-              if (String(f.mobile || '').trim() === prevMob || String(f.memberKey || '') === prevMob) {
-                f.mobile = mobile;
-                f.memberKey = mobile;
-                f.memberName = name;
-              }
-            });
-
-            saveDB();
-            $('resetMemberFormBtn')?.click();
-            $('memberFormCard')?.classList.add('hidden');
-            if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
-            renderAdminMembersView();
-            flashScreen(editId ? 'edit' : 'save');
-            showToast(editId ? '✔ पार्टी प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया पार्टी मास्टर रिकॉर्ड जुड़ गया!');
-          };
-
-          if (editId) {
-            askConfirm(`क्या आप पार्टी "${name}" (${mobile}) के बदलाव सेव व सभी जुड़े रिकॉर्ड्स में सिंक करना चाहते हैं?`, doSaveMember);
-          } else {
-            doSaveMember();
+        });
+        (db.followups || []).forEach(f => {
+          if (String(f.mobile || '').trim() === prevMob || String(f.memberKey || '') === prevMob) {
+            f.mobile = mobile;
+            f.memberKey = mobile;
+            f.memberName = name;
           }
         });
 
-        // Permissions Matrix: Auto-save every checkbox click + Manual Bulk Save
-        $('rolePermissionsMatrixWrap')?.addEventListener('change', e => {
-          const chk = e.target.closest('.perm-check');
-          if (!chk) return;
+        saveDB();
+        $('resetMemberFormBtn')?.click();
+        $('memberFormCard')?.classList.add('hidden');
+        if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
+        renderAdminMembersView();
+        flashScreen(editId ? 'edit' : 'save');
+        showToast(editId ? '✔ पार्टी प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया पार्टी मास्टर रिकॉर्ड जुड़ गया!');
+      };
+
+      if (editId) {
+        askConfirm(`क्या आप पार्टी "${name}" (${mobile}) के बदलाव सेव व सभी जुड़े रिकॉर्ड्स में सिंक करना चाहते हैं?`, doSaveMember);
+      } else {
+        doSaveMember();
+      }
+    });
+
+    // Permissions Matrix: Auto-save every checkbox click + Manual Bulk Save
+    $('rolePermissionsMatrixWrap')?.addEventListener('change', e => {
+      const chk = e.target.closest('.perm-check');
+      if (!chk) return;
+      const role = chk.getAttribute('data-perm-role');
+      const key = chk.getAttribute('data-perm-key');
+      if (!role || !key) return;
+      const roleDef = getRoleDef(role);
+      const roleKey = roleDef ? roleDef.key : role;
+      if (roleDef && roleDef.lockedAllTrue) {
+        chk.checked = true;
+        showToast('🔒 सुपर एडमिन की कोई भी परमिशन बंद नहीं की जा सकती।');
+        return;
+      }
+      if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
+      if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
+      const nextVal = !!chk.checked;
+      db.rolePermissions[roleKey][key] = nextVal;
+      if (roleDef && !(_cloudAuth && _cloudAuth.currentUser)) {
+        roleDef._localPendingSync = true;
+      }
+
+      const allPermsChks = Array.from(document.querySelectorAll('.perm-check'));
+      if (key === 'view_dash_carousel') {
+        DASH_SLIDE_SUB_KEYS.forEach(sk => {
+          db.rolePermissions[roleKey][sk] = nextVal;
+          const subChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === sk);
+          if (subChk) subChk.checked = nextVal;
+        });
+      } else if (DASH_SLIDE_SUB_KEYS.includes(key)) {
+        const anySubOn = DASH_SLIDE_SUB_KEYS.some(sk => !!db.rolePermissions[roleKey][sk]);
+        db.rolePermissions[roleKey].view_dash_carousel = anySubOn;
+        const masterChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === 'view_dash_carousel');
+        if (masterChk) masterChk.checked = anySubOn;
+      }
+
+      saveDB();
+      applyThemeAndPermissions();
+      if (currentView === 'dashboard') renderDashboardView();
+      else if (currentView === 'software') renderSoftwareView();
+      showToast(`✔ ${roleDef ? roleDef.label : roleKey} परमिशन तुरंत सेव हुई (${nextVal ? 'चालू' : 'बंद'})।`);
+    });
+    $('rolePermissionsMatrixWrap')?.addEventListener('click', e => {
+      const grpBtn = e.target.closest('[data-perm-group]');
+      if (!grpBtn) return;
+      activePermGroupId = grpBtn.getAttribute('data-perm-group') || 'dashboard';
+      if ($('permQuickSearchInput')) $('permQuickSearchInput').value = '';
+      syncPermPanelFilter();
+    });
+    $('rolePermissionsMatrixWrap')?.addEventListener('input', e => {
+      if (e.target && e.target.id === 'permQuickSearchInput') {
+        syncPermPanelFilter();
+      }
+    });
+
+    $('saveRolePermissionsBtn')?.addEventListener('click', () => {
+      askConfirm('क्या आप सभी रोल की परमिशन सेव करना चाहते हैं? (सुपर एडमिन हमेशा फुल चालू रहेगा)', () => {
+        document.querySelectorAll('.perm-check').forEach(chk => {
           const role = chk.getAttribute('data-perm-role');
           const key = chk.getAttribute('data-perm-key');
           if (!role || !key) return;
           const roleDef = getRoleDef(role);
           const roleKey = roleDef ? roleDef.key : role;
-          if (roleDef && roleDef.lockedAllTrue) {
-            chk.checked = true;
-            showToast('🔒 सुपर एडमिन की कोई भी परमिशन बंद नहीं की जा सकती।');
-            return;
-          }
-          if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
           if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
-          const nextVal = !!chk.checked;
-          db.rolePermissions[roleKey][key] = nextVal;
-          if (roleDef && !(_cloudAuth && _cloudAuth.currentUser)) {
+          db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
+          if (roleDef && !roleDef.lockedAllTrue && !(_cloudAuth && _cloudAuth.currentUser)) {
             roleDef._localPendingSync = true;
           }
+        });
+        ensureRolesInitialized(db);
+        saveDB();
+        applyThemeAndPermissions();
+        if (currentView === 'dashboard') renderDashboardView();
+        else if (currentView === 'software') renderSoftwareView();
+        flashScreen('edit');
+        showToast('✔ सभी रोल की परमिशन सफलतापूर्वक सेव हो गईं।');
+      });
+    });
 
-          const allPermsChks = Array.from(document.querySelectorAll('.perm-check'));
-          if (key === 'view_dash_carousel') {
-            DASH_SLIDE_SUB_KEYS.forEach(sk => {
-              db.rolePermissions[roleKey][sk] = nextVal;
-              const subChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === sk);
-              if (subChk) subChk.checked = nextVal;
-            });
-          } else if (DASH_SLIDE_SUB_KEYS.includes(key)) {
-            const anySubOn = DASH_SLIDE_SUB_KEYS.some(sk => !!db.rolePermissions[roleKey][sk]);
-            db.rolePermissions[roleKey].view_dash_carousel = anySubOn;
-            const masterChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === 'view_dash_carousel');
-            if (masterChk) masterChk.checked = anySubOn;
-          }
+    // Report Filters & Search
+    $('repRefreshCloudBtn')?.addEventListener('click', () => {
+      resetWorkshopReportFilters();
+      _repAutoPullAttempted = false;
+      if (_cloudFs) {
+        pullFromFirestore(true, true);
+      } else {
+        renderWorkshopReportView();
+        showToast('✔ फिल्टर रीसेट व रिपोर्ट रिफ्रेश हो गई।');
+      }
+    });
+    $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
+    $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repStateFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repVisitFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
 
-          saveDB();
+    $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
+    $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
+    $('followupMemberSelect')?.addEventListener('change', e => {
+      selectedFollowupMemberKey = e.target.value || '';
+      renderFollowupReportView();
+    });
+
+    document.addEventListener('submit', e => {
+      if (e.target && e.target.id === 'followupAddForm') {
+        e.preventDefault();
+        const memberKey = ($('fuTargetKey')?.value || '').trim();
+        const mobile = ($('fuTargetMobile')?.value || '').trim();
+        const memberName = ($('fuTargetName')?.value || '').trim();
+        const type = $('fuTypeSelect')?.value || 'Call';
+        const outcome = ($('fuOutcomeInput')?.value || '').trim();
+        const nextDate = '';
+        const note = ($('fuNoteInput')?.value || '').trim();
+        if (!memberKey || !note) return;
+        if (!Array.isArray(db.followups)) db.followups = [];
+        const now = new Date();
+        const nowDate = getTodayIsoLocal();
+        const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+        db.followups.push({
+          id: nextId('FU', db.followups),
+          memberKey,
+          mobile,
+          memberName,
+          date: nowDate,
+          time: nowTime,
+          type,
+          outcome,
+          nextDate,
+          note,
+          createdBy: (session && (session.name || session.userId)) || 'Admin',
+          createdAt: now.toISOString()
+        });
+        selectedFollowupMemberKey = memberKey;
+        saveDB();
+        renderFollowupReportView();
+        flashScreen('save');
+        showToast('✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
+      }
+    });
+
+    // Settings, 5-Tab System Admin, Maintenance, Backup, Restore & Selective Deletion
+    $('adminSettingsForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      db.settings = Object.assign({}, db.settings || {}, {
+        companySupportName: $('setCompanySupportName')?.value.trim() || '',
+        whatsappNumber: $('setWhatsappNumber')?.value.trim() || '',
+        upiId: $('setCompanyUpiId')?.value.trim() || db.settings.upiId || '9111999801@ybl',
+        companyAddress: $('setCompanyCityAddress')?.value.trim() || '',
+        companyTagline: $('setCompanyTagline')?.value.trim() || '',
+        emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
+        sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked
+      });
+      saveDB();
+      renderSoftwareView();
+      flashScreen('save');
+      showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
+    });
+
+    $('testBrevoEmailBtn')?.addEventListener('click', () => {
+      const toEmail = ($('testBrevoEmailInput')?.value || '').trim() || 'anshcolorlab.digital@gmail.com';
+      const outEl = $('testBrevoEmailResult');
+      if (outEl) {
+        outEl.style.color = '#1e3a8a';
+        outEl.textContent = '⏳ Brevo टेस्ट ईमेल भेजा जा रहा है (' + toEmail + ')...';
+      }
+      sendAppsScriptEmail({
+        type: 'test',
+        email: toEmail,
+        name: 'Admin Test',
+        userId: 'admin',
+        pin: 'TEST',
+        companyName: db.settings?.companySupportName || 'ANSH COLOR LAB'
+      }).then(res => {
+        if (!outEl) return;
+        if (res && res.sent) {
+          outEl.style.color = '#166534';
+          outEl.textContent = '✔ Brevo ईमेल सफलतापूर्वक भेजा गया! (' + toEmail + ') — कृपया इनबॉक्स/स्पैम जांचें।';
+          showToast('✔ टेस्ट ईमेल भेज दिया गया!');
+        } else {
+          outEl.style.color = '#b91c1c';
+          outEl.textContent = '❌ ईमेल नहीं भेजा जा सका: ' + ((res && res.reason) || 'अज्ञात त्रुटि');
+        }
+      });
+    });
+
+    document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
+      btn.addEventListener('click', () => switchBackupModuleTab(btn.getAttribute('data-bktab')));
+    });
+
+    // Tab 2: Backup Date Pills, Presets & Checkboxes
+    $('bkRangePills')?.addEventListener('click', e => {
+      const pill = e.target.closest('[data-bkrange]');
+      if (!pill) return;
+      bkRangeMode = pill.getAttribute('data-bkrange') || 'all';
+      renderExcelBackupTab();
+    });
+    $('bkDateFrom')?.addEventListener('change', renderExcelBackupTab);
+    $('bkDateTo')?.addEventListener('change', renderExcelBackupTab);
+
+    $('bkPresetPills')?.addEventListener('click', e => {
+      const p = e.target.closest('[data-bkpreset]');
+      if (!p) return;
+      const preset = p.getAttribute('data-bkpreset');
+      bkCheckedKeys.clear();
+      BACKUP_HEAD_DEFS.forEach(d => {
+        if (preset === 'all') bkCheckedKeys.add(d.key);
+        else if (preset === 'tx' && d.group === 'tx') bkCheckedKeys.add(d.key);
+        else if (preset === 'master' && (d.group === 'master' || d.key === 'helpRequests' || d.key === 'settings')) bkCheckedKeys.add(d.key);
+        else if (preset === 'report' && d.reportOnly) bkCheckedKeys.add(d.key);
+        else if (preset === 'tx_master' && !d.reportOnly) bkCheckedKeys.add(d.key);
+      });
+      renderExcelBackupTab();
+    });
+
+    $('bkTab-backup')?.addEventListener('change', e => {
+      const chk = e.target.closest('[data-bkchk]');
+      if (!chk) return;
+      const k = chk.getAttribute('data-bkchk');
+      if (chk.checked) bkCheckedKeys.add(k);
+      else bkCheckedKeys.delete(k);
+      chk.closest('.bk-check-item')?.classList.toggle('unchecked', !chk.checked);
+      if ($('exportSelectedExcelBtn')) {
+        $('exportSelectedExcelBtn').textContent = `📗 Download Multi-Sheet Excel Backup (.xlsx — ${bkCheckedKeys.size} हेड्स)`;
+      }
+    });
+
+    $('exportSelectedExcelBtn')?.addEventListener('click', () => exportExcelScope('selected'));
+    $('downloadSampleTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
+    $('restoreDownloadTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
+
+    // Tab 3: Restore Controls + Drag & Drop
+    $('resDateRangeMode')?.addEventListener('change', renderExcelRestoreTab);
+    const dropZone = $('restoreDropZone');
+    if (dropZone) {
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('dragover'); });
+      });
+      ['dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('dragover'); });
+      });
+      dropZone.addEventListener('drop', e => {
+        const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (f) handleUniversalBackupImport(f);
+      });
+    }
+
+    // Tab 4: Selective Deletion Date Pills, Presets & Checkboxes
+    $('delRangePills')?.addEventListener('click', e => {
+      const pill = e.target.closest('[data-delrange]');
+      if (!pill) return;
+      delRangeMode = pill.getAttribute('data-delrange') || 'all';
+      renderSelectiveDeleteTab();
+    });
+    $('delDateFrom')?.addEventListener('change', renderSelectiveDeleteTab);
+    $('delDateTo')?.addEventListener('change', renderSelectiveDeleteTab);
+
+    $('delPresetPills')?.addEventListener('click', e => {
+      const p = e.target.closest('[data-delpreset]');
+      if (!p) return;
+      const preset = p.getAttribute('data-delpreset');
+      delCheckedKeys.clear();
+      BACKUP_HEAD_DEFS.filter(d => !d.reportOnly).forEach(d => {
+        if (preset === 'all') delCheckedKeys.add(d.key);
+        else if (preset === 'tx' && d.group === 'tx') delCheckedKeys.add(d.key);
+        else if (preset === 'master' && d.group === 'master') delCheckedKeys.add(d.key);
+        else if (preset === 'tx_help' && (d.group === 'tx' || d.key === 'helpRequests')) delCheckedKeys.add(d.key);
+      });
+      renderSelectiveDeleteTab();
+    });
+
+    $('bkTab-delete')?.addEventListener('change', e => {
+      const chk = e.target.closest('[data-delchk]');
+      if (!chk) return;
+      const k = chk.getAttribute('data-delchk');
+      if (chk.checked) delCheckedKeys.add(k);
+      else delCheckedKeys.delete(k);
+      renderSelectiveDeleteTab();
+    });
+
+    $('deleteSelectedDataBtn')?.addEventListener('click', executeSelectiveDeletion);
+
+    // Tab 1: Maintenance Mode Delegated Clicks
+    $('bkTab-maintenance')?.addEventListener('click', e => {
+      if (e.target.closest('#maintStartBtn')) turnOnMaintenanceMode();
+      else if (e.target.closest('#maintRestoreSnapBtn')) turnOffAndRestoreMaintenance();
+      else if (e.target.closest('#maintCommitExitBtn')) commitAndExitMaintenance();
+    });
+
+    $('importUniversalBackupInput')?.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      handleUniversalBackupImport(file);
+      e.target.value = '';
+    });
+
+    $('exportJsonBackupBtn')?.addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ai-power-album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click();
+      showToast('✔ JSON बैकअप डाउनलोड शुरू।');
+    });
+
+    $('importJsonBackupInput')?.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(String(reader.result));
+          db = migrateDB(parsed);
+          saveDB(db);
           applyThemeAndPermissions();
-          if (currentView === 'dashboard') renderDashboardView();
-          else if (currentView === 'software') renderSoftwareView();
-          showToast(`✔ ${roleDef ? roleDef.label : roleKey} परमिशन तुरंत सेव हुई (${nextVal ? 'चालू' : 'बंद'})।`);
-        });
-        $('rolePermissionsMatrixWrap')?.addEventListener('click', e => {
-          const grpBtn = e.target.closest('[data-perm-group]');
-          if (!grpBtn) return;
-          activePermGroupId = grpBtn.getAttribute('data-perm-group') || 'dashboard';
-          if ($('permQuickSearchInput')) $('permQuickSearchInput').value = '';
-          syncPermPanelFilter();
-        });
-        $('rolePermissionsMatrixWrap')?.addEventListener('input', e => {
-          if (e.target && e.target.id === 'permQuickSearchInput') {
-            syncPermPanelFilter();
-          }
-        });
-
-        $('saveRolePermissionsBtn')?.addEventListener('click', () => {
-          askConfirm('क्या आप सभी रोल की परमिशन सेव करना चाहते हैं? (सुपर एडमिन हमेशा फुल चालू रहेगा)', () => {
-            document.querySelectorAll('.perm-check').forEach(chk => {
-              const role = chk.getAttribute('data-perm-role');
-              const key = chk.getAttribute('data-perm-key');
-              if (!role || !key) return;
-              const roleDef = getRoleDef(role);
-              const roleKey = roleDef ? roleDef.key : role;
-              if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
-              db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
-              if (roleDef && !roleDef.lockedAllTrue && !(_cloudAuth && _cloudAuth.currentUser)) {
-                roleDef._localPendingSync = true;
-              }
-            });
-            ensureRolesInitialized(db);
-            saveDB();
-            applyThemeAndPermissions();
-            if (currentView === 'dashboard') renderDashboardView();
-            else if (currentView === 'software') renderSoftwareView();
-            flashScreen('edit');
-            showToast('✔ सभी रोल की परमिशन सफलतापूर्वक सेव हो गईं।');
-          });
-        });
-
-        // Report Filters & Search
-        $('repRefreshCloudBtn')?.addEventListener('click', () => {
-          resetWorkshopReportFilters();
-          _repAutoPullAttempted = false;
-          if (_cloudFs) {
-            pullFromFirestore(true, true);
-          } else {
-            renderWorkshopReportView();
-            showToast('✔ फिल्टर रीसेट व रिपोर्ट रिफ्रेश हो गई।');
-          }
-        });
-        $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
-        $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
-        $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
-        $('repStateFilter')?.addEventListener('change', renderWorkshopReportView);
-        $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
-        $('repVisitFilter')?.addEventListener('change', renderWorkshopReportView);
-        $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
-
-        $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
-        $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
-        $('followupMemberSelect')?.addEventListener('change', e => {
-          selectedFollowupMemberKey = e.target.value || '';
-          renderFollowupReportView();
-        });
-
-        document.addEventListener('submit', e => {
-          if (e.target && e.target.id === 'followupAddForm') {
-            e.preventDefault();
-            const memberKey = ($('fuTargetKey')?.value || '').trim();
-            const mobile = ($('fuTargetMobile')?.value || '').trim();
-            const memberName = ($('fuTargetName')?.value || '').trim();
-            const type = $('fuTypeSelect')?.value || 'Call';
-            const outcome = $('fuOutcomeSelect')?.value || 'Positive / Interested';
-            const nextDate = $('fuNextDateInput')?.value || '';
-            const note = ($('fuNoteInput')?.value || '').trim();
-            if (!memberKey || !note) return;
-            if (!Array.isArray(db.followups)) db.followups = [];
-            const now = new Date();
-            const nowDate = getTodayIsoLocal();
-            const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-            db.followups.push({
-              id: nextId('FU', db.followups),
-              memberKey,
-              mobile,
-              memberName,
-              date: nowDate,
-              time: nowTime,
-              type,
-              outcome,
-              nextDate,
-              note,
-              createdBy: (session && (session.name || session.userId)) || 'Admin',
-              createdAt: now.toISOString()
-            });
-            selectedFollowupMemberKey = memberKey;
-            saveDB();
-            renderFollowupReportView();
-            flashScreen('save');
-            showToast('✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
-          }
-        });
-
-        // Settings, 5-Tab System Admin, Maintenance, Backup, Restore & Selective Deletion
-        $('adminSettingsForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          db.settings = Object.assign({}, db.settings || {}, {
-            companySupportName: $('setCompanySupportName')?.value.trim() || '',
-            whatsappNumber: $('setWhatsappNumber')?.value.trim() || '',
-            upiId: $('setCompanyUpiId')?.value.trim() || db.settings.upiId || '9111999801@ybl',
-            companyAddress: $('setCompanyCityAddress')?.value.trim() || '',
-            companyTagline: $('setCompanyTagline')?.value.trim() || '',
-            emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
-            sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked
-          });
-          saveDB();
-          renderSoftwareView();
+          renderCurrentView();
           flashScreen('save');
-          showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
-        });
-
-        $('testBrevoEmailBtn')?.addEventListener('click', () => {
-          const toEmail = ($('testBrevoEmailInput')?.value || '').trim() || 'anshcolorlab.digital@gmail.com';
-          const outEl = $('testBrevoEmailResult');
-          if (outEl) {
-            outEl.style.color = '#1e3a8a';
-            outEl.textContent = '⏳ Brevo टेस्ट ईमेल भेजा जा रहा है (' + toEmail + ')...';
-          }
-          sendAppsScriptEmail({
-            type: 'test',
-            email: toEmail,
-            name: 'Admin Test',
-            userId: 'admin',
-            pin: 'TEST',
-            companyName: db.settings?.companySupportName || 'ANSH COLOR LAB'
-          }).then(res => {
-            if (!outEl) return;
-            if (res && res.sent) {
-              outEl.style.color = '#166534';
-              outEl.textContent = '✔ Brevo ईमेल सफलतापूर्वक भेजा गया! (' + toEmail + ') — कृपया इनबॉक्स/स्पैम जांचें।';
-              showToast('✔ टेस्ट ईमेल भेज दिया गया!');
-            } else {
-              outEl.style.color = '#b91c1c';
-              outEl.textContent = '❌ ईमेल नहीं भेजा जा सका: ' + ((res && res.reason) || 'अज्ञात त्रुटि');
-            }
-          });
-        });
-
-        document.querySelectorAll('#backupModuleTabs [data-bktab]').forEach(btn => {
-          btn.addEventListener('click', () => switchBackupModuleTab(btn.getAttribute('data-bktab')));
-        });
-
-        // Tab 2: Backup Date Pills, Presets & Checkboxes
-        $('bkRangePills')?.addEventListener('click', e => {
-          const pill = e.target.closest('[data-bkrange]');
-          if (!pill) return;
-          bkRangeMode = pill.getAttribute('data-bkrange') || 'all';
-          renderExcelBackupTab();
-        });
-        $('bkDateFrom')?.addEventListener('change', renderExcelBackupTab);
-        $('bkDateTo')?.addEventListener('change', renderExcelBackupTab);
-
-        $('bkPresetPills')?.addEventListener('click', e => {
-          const p = e.target.closest('[data-bkpreset]');
-          if (!p) return;
-          const preset = p.getAttribute('data-bkpreset');
-          bkCheckedKeys.clear();
-          BACKUP_HEAD_DEFS.forEach(d => {
-            if (preset === 'all') bkCheckedKeys.add(d.key);
-            else if (preset === 'tx' && d.group === 'tx') bkCheckedKeys.add(d.key);
-            else if (preset === 'master' && (d.group === 'master' || d.key === 'helpRequests' || d.key === 'settings')) bkCheckedKeys.add(d.key);
-            else if (preset === 'report' && d.reportOnly) bkCheckedKeys.add(d.key);
-            else if (preset === 'tx_master' && !d.reportOnly) bkCheckedKeys.add(d.key);
-          });
-          renderExcelBackupTab();
-        });
-
-        $('bkTab-backup')?.addEventListener('change', e => {
-          const chk = e.target.closest('[data-bkchk]');
-          if (!chk) return;
-          const k = chk.getAttribute('data-bkchk');
-          if (chk.checked) bkCheckedKeys.add(k);
-          else bkCheckedKeys.delete(k);
-          chk.closest('.bk-check-item')?.classList.toggle('unchecked', !chk.checked);
-          if ($('exportSelectedExcelBtn')) {
-            $('exportSelectedExcelBtn').textContent = `📗 Download Multi-Sheet Excel Backup (.xlsx — ${bkCheckedKeys.size} हेड्स)`;
-          }
-        });
-
-        $('exportSelectedExcelBtn')?.addEventListener('click', () => exportExcelScope('selected'));
-        $('downloadSampleTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
-        $('restoreDownloadTemplateBtn')?.addEventListener('click', downloadSampleRestoreTemplate);
-
-        // Tab 3: Restore Controls + Drag & Drop
-        $('resDateRangeMode')?.addEventListener('change', renderExcelRestoreTab);
-        const dropZone = $('restoreDropZone');
-        if (dropZone) {
-          ['dragenter', 'dragover'].forEach(evt => {
-            dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('dragover'); });
-          });
-          ['dragleave', 'drop'].forEach(evt => {
-            dropZone.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('dragover'); });
-          });
-          dropZone.addEventListener('drop', e => {
-            const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-            if (f) handleUniversalBackupImport(f);
-          });
+          showToast('✔ बैकअप सफलतापूर्वक रीस्टोर हो गया!');
+        } catch (err) {
+          showToast('अमान्य JSON बैकअप फ़ाइल।');
         }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    });
 
-        // Tab 4: Selective Deletion Date Pills, Presets & Checkboxes
-        $('delRangePills')?.addEventListener('click', e => {
-          const pill = e.target.closest('[data-delrange]');
-          if (!pill) return;
-          delRangeMode = pill.getAttribute('data-delrange') || 'all';
-          renderSelectiveDeleteTab();
-        });
-        $('delDateFrom')?.addEventListener('change', renderSelectiveDeleteTab);
-        $('delDateTo')?.addEventListener('change', renderSelectiveDeleteTab);
+    $('restoreSampleDataBtn')?.addEventListener('click', () => {
+      askConfirm('🔄 क्या आप वाकई पूरा डेटाबेस डिफ़ॉल्ट सैंपल डेटा पर रीसेट करना चाहते हैं?', () => {
+        db = createDefaultData();
+        saveDB(db);
+        applyThemeAndPermissions();
+        renderCurrentView();
+        flashScreen('save');
+        showToast('✔ सैंपल डेटा रीस्टोर हो गया।');
+      });
+    });
 
-        $('delPresetPills')?.addEventListener('click', e => {
-          const p = e.target.closest('[data-delpreset]');
-          if (!p) return;
-          const preset = p.getAttribute('data-delpreset');
-          delCheckedKeys.clear();
-          BACKUP_HEAD_DEFS.filter(d => !d.reportOnly).forEach(d => {
-            if (preset === 'all') delCheckedKeys.add(d.key);
-            else if (preset === 'tx' && d.group === 'tx') delCheckedKeys.add(d.key);
-            else if (preset === 'master' && d.group === 'master') delCheckedKeys.add(d.key);
-            else if (preset === 'tx_help' && (d.group === 'tx' || d.key === 'helpRequests')) delCheckedKeys.add(d.key);
-          });
-          renderSelectiveDeleteTab();
-        });
+    $('clearDemoDataBtn')?.addEventListener('click', () => {
+      askConfirm('⚠️ चेतावनी: क्या आप वाकई सभी रजिस्ट्रेशन, खर्च, स्टाफ पेमेंट और लेनदेन डेटा साफ करना चाहते हैं?', () => {
+        db.registrations = [];
+        db.expenses = [];
+        db.staffPayments = [];
+        db.ledger = [];
+        db.helpRequests = [];
+        saveDB(db);
+        renderCurrentView();
+        flashScreen('delete');
+        showToast('✔ क्लाइंट व लेनदेन डेटा साफ कर दिया गया।');
+      });
+    });
 
-        $('bkTab-delete')?.addEventListener('change', e => {
-          const chk = e.target.closest('[data-delchk]');
-          if (!chk) return;
-          const k = chk.getAttribute('data-delchk');
-          if (chk.checked) delCheckedKeys.add(k);
-          else delCheckedKeys.delete(k);
-          renderSelectiveDeleteTab();
-        });
+    // Login Mode Tabs & Refresh & Forms
+    $('refreshLoginFormBtn')?.addEventListener('click', () => {
+      $('userPortalLoginForm')?.reset();
+      $('adminLoginForm')?.reset();
+      $('portalLoginError')?.classList.add('hidden');
+      $('loginErrorMsg')?.classList.add('hidden');
+      $('forgotPasswordBox')?.classList.add('hidden');
+      $('forgotEmailStatus')?.classList.add('hidden');
+      if ($('forgotEmailStatus')) $('forgotEmailStatus').textContent = '';
+      showToast('✔ लॉगिन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
+    });
+    document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const t = btn.getAttribute('data-ltab');
+        document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(b => b.classList.toggle('active', b === btn));
+        $('userPortalLoginForm')?.classList.toggle('hidden', t !== 'portal');
+        $('adminLoginForm')?.classList.toggle('hidden', t !== 'admin');
+      });
+    });
 
-        $('deleteSelectedDataBtn')?.addEventListener('click', executeSelectiveDeletion);
-
-        // Tab 1: Maintenance Mode Delegated Clicks
-        $('bkTab-maintenance')?.addEventListener('click', e => {
-          if (e.target.closest('#maintStartBtn')) turnOnMaintenanceMode();
-          else if (e.target.closest('#maintRestoreSnapBtn')) turnOffAndRestoreMaintenance();
-          else if (e.target.closest('#maintCommitExitBtn')) commitAndExitMaintenance();
-        });
-
-        $('importUniversalBackupInput')?.addEventListener('change', e => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          handleUniversalBackupImport(file);
-          e.target.value = '';
-        });
-
-        $('exportJsonBackupBtn')?.addEventListener('click', () => {
-          const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = 'ai-power-album-backup-' + new Date().toISOString().slice(0, 10) + '.json';
-          a.click();
-          showToast('✔ JSON बैकअप डाउनलोड शुरू।');
-        });
-
-        $('importJsonBackupInput')?.addEventListener('change', e => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const parsed = JSON.parse(String(reader.result));
-              db = migrateDB(parsed);
-              saveDB(db);
-              applyThemeAndPermissions();
-              renderCurrentView();
-              flashScreen('save');
-              showToast('✔ बैकअप सफलतापूर्वक रीस्टोर हो गया!');
-            } catch (err) {
-              showToast('अमान्य JSON बैकअप फ़ाइल।');
-            }
-          };
-          reader.readAsText(file);
-          e.target.value = '';
-        });
-
-        $('restoreSampleDataBtn')?.addEventListener('click', () => {
-          askConfirm('🔄 क्या आप वाकई पूरा डेटाबेस डिफ़ॉल्ट सैंपल डेटा पर रीसेट करना चाहते हैं?', () => {
-            db = createDefaultData();
-            saveDB(db);
-            applyThemeAndPermissions();
-            renderCurrentView();
-            flashScreen('save');
-            showToast('✔ सैंपल डेटा रीस्टोर हो गया।');
-          });
-        });
-
-        $('clearDemoDataBtn')?.addEventListener('click', () => {
-          askConfirm('⚠️ चेतावनी: क्या आप वाकई सभी रजिस्ट्रेशन, खर्च, स्टाफ पेमेंट और लेनदेन डेटा साफ करना चाहते हैं?', () => {
-            db.registrations = [];
-            db.expenses = [];
-            db.staffPayments = [];
-            db.ledger = [];
-            db.helpRequests = [];
-            saveDB(db);
-            renderCurrentView();
-            flashScreen('delete');
-            showToast('✔ क्लाइंट व लेनदेन डेटा साफ कर दिया गया।');
-          });
-        });
-
-        // Login Mode Tabs & Refresh & Forms
-        $('refreshLoginFormBtn')?.addEventListener('click', () => {
-          $('userPortalLoginForm')?.reset();
-          $('adminLoginForm')?.reset();
-          $('portalLoginError')?.classList.add('hidden');
-          $('loginErrorMsg')?.classList.add('hidden');
-          $('forgotPasswordBox')?.classList.add('hidden');
-          $('forgotEmailStatus')?.classList.add('hidden');
-          if ($('forgotEmailStatus')) $('forgotEmailStatus').textContent = '';
-          showToast('✔ लॉगिन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
-        });
-        document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            const t = btn.getAttribute('data-ltab');
-            document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(b => b.classList.toggle('active', b === btn));
-            $('userPortalLoginForm')?.classList.toggle('hidden', t !== 'portal');
-            $('adminLoginForm')?.classList.toggle('hidden', t !== 'admin');
-          });
-        });
-
-        async function pullPublicAdminStateBeforeLogin() {
-          if (!_cloudFs) return;
-          try {
-            const snap = await Promise.race([
-              _cloudFs.collection('portal_public').doc('state').get(),
-              new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
-            ]);
-            if (snap && snap.exists) {
-              const d = snap.data() || {};
-              applyPublicStateSnapshot(d, false);
-              try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
-            }
-          } catch (e) { }
+    async function pullPublicAdminStateBeforeLogin() {
+      if (!_cloudFs) return;
+      try {
+        const snap = await Promise.race([
+          _cloudFs.collection('portal_public').doc('state').get(),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 3000))
+        ]);
+        if (snap && snap.exists) {
+          const d = snap.data() || {};
+          applyPublicStateSnapshot(d, false);
+          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
         }
+      } catch (e) { }
+    }
 
-        async function tryAdminLoginCredentials(uid, pwd) {
-          await pullPublicAdminStateBeforeLogin();
-          const uidLower = String(uid || '').trim().toLowerCase();
-          const pwdStr = String(pwd || '').trim();
-          const cloudVerifiers = Array.isArray(db.settings && db.settings.adminAuthVerifiers)
-            ? db.settings.adminAuthVerifiers
-            : [];
-          const cloudMatch = cloudVerifiers.find(v => String(v.userId || '').toLowerCase() === uidLower);
-          const localRec = (db.admins || []).find(
-            a => (cloudMatch && cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
-          );
-          if (localRec && localRec._localPendingSync) {
-            if (String(localRec.password) === pwdStr) return localRec;
-            return null;
-          }
-          if (cloudVerifiers.length > 0 && cloudMatch) {
-            const existingIdx = db.admins.findIndex(
-              a => (cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
-            );
-            const existingRec = existingIdx >= 0 ? db.admins[existingIdx] : null;
-            if (existingRec && String(existingRec.updatedAt || '') > String(cloudMatch.updatedAt || '')) {
-              if (String(existingRec.password) === pwdStr) return existingRec;
-              return null;
-            }
-            if (hashAdminPassword(pwdStr, cloudMatch.salt) !== cloudMatch.hash) {
-              return null;
-            }
-            const preferredRole = (existingRec && existingRec.role && existingRec.role !== 'Admin' && cloudMatch.role === 'Admin' && !cloudMatch.updatedAt)
-              ? existingRec.role
-              : (cloudMatch.role || (existingRec && existingRec.role) || 'Admin');
-            const syncedAdmin = {
-              id: cloudMatch.id || (existingRec ? existingRec.id : 'ADM-1'),
-              name: cloudMatch.name || (existingRec ? existingRec.name : 'मुख्य एडमिन (SD ALBUM)'),
-              mobile: cloudMatch.mobile || (existingRec ? existingRec.mobile || '' : ''),
-              userId: cloudMatch.userId || uid,
-              password: pwdStr,
-              role: preferredRole,
-              city: cloudMatch.city || '',
-              updatedAt: cloudMatch.updatedAt || new Date().toISOString()
-            };
-            if (existingIdx >= 0) db.admins[existingIdx] = Object.assign({}, db.admins[existingIdx], syncedAdmin);
-            else db.admins.unshift(syncedAdmin);
-            saveDB(db);
-            return syncedAdmin;
-          }
-          if (cloudVerifiers.length > 0) {
-            const cloudUpdatedAt = String((db.settings && db.settings.adminAuthUpdatedAt) || '');
-            const localNew = db.admins.find(
-              a => String(a.userId || a.username || '').toLowerCase() === uidLower
-                && String(a.password) === pwdStr
-                && String(a.updatedAt || '') > cloudUpdatedAt
-            );
-            return localNew || null;
-          }
-          return db.admins.find(
-            a => String(a.userId || a.username || '').toLowerCase() === uidLower && String(a.password) === pwdStr
-          ) || null;
+    async function tryAdminLoginCredentials(uid, pwd) {
+      await pullPublicAdminStateBeforeLogin();
+      const uidLower = String(uid || '').trim().toLowerCase();
+      const pwdStr = String(pwd || '').trim();
+      const cloudVerifiers = Array.isArray(db.settings && db.settings.adminAuthVerifiers)
+        ? db.settings.adminAuthVerifiers
+        : [];
+      const cloudMatch = cloudVerifiers.find(v => String(v.userId || '').toLowerCase() === uidLower);
+      const localRec = (db.admins || []).find(
+        a => (cloudMatch && cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
+      );
+      if (localRec && localRec._localPendingSync) {
+        if (String(localRec.password) === pwdStr) return localRec;
+        return null;
+      }
+      if (cloudVerifiers.length > 0 && cloudMatch) {
+        const existingIdx = db.admins.findIndex(
+          a => (cloudMatch.id && a.id === cloudMatch.id) || String(a.userId || a.username || '').toLowerCase() === uidLower
+        );
+        const existingRec = existingIdx >= 0 ? db.admins[existingIdx] : null;
+        if (existingRec && String(existingRec.updatedAt || '') > String(cloudMatch.updatedAt || '')) {
+          if (String(existingRec.password) === pwdStr) return existingRec;
+          return null;
         }
+        if (hashAdminPassword(pwdStr, cloudMatch.salt) !== cloudMatch.hash) {
+          return null;
+        }
+        const preferredRole = (existingRec && existingRec.role && existingRec.role !== 'Admin' && cloudMatch.role === 'Admin' && !cloudMatch.updatedAt)
+          ? existingRec.role
+          : (cloudMatch.role || (existingRec && existingRec.role) || 'Admin');
+        const syncedAdmin = {
+          id: cloudMatch.id || (existingRec ? existingRec.id : 'ADM-1'),
+          name: cloudMatch.name || (existingRec ? existingRec.name : 'मुख्य एडमिन (SD ALBUM)'),
+          mobile: cloudMatch.mobile || (existingRec ? existingRec.mobile || '' : ''),
+          userId: cloudMatch.userId || uid,
+          password: pwdStr,
+          role: preferredRole,
+          city: cloudMatch.city || '',
+          updatedAt: cloudMatch.updatedAt || new Date().toISOString()
+        };
+        if (existingIdx >= 0) db.admins[existingIdx] = Object.assign({}, db.admins[existingIdx], syncedAdmin);
+        else db.admins.unshift(syncedAdmin);
+        saveDB(db);
+        return syncedAdmin;
+      }
+      if (cloudVerifiers.length > 0) {
+        const cloudUpdatedAt = String((db.settings && db.settings.adminAuthUpdatedAt) || '');
+        const localNew = db.admins.find(
+          a => String(a.userId || a.username || '').toLowerCase() === uidLower
+            && String(a.password) === pwdStr
+            && String(a.updatedAt || '') > cloudUpdatedAt
+        );
+        return localNew || null;
+      }
+      return db.admins.find(
+        a => String(a.userId || a.username || '').toLowerCase() === uidLower && String(a.password) === pwdStr
+      ) || null;
+    }
 
-        $('userPortalLoginForm')?.addEventListener('submit', async e => {
-          e.preventDefault();
-          const uid = $('portalUserId').value.trim();
-          const pwd = $('portalPassword').value.trim();
-          const errBox = $('portalLoginError');
-          errBox?.classList.add('hidden');
+    $('userPortalLoginForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const uid = $('portalUserId').value.trim();
+      const pwd = $('portalPassword').value.trim();
+      const errBox = $('portalLoginError');
+      errBox?.classList.add('hidden');
 
-          const dlr = db.dealers.find(d => d.userId.toLowerCase() === uid.toLowerCase() && String(d.password) === pwd);
-          if (dlr) {
-            saveSession({ role: 'Dealer', id: dlr.id, userId: dlr.userId, name: dlr.name });
-            applyThemeAndPermissions();
-            navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
-            showToast('✔ डीलर लॉगिन सफल: ' + dlr.name);
-            return;
-          }
+      const dlr = db.dealers.find(d => d.userId.toLowerCase() === uid.toLowerCase() && String(d.password) === pwd);
+      if (dlr) {
+        saveSession({ role: 'Dealer', id: dlr.id, userId: dlr.userId, name: dlr.name });
+        applyThemeAndPermissions();
+        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        showToast('✔ डीलर लॉगिन सफल: ' + dlr.name);
+        return;
+      }
 
-          if (/^\d{10}$/.test(uid)) {
-            await syncCloudRecordsForMobile(uid);
-          }
-          const eu = db.registrations.find(
-            r => (r.userId === uid || r.mobile === uid) && String(r.pin) === pwd
-          ) || (db.members || []).find(
-            m => (m.userId === uid || m.mobile === uid) && String(m.pin) === pwd && m.status !== 'Inactive'
-          );
-          if (eu) {
-            saveSession({ role: 'End User', id: eu.id, userId: eu.userId || eu.mobile, mobile: eu.mobile, name: eu.name });
-            applyThemeAndPermissions();
-            navigateTo(hasPermission('view_user') ? 'user' : getFirstAllowedView());
-            showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
-            return;
-          }
+      if (/^\d{10}$/.test(uid)) {
+        await syncCloudRecordsForMobile(uid);
+      }
+      const eu = db.registrations.find(
+        r => (r.userId === uid || r.mobile === uid) && String(r.pin) === pwd
+      ) || (db.members || []).find(
+        m => (m.userId === uid || m.mobile === uid) && String(m.pin) === pwd && m.status !== 'Inactive'
+      );
+      if (eu) {
+        saveSession({ role: 'End User', id: eu.id, userId: eu.userId || eu.mobile, mobile: eu.mobile, name: eu.name });
+        applyThemeAndPermissions();
+        navigateTo(hasPermission('view_user') ? 'user' : getFirstAllowedView());
+        showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
+        return;
+      }
 
-          const adm = await tryAdminLoginCredentials(uid, pwd);
-          if (adm) {
-            const permRole = resolvePermissionRoleFromUserRole(adm.role);
-            if (isAdminOrSuper(permRole)) {
-              if (errBox) {
-                errBox.textContent = 'एडमिन / सुपर एडमिन कृपया ऊपर "🛡️ एडमिन लॉगिन" टैब से लॉगिन करें!';
-                errBox.classList.remove('hidden');
-              }
-              return;
-            }
-            const roleLbl = formatUserMasterRoleLabel(adm.role);
-            _repAutoPullAttempted = false;
-            saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
-            applyThemeAndPermissions();
-            navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
-            if (!_cloudFullPublicColsLoaded && _cloudFs) {
-              pullFromFirestore(false, true);
-            }
-            showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
-            return;
-          }
-
+      const adm = await tryAdminLoginCredentials(uid, pwd);
+      if (adm) {
+        const permRole = resolvePermissionRoleFromUserRole(adm.role);
+        if (isAdminOrSuper(permRole)) {
           if (errBox) {
-            errBox.textContent = 'गलत यूज़र ID या पासवर्ड/PIN! कृपया पुनः जाँचें।';
+            errBox.textContent = 'एडमिन / सुपर एडमिन कृपया ऊपर "🛡️ एडमिन लॉगिन" टैब से लॉगिन करें!';
             errBox.classList.remove('hidden');
           }
-        });
+          return;
+        }
+        const roleLbl = formatUserMasterRoleLabel(adm.role);
+        _repAutoPullAttempted = false;
+        saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
+        applyThemeAndPermissions();
+        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        if (!_cloudFullPublicColsLoaded && _cloudFs) {
+          pullFromFirestore(false, true);
+        }
+        showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
+        return;
+      }
 
-        $('adminLoginForm')?.addEventListener('submit', async e => {
-          e.preventDefault();
-          const uid = $('loginUserId').value.trim();
-          const pwd = $('loginPassword').value.trim();
-          const errBox = $('loginErrorMsg');
-          errBox?.classList.add('hidden');
+      if (errBox) {
+        errBox.textContent = 'गलत यूज़र ID या पासवर्ड/PIN! कृपया पुनः जाँचें।';
+        errBox.classList.remove('hidden');
+      }
+    });
 
-          const adm = await tryAdminLoginCredentials(uid, pwd);
-          if (adm) {
-            const permRole = resolvePermissionRoleFromUserRole(adm.role);
-            if (!isAdminOrSuper(permRole)) {
-              if (errBox) {
-                errBox.textContent = `यह लॉगिन केवल एडमिन व सुपर एडमिन के लिए है। "${formatUserMasterRoleLabel(adm.role)}" कृपया "👤 यूज़र लॉगिन" टैब से लॉगिन करें!`;
-                errBox.classList.remove('hidden');
-              }
-              return;
-            }
-            const roleLbl = formatUserMasterRoleLabel(adm.role);
-            _repAutoPullAttempted = false;
-            saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
-            applyThemeAndPermissions();
-            navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
-            if (!_cloudFullPublicColsLoaded && _cloudFs) {
-              pullFromFirestore(false, true);
-            }
-            if (_cloudAuth && !_cloudAuth.currentUser) {
-              showToast(`✔ ${roleLbl} लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)`, 4600);
-            } else {
-              showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
-            }
-            return;
-          }
+    $('adminLoginForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const uid = $('loginUserId').value.trim();
+      const pwd = $('loginPassword').value.trim();
+      const errBox = $('loginErrorMsg');
+      errBox?.classList.add('hidden');
 
+      const adm = await tryAdminLoginCredentials(uid, pwd);
+      if (adm) {
+        const permRole = resolvePermissionRoleFromUserRole(adm.role);
+        if (!isAdminOrSuper(permRole)) {
           if (errBox) {
-            errBox.textContent = 'गलत एडमिन ID या पासवर्ड! (डीलर / प्रमोटर / स्टाफ कृपया "👤 यूज़र लॉगिन" टैब उपयोग करें)';
+            errBox.textContent = `यह लॉगिन केवल एडमिन व सुपर एडमिन के लिए है। "${formatUserMasterRoleLabel(adm.role)}" कृपया "👤 यूज़र लॉगिन" टैब से लॉगिन करें!`;
             errBox.classList.remove('hidden');
           }
-        });
-
-        // Change Password / PIN in User Portal
-        $('euChangePinForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          if (!session || session.role !== 'End User') return;
-          const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile)
-            || (db.members || []).find(m => m.id === session.id || m.mobile === session.mobile);
-          if (!reg) return;
-          const oldP = $('euOldPin').value.trim();
-          const newP = $('euNewPin').value.trim();
-          const confP = $('euConfirmPin').value.trim();
-          if (String(reg.pin) !== oldP) {
-            showToast('पुराना PIN गलत है।');
-            return;
-          }
-          if (!/^\d{4}$/.test(newP) || newP !== confP) {
-            showToast('नया PIN ठीक 4 अंकों का होना चाहिए और दोनों बॉक्स में समान होना चाहिए।');
-            return;
-          }
-          const mob = String(reg.mobile || session.mobile || '').trim();
-          reg.pin = newP;
-          if (mob) {
-            (db.registrations || []).forEach(r => { if (String(r.mobile || '').trim() === mob) r.pin = newP; });
-            (db.members || []).forEach(m => { if (String(m.mobile || '').trim() === mob) m.pin = newP; });
-          }
-          saveDB();
-          $('euChangePinForm').reset();
-          renderUserPortalView();
-          showToast('✔ आपका 4-अंक PIN सफलतापूर्वक बदल गया।');
-        });
-
-        $('euProfileForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          if (!session || session.role !== 'End User') return;
-          const mob = String(session.mobile || session.userId || '').replace(/\D/g, '').slice(-10);
-          const newEmail = ($('euProfEmail')?.value || '').trim();
-          const newStudio = ($('euProfStudio')?.value || '').trim();
-          const newCity = ($('euProfCity')?.value || '').trim();
-          const newState = ($('euProfState')?.value || '').trim().toUpperCase();
-          const newAddr = ($('euProfAddress')?.value || '').trim();
-          (db.registrations || []).forEach(r => {
-            if (r.id === session.id || (mob && String(r.mobile || '').trim() === mob)) {
-              if (newEmail !== '') r.email = newEmail;
-              if (newStudio !== '') r.studio = newStudio;
-              if (newCity) r.clientCity = newCity;
-              if (newState) r.state = newState;
-              if (newAddr) r.address = newAddr;
-            }
-          });
-          (db.members || []).forEach(m => {
-            if (m.id === session.id || (mob && String(m.mobile || '').trim() === mob)) {
-              if (newEmail !== '') m.email = newEmail;
-              if (newStudio !== '') m.studio = newStudio;
-              if (newCity) m.clientCity = newCity;
-              if (newState) m.state = newState;
-              if (newAddr) m.address = newAddr;
-              m.updatedAt = new Date().toISOString();
-            }
-          });
-          syncMembersFromRegistrations(db, true);
-          saveDB();
-          renderUserPortalView();
-          flashScreen('save');
-          showToast('✔ आपकी प्रोफ़ाइल (ईमेल / स्टूडियो / पता) सफलतापूर्वक अपडेट हो गई!');
-        });
-
-        $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true, true));
-        $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
-        $('fbAdminAuthBtn')?.addEventListener('click', async () => {
-          const em = ($('fbAdminEmailInput')?.value || '').trim();
-          const pw = ($('fbAdminPassInput')?.value || '').trim();
-          const stEl = $('fbAdminAuthStatus');
-          if (!em || !pw) {
-            showToast('कृपया Firebase Admin ईमेल व पासवर्ड दर्ज करें।');
-            return;
-          }
-          if (!_cloudAuth) {
-            showToast('Firebase क्लाउड केवल https:// लाइव साइट (या ऑनलाइन मोड) पर उपलब्ध है।');
-            return;
-          }
-          try {
-            await _cloudAuth.signInWithEmailAndPassword(em, pw);
-            if (stEl) stEl.textContent = '✅ Firebase Auth सफल (' + em + ') — अब फुल एडमिन सिंक चालू है!';
-            showToast('✔ Firebase क्लाउड लॉगिन सफल!');
-            if (Date.now() - _lastPullAt > 2500) {
-              await pullFromFirestore(true);
-            }
-          } catch (err) {
-            if (stEl) stEl.textContent = '❌ लॉगिन त्रुटि: ' + (err && err.message ? err.message : 'अमान्य विवरण');
-            showToast('❌ Firebase Auth विफल: ' + (err && err.message ? err.message : 'त्रुटि'), 4500);
-          }
-        });
-
-        $('dlrChangePassForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          if (!isDealerPartnerSession()) return;
-          const d = db.dealers.find(x => x.id === session.id);
-          if (!d) return;
-          const oldP = $('dlrOldPass').value.trim();
-          const newP = $('dlrNewPass').value.trim();
-          const confP = $('dlrConfirmPass').value.trim();
-          if (String(d.password) !== oldP) {
-            showToast('पुराना पासवर्ड गलत है।');
-            return;
-          }
-          if (newP.length < 4 || newP !== confP) {
-            showToast('नया पासवर्ड कम से कम 4 अक्षर/अंक का और दोनों बॉक्स में समान होना चाहिए।');
-            return;
-          }
-          d.password = newP;
-          saveDB();
-          $('dlrChangePassForm').reset();
-          showToast('✔ डीलर पासवर्ड सफलतापूर्वक बदल गया।');
-        });
-
-        // Forgot Password Box, Rich WhatsApp Details, Email & Admin Dashboard Message Dispatch
-        $('forgotPasswordBtn')?.addEventListener('click', () => {
-          $('forgotPasswordBox')?.classList.toggle('hidden');
-          const typedUid = ($('portalUserId')?.value || '').trim();
-          if (typedUid && $('forgotLookupInput') && !$('forgotLookupInput').value.trim()) {
-            $('forgotLookupInput').value = typedUid;
-          }
-          const matched = findPartyByLookup($('forgotLookupInput')?.value);
-          if (matched) {
-            if ($('forgotGuestName') && !$('forgotGuestName').value) $('forgotGuestName').value = matched.name || '';
-            if ($('forgotGuestCity') && !$('forgotGuestCity').value) $('forgotGuestCity').value = matched.city || '';
-            if ($('forgotGuestEmail') && !$('forgotGuestEmail').value && matched.email) $('forgotGuestEmail').value = matched.email;
-          }
-        });
-
-        $('forgotLookupInput')?.addEventListener('input', () => {
-          const rawQ = String($('forgotLookupInput').value || '').replace(/\D/g, '');
-          if (rawQ.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[rawQ]) {
-            syncCloudRecordsForMobile(rawQ).then(ok => {
-              if (ok) $('forgotLookupInput')?.dispatchEvent(new Event('input'));
-            });
-          }
-          const matched = findPartyByLookup($('forgotLookupInput').value);
-          if (matched) {
-            if ($('forgotGuestName')) $('forgotGuestName').value = matched.name || '';
-            if ($('forgotGuestCity')) $('forgotGuestCity').value = matched.city || '';
-            if ($('forgotGuestEmail')) $('forgotGuestEmail').value = matched.email || '';
-          }
-        });
-
-        function resolveForgotContext() {
-          const rawQ = ($('forgotLookupInput')?.value || $('portalUserId')?.value || '').trim();
-          const found = findPartyByLookup(rawQ);
-          const gName = ($('forgotGuestName')?.value || '').trim();
-          const gCity = ($('forgotGuestCity')?.value || '').trim();
-          const gEmail = ($('forgotGuestEmail')?.value || '').trim();
-          const digits = rawQ.replace(/\D/g, '');
-          return {
-            rawQ,
-            found,
-            name: (found && found.name) || gName || 'अज्ञात / पोर्टल यूज़र',
-            mobile: (found && found.mobile) || (digits.length === 10 ? digits : rawQ) || '-',
-            city: (found && found.city) || gCity || '-',
-            address: (found && found.address) || '',
-            studio: (found && found.studio) || '',
-            email: gEmail || (found && found.email) || '',
-            dbHasEmail: !!(found && found.email),
-            userId: (found && found.userId) || rawQ || '-',
-            pin: (found && found.pin) || ''
-          };
+          return;
         }
+        const roleLbl = formatUserMasterRoleLabel(adm.role);
+        _repAutoPullAttempted = false;
+        saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
+        applyThemeAndPermissions();
+        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        if (!_cloudFullPublicColsLoaded && _cloudFs) {
+          pullFromFirestore(false, true);
+        }
+        if (_cloudAuth && !_cloudAuth.currentUser) {
+          showToast(`✔ ${roleLbl} लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)`, 4600);
+        } else {
+          showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
+        }
+        return;
+      }
 
-        $('forgotWhatsappBtn')?.addEventListener('click', () => {
-          const status = $('forgotEmailStatus');
-          const ctx = resolveForgotContext();
-          if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
-            if (status) {
-              status.className = 'status-box alert-danger';
-              status.classList.remove('hidden');
-              status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर / User ID और नाम-पता डालें ताकि पूरी डिटेल के साथ WhatsApp व एडमिन संदेश भेजा जा सके।';
-            }
-            $('forgotLookupInput')?.focus();
-            return;
-          }
+      if (errBox) {
+        errBox.textContent = 'गलत एडमिन ID या पासवर्ड! (डीलर / प्रमोटर / स्टाफ कृपया "👤 यूज़र लॉगिन" टैब उपयोग करें)';
+        errBox.classList.remove('hidden');
+      }
+    });
 
-          const waLines = [
-            'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
-            '--- कस्टमर विवरण ---',
-            'नाम: ' + ctx.name,
-            'मोबाइल नंबर: ' + ctx.mobile,
-            'शहर / पता: ' + ctx.city + (ctx.address ? ' — ' + ctx.address : '')
-          ];
-          if (ctx.studio) waLines.push('स्टूडियो / फर्म: ' + ctx.studio);
-          waLines.push('यूज़र ID: ' + ctx.userId);
-          if (ctx.email) waLines.push('ईमेल आईडी: ' + ctx.email + (ctx.dbHasEmail ? '' : ' (यूज़र द्वारा दिया गया)'));
+    // Change Password / PIN in User Portal
+    $('euChangePinForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!session || session.role !== 'End User') return;
+      const reg = db.registrations.find(r => r.id === session.id || r.mobile === session.mobile)
+        || (db.members || []).find(m => m.id === session.id || m.mobile === session.mobile);
+      if (!reg) return;
+      const oldP = $('euOldPin').value.trim();
+      const newP = $('euNewPin').value.trim();
+      const confP = $('euConfirmPin').value.trim();
+      if (String(reg.pin) !== oldP) {
+        showToast('पुराना PIN गलत है।');
+        return;
+      }
+      if (!/^\d{4}$/.test(newP) || newP !== confP) {
+        showToast('नया PIN ठीक 4 अंकों का होना चाहिए और दोनों बॉक्स में समान होना चाहिए।');
+        return;
+      }
+      const mob = String(reg.mobile || session.mobile || '').trim();
+      reg.pin = newP;
+      if (mob) {
+        (db.registrations || []).forEach(r => { if (String(r.mobile || '').trim() === mob) r.pin = newP; });
+        (db.members || []).forEach(m => { if (String(m.mobile || '').trim() === mob) m.pin = newP; });
+      }
+      saveDB();
+      $('euChangePinForm').reset();
+      renderUserPortalView();
+      showToast('✔ आपका 4-अंक PIN सफलतापूर्वक बदल गया।');
+    });
 
-          logSupportOrForgotMessage({
-            name: ctx.name,
-            mobile: ctx.mobile,
-            city: ctx.city,
-            email: ctx.email,
-            userId: ctx.userId,
-            type: 'पासवर्ड सहायता (Forgot PIN)',
-            channel: 'WhatsApp + Login Portal',
-            message: `पासवर्ड / पिन भूल गए सहायता अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
-          });
+    $('euProfileForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!session || session.role !== 'End User') return;
+      const mob = String(session.mobile || session.userId || '').replace(/\D/g, '').slice(-10);
+      const newEmail = ($('euProfEmail')?.value || '').trim();
+      const newStudio = ($('euProfStudio')?.value || '').trim();
+      const newCity = ($('euProfCity')?.value || '').trim();
+      const newState = ($('euProfState')?.value || '').trim().toUpperCase();
+      const newAddr = ($('euProfAddress')?.value || '').trim();
+      (db.registrations || []).forEach(r => {
+        if (r.id === session.id || (mob && String(r.mobile || '').trim() === mob)) {
+          if (newEmail !== '') r.email = newEmail;
+          if (newStudio !== '') r.studio = newStudio;
+          if (newCity) r.clientCity = newCity;
+          if (newState) r.state = newState;
+          if (newAddr) r.address = newAddr;
+        }
+      });
+      (db.members || []).forEach(m => {
+        if (m.id === session.id || (mob && String(m.mobile || '').trim() === mob)) {
+          if (newEmail !== '') m.email = newEmail;
+          if (newStudio !== '') m.studio = newStudio;
+          if (newCity) m.clientCity = newCity;
+          if (newState) m.state = newState;
+          if (newAddr) m.address = newAddr;
+          m.updatedAt = new Date().toISOString();
+        }
+      });
+      syncMembersFromRegistrations(db, true);
+      saveDB();
+      renderUserPortalView();
+      flashScreen('save');
+      showToast('✔ आपकी प्रोफ़ाइल (ईमेल / स्टूडियो / पता) सफलतापूर्वक अपडेट हो गई!');
+    });
 
-          if (status) {
-            status.className = 'status-box alert-success';
-            status.classList.remove('hidden');
-            status.textContent = '✔ आपका पासवर्ड सहायता संदेश व ईमेल विवरण एडमिन के सहायता इनबॉक्स में भी दर्ज हो गया है और कंपनी WhatsApp पर खुल रहा है।';
-          }
-          window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + encodeURIComponent(waLines.join('\n')), '_blank');
+    $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true, true));
+    $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
+    $('fbAdminAuthBtn')?.addEventListener('click', async () => {
+      const em = ($('fbAdminEmailInput')?.value || '').trim();
+      const pw = ($('fbAdminPassInput')?.value || '').trim();
+      const stEl = $('fbAdminAuthStatus');
+      if (!em || !pw) {
+        showToast('कृपया Firebase Admin ईमेल व पासवर्ड दर्ज करें।');
+        return;
+      }
+      if (!_cloudAuth) {
+        showToast('Firebase क्लाउड केवल https:// लाइव साइट (या ऑनलाइन मोड) पर उपलब्ध है।');
+        return;
+      }
+      try {
+        await _cloudAuth.signInWithEmailAndPassword(em, pw);
+        if (stEl) stEl.textContent = '✅ Firebase Auth सफल (' + em + ') — अब फुल एडमिन सिंक चालू है!';
+        showToast('✔ Firebase क्लाउड लॉगिन सफल!');
+        if (Date.now() - _lastPullAt > 2500) {
+          await pullFromFirestore(true);
+        }
+      } catch (err) {
+        if (stEl) stEl.textContent = '❌ लॉगिन त्रुटि: ' + (err && err.message ? err.message : 'अमान्य विवरण');
+        showToast('❌ Firebase Auth विफल: ' + (err && err.message ? err.message : 'त्रुटि'), 4500);
+      }
+    });
+
+    $('dlrChangePassForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!isDealerPartnerSession()) return;
+      const d = db.dealers.find(x => x.id === session.id);
+      if (!d) return;
+      const oldP = $('dlrOldPass').value.trim();
+      const newP = $('dlrNewPass').value.trim();
+      const confP = $('dlrConfirmPass').value.trim();
+      if (String(d.password) !== oldP) {
+        showToast('पुराना पासवर्ड गलत है।');
+        return;
+      }
+      if (newP.length < 4 || newP !== confP) {
+        showToast('नया पासवर्ड कम से कम 4 अक्षर/अंक का और दोनों बॉक्स में समान होना चाहिए।');
+        return;
+      }
+      d.password = newP;
+      saveDB();
+      $('dlrChangePassForm').reset();
+      showToast('✔ डीलर पासवर्ड सफलतापूर्वक बदल गया।');
+    });
+
+    // Forgot Password Box, Rich WhatsApp Details, Email & Admin Dashboard Message Dispatch
+    $('forgotPasswordBtn')?.addEventListener('click', () => {
+      $('forgotPasswordBox')?.classList.toggle('hidden');
+      const typedUid = ($('portalUserId')?.value || '').trim();
+      if (typedUid && $('forgotLookupInput') && !$('forgotLookupInput').value.trim()) {
+        $('forgotLookupInput').value = typedUid;
+      }
+      const matched = findPartyByLookup($('forgotLookupInput')?.value);
+      if (matched) {
+        if ($('forgotGuestName') && !$('forgotGuestName').value) $('forgotGuestName').value = matched.name || '';
+        if ($('forgotGuestCity') && !$('forgotGuestCity').value) $('forgotGuestCity').value = matched.city || '';
+        if ($('forgotGuestEmail') && !$('forgotGuestEmail').value && matched.email) $('forgotGuestEmail').value = matched.email;
+      }
+    });
+
+    $('forgotLookupInput')?.addEventListener('input', () => {
+      const rawQ = String($('forgotLookupInput').value || '').replace(/\D/g, '');
+      if (rawQ.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[rawQ]) {
+        syncCloudRecordsForMobile(rawQ).then(ok => {
+          if (ok) $('forgotLookupInput')?.dispatchEvent(new Event('input'));
         });
+      }
+      const matched = findPartyByLookup($('forgotLookupInput').value);
+      if (matched) {
+        if ($('forgotGuestName')) $('forgotGuestName').value = matched.name || '';
+        if ($('forgotGuestCity')) $('forgotGuestCity').value = matched.city || '';
+        if ($('forgotGuestEmail')) $('forgotGuestEmail').value = matched.email || '';
+      }
+    });
 
-        $('forgotAdminMsgBtn')?.addEventListener('click', () => {
-          const status = $('forgotEmailStatus');
-          const ctx = resolveForgotContext();
-          if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
-            if (status) {
-              status.className = 'status-box alert-danger';
-              status.classList.remove('hidden');
-              status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर या User ID दर्ज करें।';
-            }
-            $('forgotLookupInput')?.focus();
-            return;
-          }
-          logSupportOrForgotMessage({
-            name: ctx.name,
-            mobile: ctx.mobile,
-            city: ctx.city,
-            email: ctx.email,
-            userId: ctx.userId,
-            type: 'पासवर्ड सहायता (Forgot PIN)',
-            channel: 'Portal Inbox',
-            message: `पासवर्ड / पिन पुनः प्राप्त करने हेतु अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
-          });
-          if (status) {
-            status.className = 'status-box alert-success';
-            status.classList.remove('hidden');
-            status.textContent = '✔ आपका पासवर्ड सहायता संदेश' + (ctx.email ? ' (ईमेल: ' + ctx.email + ' सहित)' : '') + ' सीधे एडमिन सहायता इनबॉक्स में भेज दिया गया है। कंपनी/एडमिन शीघ्र आपसे संपर्क करेंगे।';
-          }
-          flashScreen('edit');
+    function resolveForgotContext() {
+      const rawQ = ($('forgotLookupInput')?.value || $('portalUserId')?.value || '').trim();
+      const found = findPartyByLookup(rawQ);
+      const gName = ($('forgotGuestName')?.value || '').trim();
+      const gCity = ($('forgotGuestCity')?.value || '').trim();
+      const gEmail = ($('forgotGuestEmail')?.value || '').trim();
+      const digits = rawQ.replace(/\D/g, '');
+      return {
+        rawQ,
+        found,
+        name: (found && found.name) || gName || 'अज्ञात / पोर्टल यूज़र',
+        mobile: (found && found.mobile) || (digits.length === 10 ? digits : rawQ) || '-',
+        city: (found && found.city) || gCity || '-',
+        address: (found && found.address) || '',
+        studio: (found && found.studio) || '',
+        email: gEmail || (found && found.email) || '',
+        dbHasEmail: !!(found && found.email),
+        userId: (found && found.userId) || rawQ || '-',
+        pin: (found && found.pin) || ''
+      };
+    }
+
+    $('forgotWhatsappBtn')?.addEventListener('click', () => {
+      const status = $('forgotEmailStatus');
+      const ctx = resolveForgotContext();
+      if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
+        if (status) {
+          status.className = 'status-box alert-danger';
+          status.classList.remove('hidden');
+          status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर / User ID और नाम-पता डालें ताकि पूरी डिटेल के साथ WhatsApp व एडमिन संदेश भेजा जा सके।';
+        }
+        $('forgotLookupInput')?.focus();
+        return;
+      }
+
+      const waLines = [
+        'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
+        '--- कस्टमर विवरण ---',
+        'नाम: ' + ctx.name,
+        'मोबाइल नंबर: ' + ctx.mobile,
+        'शहर / पता: ' + ctx.city + (ctx.address ? ' — ' + ctx.address : '')
+      ];
+      if (ctx.studio) waLines.push('स्टूडियो / फर्म: ' + ctx.studio);
+      waLines.push('यूज़र ID: ' + ctx.userId);
+      if (ctx.email) waLines.push('ईमेल आईडी: ' + ctx.email + (ctx.dbHasEmail ? '' : ' (यूज़र द्वारा दिया गया)'));
+
+      logSupportOrForgotMessage({
+        name: ctx.name,
+        mobile: ctx.mobile,
+        city: ctx.city,
+        email: ctx.email,
+        userId: ctx.userId,
+        type: 'पासवर्ड सहायता (Forgot PIN)',
+        channel: 'WhatsApp + Login Portal',
+        message: `पासवर्ड / पिन भूल गए सहायता अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
+      });
+
+      if (status) {
+        status.className = 'status-box alert-success';
+        status.classList.remove('hidden');
+        status.textContent = '✔ आपका पासवर्ड सहायता संदेश व ईमेल विवरण एडमिन के सहायता इनबॉक्स में भी दर्ज हो गया है और कंपनी WhatsApp पर खुल रहा है।';
+      }
+      window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + encodeURIComponent(waLines.join('\n')), '_blank');
+    });
+
+    $('forgotAdminMsgBtn')?.addEventListener('click', () => {
+      const status = $('forgotEmailStatus');
+      const ctx = resolveForgotContext();
+      if (!ctx.rawQ && !ctx.found && ctx.name === 'अज्ञात / पोर्टल यूज़र') {
+        if (status) {
+          status.className = 'status-box alert-danger';
+          status.classList.remove('hidden');
+          status.textContent = 'कृपया ऊपर अपना मोबाइल नंबर या User ID दर्ज करें।';
+        }
+        $('forgotLookupInput')?.focus();
+        return;
+      }
+      logSupportOrForgotMessage({
+        name: ctx.name,
+        mobile: ctx.mobile,
+        city: ctx.city,
+        email: ctx.email,
+        userId: ctx.userId,
+        type: 'पासवर्ड सहायता (Forgot PIN)',
+        channel: 'Portal Inbox',
+        message: `पासवर्ड / पिन पुनः प्राप्त करने हेतु अनुरोध (${ctx.name} · मो. ${ctx.mobile} · शहर: ${ctx.city}${ctx.email ? ' · ईमेल: ' + ctx.email : ''})`
+      });
+      if (status) {
+        status.className = 'status-box alert-success';
+        status.classList.remove('hidden');
+        status.textContent = '✔ आपका पासवर्ड सहायता संदेश' + (ctx.email ? ' (ईमेल: ' + ctx.email + ' सहित)' : '') + ' सीधे एडमिन सहायता इनबॉक्स में भेज दिया गया है। कंपनी/एडमिन शीघ्र आपसे संपर्क करेंगे।';
+      }
+      flashScreen('edit');
+    });
+
+    $('forgotSendEmailBtn')?.addEventListener('click', () => {
+      const q = ($('forgotLookupInput')?.value || '').trim().toLowerCase();
+      const typedEmail = ($('forgotGuestEmail')?.value || '').trim();
+      const status = $('forgotEmailStatus');
+      if (!status) return;
+      status.classList.remove('hidden', 'alert-success', 'alert-danger');
+
+      if (!q) {
+        status.className = 'status-box alert-danger';
+        status.textContent = 'कृपया अपना मोबाइल नंबर, User ID या ईमेल दर्ज करें।';
+        return;
+      }
+
+      const found = findPartyByLookup(q);
+      if (!found || !found.email) {
+        const fallbackMob = found ? found.mobile : q;
+        logSupportOrForgotMessage({
+          name: (found && found.name) || ($('forgotGuestName')?.value || '').trim() || 'अज्ञात यूज़र',
+          mobile: fallbackMob,
+          city: (found && found.city) || ($('forgotGuestCity')?.value || '').trim() || '-',
+          email: typedEmail,
+          userId: (found && found.userId) || q,
+          type: 'पासवर्ड सहायता (Forgot PIN)',
+          channel: typedEmail ? 'Email Update + Forgot PIN' : 'Email Lookup Missing',
+          message: typedEmail
+            ? `डेटाबेस में ईमेल दर्ज नहीं था — यूज़र द्वारा दिया नया ईमेल (${typedEmail}) अपडेट व पासवर्ड सहायता अनुरोध (${fallbackMob})`
+            : `ईमेल आईडी डेटाबेस में दर्ज नहीं होने के कारण पासवर्ड अनुरोध (${fallbackMob})`
         });
-
-        $('forgotSendEmailBtn')?.addEventListener('click', () => {
-          const q = ($('forgotLookupInput')?.value || '').trim().toLowerCase();
-          const typedEmail = ($('forgotGuestEmail')?.value || '').trim();
-          const status = $('forgotEmailStatus');
-          if (!status) return;
-          status.classList.remove('hidden', 'alert-success', 'alert-danger');
-
-          if (!q) {
-            status.className = 'status-box alert-danger';
-            status.textContent = 'कृपया अपना मोबाइल नंबर, User ID या ईमेल दर्ज करें।';
-            return;
-          }
-
-          const found = findPartyByLookup(q);
-          if (!found || !found.email) {
-            const fallbackMob = found ? found.mobile : q;
-            logSupportOrForgotMessage({
-              name: (found && found.name) || ($('forgotGuestName')?.value || '').trim() || 'अज्ञात यूज़र',
-              mobile: fallbackMob,
-              city: (found && found.city) || ($('forgotGuestCity')?.value || '').trim() || '-',
-              email: typedEmail,
-              userId: (found && found.userId) || q,
-              type: 'पासवर्ड सहायता (Forgot PIN)',
-              channel: typedEmail ? 'Email Update + Forgot PIN' : 'Email Lookup Missing',
-              message: typedEmail
-                ? `डेटाबेस में ईमेल दर्ज नहीं था — यूज़र द्वारा दिया नया ईमेल (${typedEmail}) अपडेट व पासवर्ड सहायता अनुरोध (${fallbackMob})`
-                : `ईमेल आईडी डेटाबेस में दर्ज नहीं होने के कारण पासवर्ड अनुरोध (${fallbackMob})`
-            });
-            status.className = 'status-box alert-danger';
-            status.textContent = typedEmail
-              ? `आपका ईमेल (${typedEmail}) अभी डेटाबेस में रजिस्टर्ड नहीं था — आपका अनुरोध इस नए ईमेल आईडी के साथ एडमिन पैनल में भेज दिया गया है। एडमिन इसे जोड़कर पासवर्ड भेज देंगे, या तुरंत WhatsApp करें।`
-              : 'आपका ईमेल आईडी डेटाबेस में दर्ज नहीं है। ऊपर ईमेल बॉक्स में अपना ईमेल लिखकर एडमिन डैशबोर्ड / WhatsApp पर भेजें या कंपनी से संपर्क करें।';
-            return;
-          }
-          logSupportOrForgotMessage({
-            name: found.name,
-            mobile: found.mobile,
-            city: found.city,
-            email: found.email,
-            userId: found.userId,
-            type: 'पासवर्ड सहायता (Forgot PIN)',
-            channel: 'Email Request',
-            message: `रजिस्टर्ड ईमेल (${maskEmail(found.email)}) पर पासवर्ड भेजने का अनुरोध`
-          });
+        status.className = 'status-box alert-danger';
+        status.textContent = typedEmail
+          ? `आपका ईमेल (${typedEmail}) अभी डेटाबेस में रजिस्टर्ड नहीं था — आपका अनुरोध इस नए ईमेल आईडी के साथ एडमिन पैनल में भेज दिया गया है। एडमिन इसे जोड़कर पासवर्ड भेज देंगे, या तुरंत WhatsApp करें।`
+          : 'आपका ईमेल आईडी डेटाबेस में दर्ज नहीं है। ऊपर ईमेल बॉक्स में अपना ईमेल लिखकर एडमिन डैशबोर्ड / WhatsApp पर भेजें या कंपनी से संपर्क करें।';
+        return;
+      }
+      logSupportOrForgotMessage({
+        name: found.name,
+        mobile: found.mobile,
+        city: found.city,
+        email: found.email,
+        userId: found.userId,
+        type: 'पासवर्ड सहायता (Forgot PIN)',
+        channel: 'Email Request',
+        message: `रजिस्टर्ड ईमेल (${maskEmail(found.email)}) पर पासवर्ड भेजने का अनुरोध`
+      });
+      status.className = 'status-box alert-success';
+      status.textContent = '⏳ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') में पासवर्ड भेजा जा रहा है...';
+      sendAppsScriptEmail({
+        type: 'forgot',
+        email: found.email,
+        name: found.name,
+        userId: found.userId,
+        pin: found.pin,
+        companyName: db.settings.companySupportName
+      }).then(mailRes => {
+        if (mailRes && mailRes.sent) {
           status.className = 'status-box alert-success';
-          status.textContent = '⏳ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') में पासवर्ड भेजा जा रहा है...';
-          sendAppsScriptEmail({
-            type: 'forgot',
-            email: found.email,
-            name: found.name,
-            userId: found.userId,
-            pin: found.pin,
-            companyName: db.settings.companySupportName
-          }).then(mailRes => {
-            if (mailRes && mailRes.sent) {
-              status.className = 'status-box alert-success';
-              status.textContent = '✔ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') पर पासवर्ड भेज दिया गया है! कृपया इनबॉक्स / स्पैम फ़ोल्डर जांचें।';
-            } else {
-              status.className = 'status-box alert-danger';
-              status.textContent = '⚠️ ईमेल भेजने में समस्या आई (' + ((mailRes && mailRes.reason) || 'त्रुटि') + ') — आपका अनुरोध एडमिन डैशबोर्ड पर दर्ज है, कृपया WhatsApp करें।';
-            }
+          status.textContent = '✔ आपके रजिस्टर्ड ईमेल आईडी (' + maskEmail(found.email) + ') पर पासवर्ड भेज दिया गया है! कृपया इनबॉक्स / स्पैम फ़ोल्डर जांचें।';
+        } else {
+          status.className = 'status-box alert-danger';
+          status.textContent = '⚠️ ईमेल भेजने में समस्या आई (' + ((mailRes && mailRes.reason) || 'त्रुटि') + ') — आपका अनुरोध एडमिन डैशबोर्ड पर दर्ज है, कृपया WhatsApp करें।';
+        }
+      });
+    });
+
+    // Global Delegated Click Listener (Sidebar, Jump, Accordions, Table Actions, CSV, Print)
+    document.addEventListener('click', e => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+
+      const viewBtn = target.closest('[data-view]');
+      if (viewBtn) {
+        navigateTo(viewBtn.getAttribute('data-view'));
+        return;
+      }
+
+      const trigBtn = target.closest('[data-trigger]');
+      if (trigBtn) {
+        const targetId = trigBtn.getAttribute('data-trigger');
+        if (targetId) $(targetId)?.click();
+        return;
+      }
+
+      const jumpBtn = target.closest('[data-jump]');
+      if (jumpBtn) {
+        navigateTo(jumpBtn.getAttribute('data-jump'));
+        return;
+      }
+
+      const openGrpBtn = target.closest('[data-open-group]');
+      if (openGrpBtn) {
+        const gName = openGrpBtn.getAttribute('data-open-group');
+        const items = getGroupPermittedItems(gName);
+        if (items.length) {
+          navigateTo(items[0].view);
+        }
+        return;
+      }
+
+      const accBtn = target.closest('[data-toggle-group]');
+      if (accBtn) {
+        const gName = accBtn.getAttribute('data-toggle-group');
+        const grp = document.querySelector(`.nav-group[data-group="${gName}"]`);
+        grp?.classList.toggle('collapsed');
+        return;
+      }
+
+      const selectWsBtn = target.closest('[data-select-ws]');
+      if (selectWsBtn) {
+        const ws = getWorkshopById(selectWsBtn.getAttribute('data-select-ws'));
+        navigateTo('registration');
+        syncRegistrationView(ws);
+        setTimeout(() => $('regName')?.focus(), 80);
+        return;
+      }
+
+      const passBtn = target.closest('[data-open-pass]');
+      if (passBtn) {
+        openPassModal(passBtn.getAttribute('data-open-pass'));
+        return;
+      }
+
+      const sharePassImgBtn = target.closest('[data-share-pass-img]');
+      if (sharePassImgBtn) {
+        const rid = sharePassImgBtn.getAttribute('data-share-pass-img');
+        openPassModal(rid);
+        handleShareOrDownloadPass(rid, 'whatsapp');
+        return;
+      }
+
+      const reschedBtn = target.closest('[data-open-resched]');
+      if (reschedBtn) {
+        openRescheduleModal(reschedBtn.getAttribute('data-open-resched'));
+        return;
+      }
+
+      const purchBtn = target.closest('[data-open-purch]');
+      if (purchBtn) {
+        openPurchaseModal(purchBtn.getAttribute('data-open-purch'));
+        return;
+      }
+
+      const attBtn = target.closest('[data-mark-att]');
+      if (attBtn) {
+        const [id, st] = (attBtn.getAttribute('data-mark-att') || '').split(':');
+        const reg = db.registrations.find(r => r.id === id);
+        if (reg && st) {
+          if (st === 'Registered') {
+            reg.status = 'Registered';
+            reg.attendanceMethod = '';
+            reg.checkinAt = '';
+          } else {
+            reg.status = st;
+            reg.attendanceMethod = 'Admin Desk';
+            reg.checkinAt = new Date().toISOString();
+          }
+          reg.updatedAt = new Date().toISOString();
+          saveDB();
+          renderAttendanceTable();
+          if (currentView === 'r-workshop') renderWorkshopReportView();
+          showToast(st === 'Registered' ? '↺ उपस्थिति रीसेट — अब P या A चुनें' : '✔ उपस्थिति अपडेट हो गई: ' + st);
+        }
+        return;
+      }
+
+      const jumpHelpBtn = target.closest('[data-jump-help-filter]');
+      if (jumpHelpBtn) {
+        adminInboxFilter = jumpHelpBtn.getAttribute('data-jump-help-filter') || 'pending';
+        navigateTo('help');
+        return;
+      }
+
+      const inboxFilterBtn = target.closest('[data-inbox-filter]');
+      if (inboxFilterBtn) {
+        adminInboxFilter = inboxFilterBtn.getAttribute('data-inbox-filter') || 'all';
+        renderHelpView();
+        return;
+      }
+
+      const openPartyMsgEl = target.closest('[data-open-party-msg]');
+      if (openPartyMsgEl && !target.closest('[data-toggle-help]')) {
+        openPartyDetailModal(openPartyMsgEl.getAttribute('data-open-party-msg'));
+        return;
+      }
+
+      const togHelp = target.closest('[data-toggle-help]');
+      if (togHelp) {
+        const h = db.helpRequests.find(x => x.id === togHelp.getAttribute('data-toggle-help'));
+        if (h) {
+          h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
+          saveDB();
+          renderHelpView();
+          renderAdminDashInbox();
+        }
+        return;
+      }
+
+      const togCatEn = target.closest('[data-toggle-cat-enabled]');
+      if (togCatEn) {
+        const c = (db.categories || []).find(x => x.id === togCatEn.getAttribute('data-toggle-cat-enabled'));
+        if (c) {
+          const nextState = c.enabled === false;
+          askConfirm(`क्या आप कैटेगरी "${c.name}" को ${nextState ? 'ON (चालू)' : 'OFF (बंद)'} करना चाहते हैं?`, () => {
+            c.enabled = nextState;
+            saveDB();
+            renderAdminCategoryView();
+            flashScreen('edit');
+            showToast(c.name + ': ' + (c.enabled ? 'ON (चालू)' : 'OFF (बंद)'));
           });
+        }
+        return;
+      }
+
+      const togCatDev = target.closest('[data-toggle-cat-dev]');
+      if (togCatDev) {
+        const c = (db.categories || []).find(x => x.id === togCatDev.getAttribute('data-toggle-cat-dev'));
+        if (c) {
+          const nextState = c.allowDeveloper === false;
+          askConfirm(`क्या आप "${c.name}" के लिए डेवलपर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
+            c.allowDeveloper = nextState;
+            saveDB();
+            renderAdminCategoryView();
+            flashScreen('edit');
+            showToast('डेवलपर आयोजक: ' + (c.allowDeveloper ? 'ON' : 'OFF'));
+          });
+        }
+        return;
+      }
+
+      const togCatDlr = target.closest('[data-toggle-cat-dealer]');
+      if (togCatDlr) {
+        const c = (db.categories || []).find(x => x.id === togCatDlr.getAttribute('data-toggle-cat-dealer'));
+        if (c) {
+          const nextState = c.allowDealer === false;
+          askConfirm(`क्या आप "${c.name}" के लिए डीलर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
+            c.allowDealer = nextState;
+            saveDB();
+            renderAdminCategoryView();
+            flashScreen('edit');
+            showToast('डीलर आयोजक: ' + (c.allowDealer ? 'ON' : 'OFF'));
+          });
+        }
+        return;
+      }
+
+      const editCatBtn = target.closest('[data-edit-cat]');
+      if (editCatBtn) {
+        const id = editCatBtn.getAttribute('data-edit-cat');
+        askConfirm('क्या आप इस कैटेगरी को एडिट करना चाहते हैं?', () => {
+          loadCategoryIntoForm(id);
         });
-
-        // Global Delegated Click Listener (Sidebar, Jump, Accordions, Table Actions, CSV, Print)
-        document.addEventListener('click', e => {
-          const target = e.target;
-          if (!(target instanceof Element)) return;
-
-          const viewBtn = target.closest('[data-view]');
-          if (viewBtn) {
-            navigateTo(viewBtn.getAttribute('data-view'));
-            return;
-          }
-
-          const trigBtn = target.closest('[data-trigger]');
-          if (trigBtn) {
-            const targetId = trigBtn.getAttribute('data-trigger');
-            if (targetId) $(targetId)?.click();
-            return;
-          }
-
-          const jumpBtn = target.closest('[data-jump]');
-          if (jumpBtn) {
-            navigateTo(jumpBtn.getAttribute('data-jump'));
-            return;
-          }
-
-          const openGrpBtn = target.closest('[data-open-group]');
-          if (openGrpBtn) {
-            const gName = openGrpBtn.getAttribute('data-open-group');
-            const items = getGroupPermittedItems(gName);
-            if (items.length) {
-              navigateTo(items[0].view);
-            }
-            return;
-          }
-
-          const accBtn = target.closest('[data-toggle-group]');
-          if (accBtn) {
-            const gName = accBtn.getAttribute('data-toggle-group');
-            const grp = document.querySelector(`.nav-group[data-group="${gName}"]`);
-            grp?.classList.toggle('collapsed');
-            return;
-          }
-
-          const selectWsBtn = target.closest('[data-select-ws]');
-          if (selectWsBtn) {
-            const ws = getWorkshopById(selectWsBtn.getAttribute('data-select-ws'));
-            navigateTo('registration');
-            syncRegistrationView(ws);
-            setTimeout(() => $('regName')?.focus(), 80);
-            return;
-          }
-
-          const passBtn = target.closest('[data-open-pass]');
-          if (passBtn) {
-            openPassModal(passBtn.getAttribute('data-open-pass'));
-            return;
-          }
-
-          const sharePassImgBtn = target.closest('[data-share-pass-img]');
-          if (sharePassImgBtn) {
-            const rid = sharePassImgBtn.getAttribute('data-share-pass-img');
-            openPassModal(rid);
-            handleShareOrDownloadPass(rid, 'whatsapp');
-            return;
-          }
-
-          const reschedBtn = target.closest('[data-open-resched]');
-          if (reschedBtn) {
-            openRescheduleModal(reschedBtn.getAttribute('data-open-resched'));
-            return;
-          }
-
-          const purchBtn = target.closest('[data-open-purch]');
-          if (purchBtn) {
-            openPurchaseModal(purchBtn.getAttribute('data-open-purch'));
-            return;
-          }
-
-          const attBtn = target.closest('[data-mark-att]');
-          if (attBtn) {
-            const [id, st] = (attBtn.getAttribute('data-mark-att') || '').split(':');
-            const reg = db.registrations.find(r => r.id === id);
-            if (reg && st) {
-              if (st === 'Registered') {
-                reg.status = 'Registered';
-                reg.attendanceMethod = '';
-                reg.checkinAt = '';
-              } else {
-                reg.status = st;
-                reg.attendanceMethod = 'Admin Desk';
-                reg.checkinAt = new Date().toISOString();
-              }
-              reg.updatedAt = new Date().toISOString();
-              saveDB();
-              renderAttendanceTable();
-              if (currentView === 'r-workshop') renderWorkshopReportView();
-              showToast(st === 'Registered' ? '↺ उपस्थिति रीसेट — अब P या A चुनें' : '✔ उपस्थिति अपडेट हो गई: ' + st);
-            }
-            return;
-          }
-
-          const jumpHelpBtn = target.closest('[data-jump-help-filter]');
-          if (jumpHelpBtn) {
-            adminInboxFilter = jumpHelpBtn.getAttribute('data-jump-help-filter') || 'pending';
-            navigateTo('help');
-            return;
-          }
-
-          const inboxFilterBtn = target.closest('[data-inbox-filter]');
-          if (inboxFilterBtn) {
-            adminInboxFilter = inboxFilterBtn.getAttribute('data-inbox-filter') || 'all';
-            renderHelpView();
-            return;
-          }
-
-          const openPartyMsgEl = target.closest('[data-open-party-msg]');
-          if (openPartyMsgEl && !target.closest('[data-toggle-help]')) {
-            openPartyDetailModal(openPartyMsgEl.getAttribute('data-open-party-msg'));
-            return;
-          }
-
-          const togHelp = target.closest('[data-toggle-help]');
-          if (togHelp) {
-            const h = db.helpRequests.find(x => x.id === togHelp.getAttribute('data-toggle-help'));
-            if (h) {
-              h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
-              saveDB();
-              renderHelpView();
-              renderAdminDashInbox();
-            }
-            return;
-          }
-
-          const togCatEn = target.closest('[data-toggle-cat-enabled]');
-          if (togCatEn) {
-            const c = (db.categories || []).find(x => x.id === togCatEn.getAttribute('data-toggle-cat-enabled'));
-            if (c) {
-              const nextState = c.enabled === false;
-              askConfirm(`क्या आप कैटेगरी "${c.name}" को ${nextState ? 'ON (चालू)' : 'OFF (बंद)'} करना चाहते हैं?`, () => {
-                c.enabled = nextState;
-                saveDB();
-                renderAdminCategoryView();
-                flashScreen('edit');
-                showToast(c.name + ': ' + (c.enabled ? 'ON (चालू)' : 'OFF (बंद)'));
-              });
-            }
-            return;
-          }
-
-          const togCatDev = target.closest('[data-toggle-cat-dev]');
-          if (togCatDev) {
-            const c = (db.categories || []).find(x => x.id === togCatDev.getAttribute('data-toggle-cat-dev'));
-            if (c) {
-              const nextState = c.allowDeveloper === false;
-              askConfirm(`क्या आप "${c.name}" के लिए डेवलपर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
-                c.allowDeveloper = nextState;
-                saveDB();
-                renderAdminCategoryView();
-                flashScreen('edit');
-                showToast('डेवलपर आयोजक: ' + (c.allowDeveloper ? 'ON' : 'OFF'));
-              });
-            }
-            return;
-          }
-
-          const togCatDlr = target.closest('[data-toggle-cat-dealer]');
-          if (togCatDlr) {
-            const c = (db.categories || []).find(x => x.id === togCatDlr.getAttribute('data-toggle-cat-dealer'));
-            if (c) {
-              const nextState = c.allowDealer === false;
-              askConfirm(`क्या आप "${c.name}" के लिए डीलर आयोजक ${nextState ? 'ON' : 'OFF'} करना चाहते हैं?`, () => {
-                c.allowDealer = nextState;
-                saveDB();
-                renderAdminCategoryView();
-                flashScreen('edit');
-                showToast('डीलर आयोजक: ' + (c.allowDealer ? 'ON' : 'OFF'));
-              });
-            }
-            return;
-          }
-
-          const editCatBtn = target.closest('[data-edit-cat]');
-          if (editCatBtn) {
-            const id = editCatBtn.getAttribute('data-edit-cat');
-            askConfirm('क्या आप इस कैटेगरी को एडिट करना चाहते हैं?', () => {
-              loadCategoryIntoForm(id);
-            });
-            return;
-          }
-
-          const delCatBtn = target.closest('[data-del-cat]');
-          if (delCatBtn) {
-            const id = delCatBtn.getAttribute('data-del-cat');
-            askConfirm('⚠️ क्या आप वाकई इस कैटेगरी को डिलीट करना चाहते हैं?', () => {
-              db.categories = (db.categories || []).filter(c => c.id !== id);
-              saveDB();
-              renderAdminCategoryView();
-              flashScreen('delete');
-              showToast('कैटेगरी हटाई गई।');
-            });
-            return;
-          }
-
-          const editWsBtn = target.closest('[data-edit-ws]');
-          if (editWsBtn) {
-            const id = editWsBtn.getAttribute('data-edit-ws');
-            askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास को एडिट करना चाहते हैं?', () => {
-              loadWorkshopIntoForm(id);
-            });
-            return;
-          }
-
-          const wsPriceBtn = target.closest('[data-ws-price]');
-          if (wsPriceBtn) {
-            selectedPricingWsId = wsPriceBtn.getAttribute('data-ws-price') || 'global';
-            navigateTo('m-price');
-            return;
-          }
-
-          const delWsBtn = target.closest('[data-del-ws]');
-          if (delWsBtn) {
-            const id = delWsBtn.getAttribute('data-del-ws');
-            const regCount = getBookedCount(id);
-            if (regCount > 0) {
-              showToast(`⛔ इस वर्कशॉप में ${regCount} सदस्य रजिस्टर्ड हैं — सुरक्षा के लिए इसे सीधे डिलीट नहीं किया जा सकता!`, 5000);
-              return;
-            }
-            askConfirm('⚠️ क्या आप वाकई इस वर्कशॉप / मास्टर क्लास को डिलीट करना चाहते हैं?', () => {
-              db.workshops = db.workshops.filter(w => w.id !== id);
-              if (db.workshopPricing) delete db.workshopPricing[id];
-              saveDB();
-              renderAdminWorkshopsView();
-              flashScreen('delete');
-              showToast('वर्कशॉप हटाई गई।');
-            });
-            return;
-          }
-
-          const quickEnableFormCat = target.closest('#quickEnableWsCatBtn');
-          if (quickEnableFormCat) {
-            const catId = $('wsCategoryId')?.value || '';
-            const orgType = $('wsOrganizerType')?.value || 'Developer';
-            const cat = (db.categories || []).find(c => c.id === catId);
-            if (cat) {
-              cat.enabled = true;
-              if (orgType === 'Dealer') cat.allowDealer = true;
-              else cat.allowDeveloper = true;
-              saveDB();
-              renderAdminWorkshopsView();
-              flashScreen('edit');
-              showToast(`✔ "${cat.name}" कैटेगरी व आयोजक विकल्प ON हो गया!`);
-            }
-            return;
-          }
-
-          const enableWsCatBtn = target.closest('[data-enable-ws-cat]');
-          if (enableWsCatBtn) {
-            const wsId = enableWsCatBtn.getAttribute('data-enable-ws-cat');
-            const ws = getWorkshopById(wsId);
-            const cat = ws ? getWorkshopCategory(ws) : null;
-            if (ws && cat) {
-              cat.enabled = true;
-              if (ws.organizerType === 'Dealer') cat.allowDealer = true;
-              else cat.allowDeveloper = true;
-              lastSavedWsId = ws.id;
-              saveDB();
-              renderAdminWorkshopsView();
-              flashScreen('edit');
-              showToast(`✔ "${cat.name}" अब डैशबोर्ड व रजिस्ट्रेशन के लिए ON है!`);
-            }
-            return;
-          }
-
-          const editWsPriceBtn = target.closest('[data-edit-wsprice]');
-          if (editWsPriceBtn) {
-            selectedPricingWsId = editWsPriceBtn.getAttribute('data-edit-wsprice') || 'global';
-            renderAdminPricingView();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            return;
-          }
-
-          const delWsPriceBtn = target.closest('[data-del-wsprice]');
-          if (delWsPriceBtn) {
-            const wsId = delWsPriceBtn.getAttribute('data-del-wsprice');
-            const ws = getWorkshopById(wsId);
-            const items = getItemsList();
-            const curItem = getItemById(selectedPricingItemId);
-            askConfirm(`⚠️ क्या आप "${curItem.name}" के लिए वर्कशॉप "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग डिलीट करके ग्लोबल प्राइस लागू करना चाहते हैं?`, () => {
-              if (curItem.workshopPricing) delete curItem.workshopPricing[wsId];
-              if (curItem.id === items[0].id && db.workshopPricing) delete db.workshopPricing[wsId];
-              if (selectedPricingWsId === wsId) selectedPricingWsId = 'global';
-              saveDB();
-              renderAdminPricingView();
-              flashScreen('delete');
-              showToast('वर्कशॉप की कस्टम प्राइसिंग हटाई गई।');
-            });
-            return;
-          }
-
-          const editSaleBtn = target.closest('[data-edit-sale]');
-          if (editSaleBtn) {
-            const id = editSaleBtn.getAttribute('data-edit-sale');
-            askConfirm('क्या आप इस सॉफ्टवेयर सेल एंट्री को एडिट करना चाहते हैं?', () => {
-              loadSaleIntoForm(id);
-            });
-            return;
-          }
-
-          const delSaleBtn = target.closest('[data-del-sale]');
-          if (delSaleBtn) {
-            const id = delSaleBtn.getAttribute('data-del-sale');
-            askConfirm('⚠️ क्या आप वाकई इस सॉफ्टवेयर सेल एंट्री को डिलीट (रद्द) करना चाहते हैं? (क्लाइंट का रजिस्ट्रेशन सुरक्षित रहेगा)', () => {
-              const reg = (db.registrations || []).find(r => r.id === id);
-              if (reg) {
-                reg.purchased = false;
-                reg.finalAmount = 0;
-                reg.paidAmount = 0;
-                reg.balanceAmount = 0;
-                reg.payMode = '';
-                reg.utrNo = '';
-                reg.dealerId = '';
-                reg.commissionAmount = 0;
-                reg.licenseKey = '';
-                reg.allowInstallment = false;
-                reg.installmentSchedule = [];
-                if ($('editSaleRegId')?.value === id) resetDirectSaleForm();
-                else renderTxSaleView();
-                saveDB();
-                flashScreen('delete');
-                showToast('✔ सॉफ्टवेयर सेल एंट्री हटाई गई।');
-              }
-            });
-            return;
-          }
-
-          const editExpBtn = target.closest('[data-edit-expense]');
-          if (editExpBtn) {
-            const id = editExpBtn.getAttribute('data-edit-expense');
-            askConfirm('क्या आप इस खर्च एंट्री को एडिट करना चाहते हैं?', () => {
-              loadExpenseIntoForm(id);
-            });
-            return;
-          }
-
-          const delExpBtn = target.closest('[data-del-expense]');
-          if (delExpBtn) {
-            const id = delExpBtn.getAttribute('data-del-expense');
-            askConfirm('⚠️ क्या आप वाकई इस खर्च एंट्री को डिलीट करना चाहते हैं?', () => {
-              db.expenses = db.expenses.filter(ex => ex.id !== id);
-              if ($('editExpenseId')?.value === id) resetExpenseForm();
-              saveDB();
-              renderTxExpenseView();
-              flashScreen('delete');
-              showToast('खर्च एंट्री हटाई गई।');
-            });
-            return;
-          }
-
-          const editSpBtn = target.closest('[data-edit-staffpay]');
-          if (editSpBtn) {
-            const id = editSpBtn.getAttribute('data-edit-staffpay');
-            askConfirm('क्या आप इस स्टाफ पेमेंट एंट्री को एडिट करना चाहते हैं?', () => {
-              loadStaffPayIntoForm(id);
-            });
-            return;
-          }
-
-          const delSpBtn = target.closest('[data-del-staffpay]');
-          if (delSpBtn) {
-            const id = delSpBtn.getAttribute('data-del-staffpay');
-            askConfirm('⚠️ क्या आप वाकई इस स्टाफ पेमेंट एंट्री को डिलीट करना चाहते हैं?', () => {
-              db.staffPayments = (db.staffPayments || []).filter(sp => sp.id !== id);
-              if ($('editStaffPayId')?.value === id) resetStaffPayForm();
-              saveDB();
-              renderTxStaffView();
-              flashScreen('delete');
-              showToast('✔ स्टाफ पेमेंट एंट्री डिलीट हो गई।');
-            });
-            return;
-          }
-
-          const editLedBtn = target.closest('[data-edit-ledger]');
-          if (editLedBtn) {
-            const id = editLedBtn.getAttribute('data-edit-ledger');
-            askConfirm('क्या आप इस डीलर/प्रमोटर लेनदेन एंट्री को एडिट करना चाहते हैं?', () => {
-              loadLedgerIntoForm(id);
-            });
-            return;
-          }
-
-          const delLedBtn = target.closest('[data-del-ledger]');
-          if (delLedBtn) {
-            const id = delLedBtn.getAttribute('data-del-ledger');
-            askConfirm('⚠️ क्या आप वाकई इस डीलर/प्रमोटर लेनदेन एंट्री को डिलीट करना चाहते हैं?', () => {
-              db.ledger = (db.ledger || []).filter(l => l.id !== id);
-              if ($('editMoneyTxId')?.value === id) resetMoneyTxForm();
-              saveDB();
-              renderTxReceivedView();
-              flashScreen('delete');
-              showToast('✔ लेनदेन एंट्री सफलतापूर्वक डिलीट हो गई।');
-            });
-            return;
-          }
-
-          const editHeadBtn = target.closest('[data-edit-exphead]');
-          if (editHeadBtn) {
-            const id = editHeadBtn.getAttribute('data-edit-exphead');
-            askConfirm('क्या आप इस एक्सपेंस हेड को एडिट करना चाहते हैं?', () => {
-              loadExpHeadIntoForm(id);
-            });
-            return;
-          }
-
-          const delLinkedExpBtn = target.closest('[data-del-linked-expense]');
-          if (delLinkedExpBtn) {
-            const [expId, headId] = (delLinkedExpBtn.getAttribute('data-del-linked-expense') || '').split(':');
-            askConfirm('⚠️ क्या आप वाकई इस खर्च ट्रांजेक्शन को डिलीट करना चाहते हैं?', () => {
-              db.expenses = db.expenses.filter(ex => ex.id !== expId);
-              saveDB();
-              renderAdminExpHeadView(headId);
-              flashScreen('delete');
-              showToast('ट्रांजेक्शन एंट्री हटाई गई। अब आप शेष एंट्री जांचकर एक्सपेंस हेड डिलीट कर सकते हैं।');
-            });
-            return;
-          }
-
-          const delHeadBtn = target.closest('[data-del-exphead]');
-          if (delHeadBtn) {
-            const id = delHeadBtn.getAttribute('data-del-exphead');
-            const linked = db.expenses.filter(ex => ex.headId === id);
-            if (linked.length > 0) {
-              renderAdminExpHeadView(id);
-              showToast(`⛔ इसमें ${linked.length} ट्रांजेक्शन बचे हैं! पहले उन्हें नीचे से डिलीट करें।`, 4500);
-              return;
-            }
-            askConfirm('⚠️ क्या आप वाकई इस एक्सपेंस हेड को डिलीट करना चाहते हैं?', () => {
-              db.expenseHeads = db.expenseHeads.filter(h => h.id !== id);
-              saveDB();
-              renderAdminExpHeadView();
-              flashScreen('delete');
-              showToast('एक्सपेंस हेड डिलीट हो गया।');
-            });
-            return;
-          }
-
-          const editDlrBtn = target.closest('[data-edit-dealer]');
-          if (editDlrBtn) {
-            const id = editDlrBtn.getAttribute('data-edit-dealer');
-            askConfirm('क्या आप इस डीलर का विवरण एडिट करना चाहते हैं?', () => {
-              loadDealerIntoForm(id);
-            });
-            return;
-          }
-
-          const delDlrBtn = target.closest('[data-del-dealer]');
-          if (delDlrBtn) {
-            const id = delDlrBtn.getAttribute('data-del-dealer');
-            askConfirm('⚠️ क्या आप वाकई इस डीलर को डिलीट करना चाहते हैं?', () => {
-              db.dealers = db.dealers.filter(d => d.id !== id);
-              saveDB();
-              renderAdminDealersView();
-              flashScreen('delete');
-              showToast('डीलर डिलीट हो गया।');
-            });
-            return;
-          }
-
-          const editDevBtn = target.closest('[data-edit-dev]');
-          if (editDevBtn) {
-            const id = editDevBtn.getAttribute('data-edit-dev');
-            askConfirm('क्या आप इस डेवलपर का विवरण एडिट करना चाहते हैं?', () => {
-              loadDeveloperIntoForm(id);
-            });
-            return;
-          }
-
-          const delDevBtn = target.closest('[data-del-dev]');
-          if (delDevBtn) {
-            const id = delDevBtn.getAttribute('data-del-dev');
-            askConfirm('⚠️ क्या आप वाकई इस डेवलपर को डिलीट करना चाहते हैं?', () => {
-              db.developers = (db.developers || []).filter(d => d.id !== id);
-              if ($('editDevId')?.value === id) resetDeveloperForm();
-              saveDB();
-              renderAdminDevelopersView();
-              syncWorkshopOrganizerDealerUI(false);
-              flashScreen('delete');
-              showToast('डेवलपर डिलीट हो गया।');
-            });
-            return;
-          }
-
-          const editPrtBtn = target.closest('[data-edit-partner]');
-          if (editPrtBtn) {
-            const id = editPrtBtn.getAttribute('data-edit-partner');
-            askConfirm('क्या आप इस मैनेजर को एडिट करना चाहते हैं?', () => {
-              loadPartnerIntoForm(id);
-            });
-            return;
-          }
-
-          const delPrtBtn = target.closest('[data-del-partner]');
-          if (delPrtBtn) {
-            const id = delPrtBtn.getAttribute('data-del-partner');
-            askConfirm('⚠️ क्या आप वाकई इस मैनेजर को डिलीट करना चाहते हैं?', () => {
-              db.partners = db.partners.filter(p => p.id !== id);
-              saveDB();
-              renderAdminPartnersView();
-              flashScreen('delete');
-              showToast('मैनेजर हटाया गया।');
-            });
-            return;
-          }
-
-          const editStfBtn = target.closest('[data-edit-staff]');
-          if (editStfBtn) {
-            const id = editStfBtn.getAttribute('data-edit-staff');
-            askConfirm('क्या आप इस स्टाफ सदस्य को एडिट करना चाहते हैं?', () => {
-              loadStaffIntoForm(id);
-            });
-            return;
-          }
-
-          const delStfBtn = target.closest('[data-del-staff]');
-          if (delStfBtn) {
-            const id = delStfBtn.getAttribute('data-del-staff');
-            askConfirm('⚠️ क्या आप वाकई इस स्टाफ सदस्य को डिलीट करना चाहते हैं?', () => {
-              db.staff = db.staff.filter(s => s.id !== id);
-              saveDB();
-              renderAdminStaffView();
-              flashScreen('delete');
-              showToast('स्टाफ सदस्य डिलीट हो गया।');
-            });
-            return;
-          }
-
-          const editAdmBtn = target.closest('[data-edit-admin]');
-          if (editAdmBtn) {
-            const id = editAdmBtn.getAttribute('data-edit-admin');
-            askConfirm('क्या आप इस एडमिन यूज़र को एडिट करना चाहते हैं?', () => {
-              loadAdminIntoForm(id);
-            });
-            return;
-          }
-
-          const delAdmBtn = target.closest('[data-del-admin]');
-          if (delAdmBtn) {
-            const id = delAdmBtn.getAttribute('data-del-admin');
-            if (db.admins.length > 1) {
-              askConfirm('⚠️ क्या आप वाकई इस एडमिन अकाउंट को डिलीट करना चाहते हैं?', () => {
-                db.admins = db.admins.filter(a => a.id !== id);
-                refreshLocalAdminVerifiers();
-                saveDB();
-                renderAdminUsersView();
-                flashScreen('delete');
-                showToast('एडमिन अकाउंट हटाया गया।');
-              });
-            }
-            return;
-          }
-
-          const editMemBtn = target.closest('[data-edit-member]');
-          if (editMemBtn) {
-            loadMemberIntoForm(editMemBtn.getAttribute('data-edit-member'));
-            return;
-          }
-
-          const delMemBtn = target.closest('[data-del-member]');
-          if (delMemBtn) {
-            const mid = delMemBtn.getAttribute('data-del-member');
-            const m = (db.members || []).find(x => x.id === mid);
-            if (!m) return;
-            const mob = String(m.mobile || '').trim();
-            const linkedRegs = (db.registrations || []).filter(r => mob && String(r.mobile || '').trim() === mob);
-            if (linkedRegs.some(r => !!r.purchased)) {
-              showToast('🚫 इस पार्टी के नाम पर सॉफ्टवेयर सेल / पेमेंट दर्ज है, इसलिए इसे डिलीट नहीं किया जा सकता!', 4500);
-              return;
-            }
-            const msg = linkedRegs.length
-              ? `⚠️ इस पार्टी "${m.name}" (${mob}) के ${linkedRegs.length} वर्कशॉप रजिस्ट्रेशन भी जुड़े हैं।\nक्या आप वाकई इस पार्टी व इसके सभी अनपेड रजिस्ट्रेशन डिलीट करना चाहते हैं?`
-              : `⚠️ क्या आप वाकई पार्टी "${m.name}" (${mob}) को डिलीट करना चाहते हैं?`;
-            askConfirm(msg, () => {
-              db.members = (db.members || []).filter(x => x.id !== mid);
-              if (mob) {
-                db.registrations = (db.registrations || []).filter(r => String(r.mobile || '').trim() !== mob);
-              }
-              saveDB();
-              renderAdminMembersView();
-              flashScreen('delete');
-              showToast('पार्टी मास्टर से रिकॉर्ड हटाया गया।');
-            });
-            return;
-          }
-
-          const memKpiBtn = target.closest('[data-mem-kpi-filter]');
-          if (memKpiBtn) {
-            const val = memKpiBtn.getAttribute('data-mem-kpi-filter') || 'all';
-            if ($('memberFilterStatus')) $('memberFilterStatus').value = val;
-            renderAdminMembersView();
-            return;
-          }
-
-          const receiptBtn = target.closest('[data-download-receipt]');
-          if (receiptBtn) {
-            printOrOpenPaymentReceipt(receiptBtn.getAttribute('data-download-receipt'));
-            return;
-          }
-
-          const approveTbBtn = target.closest('[data-approve-tb]');
-          if (approveTbBtn) {
-            const tbId = approveTbBtn.getAttribute('data-approve-tb');
-            const tb = (db.tokenBookings || []).find(b => b.id === tbId);
-            const reg = tb ? (db.registrations || []).find(r => r.id === tb.regId || r.mobile === tb.mobile) : null;
-            if (!tb || !reg) return;
-            askConfirm(`क्या आप ${tb.name} का ${fmtMoney(tb.tokenAmount)} (${tb.payMode} UTR: ${tb.utrNo}) पेमेंट अप्रूव करना चाहते हैं?`, () => {
-              tb.status = (Number(tb.balanceAmount) || 0) === 0 ? 'Full Paid' : 'Token Paid';
-              if (tb.itemId) reg.itemId = tb.itemId;
-              if (tb.itemName) reg.itemName = tb.itemName;
-              reg.tokenPending = false;
-              reg.tokenPaid = true;
-              reg.tokenAmount = (Number(reg.tokenAmount) || 0) + (Number(tb.tokenAmount) || 0);
-              reg.tokenUtr = tb.utrNo || reg.tokenUtr;
-              reg.bookingRate = tb.appliedRate;
-              reg.purchased = true;
-              reg.finalAmount = tb.appliedRate;
-              reg.paidAmount = (Number(reg.paidAmount) || 0) + (Number(tb.tokenAmount) || 0);
-              reg.balanceAmount = Math.max(0, (Number(tb.appliedRate) || 0) - reg.paidAmount);
-              reg.allowInstallment = !!tb.allowInstallment;
-              reg.installmentCount = tb.installmentCount || 2;
-              reg.installmentDurationDays = tb.installmentDurationDays || 30;
-              reg.installmentSchedule = tb.installmentSchedule || [];
-              reg.payMode = tb.payMode || 'UPI';
-              if (!reg.licenseKey) {
-                reg.licenseKey = 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
-              }
-              db.ledger.push({
-                id: nextId('LED', db.ledger),
-                category: 'Booking Token',
-                partyId: reg.id,
-                partyName: `${tb.name} (${tb.mobile})`,
-                type: 'Received',
-                amount: Number(tb.tokenAmount) || 0,
-                date: getTodayIsoLocal(),
-                mode: tb.payMode || 'UPI',
-                note: `${tb.id} अप्रूव्ड · UTR: ${tb.utrNo || '-'}`
-              });
-              saveDB();
-              renderTxReceivedView();
-              flashScreen('save');
-              showToast(`✔ ${tb.id} अप्रूव हो गया और लाइसेंस की ${reg.licenseKey} जारी हो गई!`);
-            });
-            return;
-          }
-
-          const rejectTbBtn = target.closest('[data-reject-tb]');
-          if (rejectTbBtn) {
-            const tbId = rejectTbBtn.getAttribute('data-reject-tb');
-            const tb = (db.tokenBookings || []).find(b => b.id === tbId);
-            if (!tb) return;
-            askConfirm(`क्या आप पेंडिंग बुकिंग ${tb.id} (${tb.name}) को रिजेक्ट करना चाहते हैं?`, () => {
-              tb.status = 'Rejected';
-              const reg = (db.registrations || []).find(r => r.id === tb.regId || r.mobile === tb.mobile);
-              if (reg) reg.tokenPending = false;
-              saveDB();
-              renderTxReceivedView();
-              flashScreen('delete');
-              showToast(`बुकिंग ${tb.id} रिजेक्ट की गई।`);
-            });
-            return;
-          }
-
-          const csvBtn = target.closest('[data-export-csv]');
-          if (csvBtn) {
-            exportCsv(csvBtn.getAttribute('data-export-csv'));
-            return;
-          }
-
-          const xlsxBtn = target.closest('[data-export-excel]');
-          if (xlsxBtn) {
-            exportExcelScope(xlsxBtn.getAttribute('data-export-excel'));
-            return;
-          }
-
-          if (target.closest('[data-open-ws-offer-booknow]')) {
-            const st = getWorkshopDaySpecialOfferWindowStatus();
-            if (!st.active) {
-              openWsOfferInactiveModal();
-              return;
-            }
-            openBookNowModal(st.activeToday[0] ? st.activeToday[0].id : 'global');
-            return;
-          }
-
-          if (target.closest('[data-open-booknow]')) {
-            openBookNowModal(currentView === 'software' ? ($('swPricingWsSelect')?.value || 'global') : 'global');
-            return;
-          }
-
-          const collectInstBtn = target.closest('[data-collect-inst]');
-          if (collectInstBtn) {
-            const [regId, idxStr] = (collectInstBtn.getAttribute('data-collect-inst') || '').split(':');
-            const idx = Number(idxStr);
-            const reg = (db.registrations || []).find(r => r.id === regId);
-            const inst = reg && reg.installmentSchedule && reg.installmentSchedule[idx];
-            if (reg && inst && !inst.paid) {
-              askConfirm(`क्या आप ${reg.name} की ${inst.label} INSTALMENT (${fmtMoney(inst.amount)}) जमा करना चाहते हैं?`, () => {
-                inst.paid = true;
-                inst.paidDate = getTodayIsoLocal();
-                inst.payMode = 'UPI';
-                reg.paidAmount = (Number(reg.paidAmount) || 0) + (Number(inst.amount) || 0);
-                reg.balanceAmount = Math.max(0, (Number(reg.finalAmount) || 0) - reg.paidAmount);
-                db.ledger.push({
-                  id: nextId('LED', db.ledger),
-                  category: 'Client Installment',
-                  partyId: reg.id,
-                  partyName: reg.name + ' (' + reg.mobile + ')',
-                  type: 'Received',
-                  amount: Number(inst.amount) || 0,
-                  date: getTodayIsoLocal(),
-                  mode: 'UPI',
-                  note: `${inst.label} INSTALMENT प्राप्त`
-                });
-                saveDB();
-                renderTxReceivedView();
-                flashScreen('edit');
-                showToast(`✔ ${inst.label} किस्त (${fmtMoney(inst.amount)}) जमा हो गई।`);
-              });
-            }
-            return;
-          }
-
-          if (target.closest('[data-rep-retry-cloud]')) {
-            _repAutoPullAttempted = false;
-            pullFromFirestore(true, true);
-            return;
-          }
-
-          if (target.closest('[data-rep-load-default]')) {
-            const def = createDefaultData();
-            if (Array.isArray(def.workshops) && def.workshops.length) {
-              db.workshops = mergeCloudDocsById(db.workshops, def.workshops);
-            }
-            if (Array.isArray(def.registrations) && def.registrations.length) {
-              db.registrations = mergeCloudDocsById(db.registrations, def.registrations);
-            }
-            syncMembersFromRegistrations(db, true);
-            saveDB(db);
-            renderWorkshopReportView();
-            if (currentView === 'dashboard') renderDashboardView();
-            flashScreen('save');
-            showToast(`✔ डिफ़ॉल्ट वर्कशॉप डेटा (${(db.registrations || []).length} रजिस्ट्रेशन) लोड हो गया!`);
-            return;
-          }
-
-          if (target.closest('[data-dash-cloud-pull]')) {
-            pullFromFirestore(true, true);
-            return;
-          }
-
-          if (target.closest('[data-print]')) {
-            window.print();
-            return;
-          }
-
-          const openWsRepBtn = target.closest('[data-open-ws-report]');
-          if (openWsRepBtn) {
-            const parts = (openWsRepBtn.getAttribute('data-open-ws-report') || '').split(':');
-            openWorkshopReportFiltered(parts[0] || 'all', parts[1] || 'all', parts[2] || 'all');
-            return;
-          }
-
-          const kpiWrBtn = target.closest('[data-kpi-wrtab]');
-          if (kpiWrBtn) {
-            wrSubTab = kpiWrBtn.getAttribute('data-kpi-wrtab') || 'all';
-            renderWorkshopReportView();
-            return;
-          }
-
-          if (target.closest('#wsReportUnpurchasedBanner')) {
-            wrSubTab = wrSubTab === 'present_not_bought' ? 'all' : 'present_not_bought';
-            renderWorkshopReportView();
-            return;
-          }
-
-          const toggleRegularByMemberKey = (mk, curVal) => {
-            const nextVal = !curVal;
-            (db.registrations || []).forEach(r => {
-              if (getMemberKeyForReg(r) === mk) r.isRegularClient = nextVal;
-            });
-            (db.members || []).forEach(m => {
-              const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
-              if (mmk === mk) m.isRegularClient = nextVal;
+        return;
+      }
+
+      const delCatBtn = target.closest('[data-del-cat]');
+      if (delCatBtn) {
+        const id = delCatBtn.getAttribute('data-del-cat');
+        askConfirm('⚠️ क्या आप वाकई इस कैटेगरी को डिलीट करना चाहते हैं?', () => {
+          db.categories = (db.categories || []).filter(c => c.id !== id);
+          saveDB();
+          renderAdminCategoryView();
+          flashScreen('delete');
+          showToast('कैटेगरी हटाई गई।');
+        });
+        return;
+      }
+
+      const editWsBtn = target.closest('[data-edit-ws]');
+      if (editWsBtn) {
+        const id = editWsBtn.getAttribute('data-edit-ws');
+        askConfirm('क्या आप इस वर्कशॉप / मास्टर क्लास को एडिट करना चाहते हैं?', () => {
+          loadWorkshopIntoForm(id);
+        });
+        return;
+      }
+
+      const wsPriceBtn = target.closest('[data-ws-price]');
+      if (wsPriceBtn) {
+        selectedPricingWsId = wsPriceBtn.getAttribute('data-ws-price') || 'global';
+        navigateTo('m-price');
+        return;
+      }
+
+      const delWsBtn = target.closest('[data-del-ws]');
+      if (delWsBtn) {
+        const id = delWsBtn.getAttribute('data-del-ws');
+        const regCount = getBookedCount(id);
+        if (regCount > 0) {
+          showToast(`⛔ इस वर्कशॉप में ${regCount} सदस्य रजिस्टर्ड हैं — सुरक्षा के लिए इसे सीधे डिलीट नहीं किया जा सकता!`, 5000);
+          return;
+        }
+        askConfirm('⚠️ क्या आप वाकई इस वर्कशॉप / मास्टर क्लास को डिलीट करना चाहते हैं?', () => {
+          db.workshops = db.workshops.filter(w => w.id !== id);
+          if (db.workshopPricing) delete db.workshopPricing[id];
+          saveDB();
+          renderAdminWorkshopsView();
+          flashScreen('delete');
+          showToast('वर्कशॉप हटाई गई।');
+        });
+        return;
+      }
+
+      const quickEnableFormCat = target.closest('#quickEnableWsCatBtn');
+      if (quickEnableFormCat) {
+        const catId = $('wsCategoryId')?.value || '';
+        const orgType = $('wsOrganizerType')?.value || 'Developer';
+        const cat = (db.categories || []).find(c => c.id === catId);
+        if (cat) {
+          cat.enabled = true;
+          if (orgType === 'Dealer') cat.allowDealer = true;
+          else cat.allowDeveloper = true;
+          saveDB();
+          renderAdminWorkshopsView();
+          flashScreen('edit');
+          showToast(`✔ "${cat.name}" कैटेगरी व आयोजक विकल्प ON हो गया!`);
+        }
+        return;
+      }
+
+      const enableWsCatBtn = target.closest('[data-enable-ws-cat]');
+      if (enableWsCatBtn) {
+        const wsId = enableWsCatBtn.getAttribute('data-enable-ws-cat');
+        const ws = getWorkshopById(wsId);
+        const cat = ws ? getWorkshopCategory(ws) : null;
+        if (ws && cat) {
+          cat.enabled = true;
+          if (ws.organizerType === 'Dealer') cat.allowDealer = true;
+          else cat.allowDeveloper = true;
+          lastSavedWsId = ws.id;
+          saveDB();
+          renderAdminWorkshopsView();
+          flashScreen('edit');
+          showToast(`✔ "${cat.name}" अब डैशबोर्ड व रजिस्ट्रेशन के लिए ON है!`);
+        }
+        return;
+      }
+
+      const editWsPriceBtn = target.closest('[data-edit-wsprice]');
+      if (editWsPriceBtn) {
+        selectedPricingWsId = editWsPriceBtn.getAttribute('data-edit-wsprice') || 'global';
+        renderAdminPricingView();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      const delWsPriceBtn = target.closest('[data-del-wsprice]');
+      if (delWsPriceBtn) {
+        const wsId = delWsPriceBtn.getAttribute('data-del-wsprice');
+        const ws = getWorkshopById(wsId);
+        const items = getItemsList();
+        const curItem = getItemById(selectedPricingItemId);
+        askConfirm(`⚠️ क्या आप "${curItem.name}" के लिए वर्कशॉप "${ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId}" की कस्टम प्राइसिंग डिलीट करके ग्लोबल प्राइस लागू करना चाहते हैं?`, () => {
+          if (curItem.workshopPricing) delete curItem.workshopPricing[wsId];
+          if (curItem.id === items[0].id && db.workshopPricing) delete db.workshopPricing[wsId];
+          if (selectedPricingWsId === wsId) selectedPricingWsId = 'global';
+          saveDB();
+          renderAdminPricingView();
+          flashScreen('delete');
+          showToast('वर्कशॉप की कस्टम प्राइसिंग हटाई गई।');
+        });
+        return;
+      }
+
+      const editSaleBtn = target.closest('[data-edit-sale]');
+      if (editSaleBtn) {
+        const id = editSaleBtn.getAttribute('data-edit-sale');
+        askConfirm('क्या आप इस सॉफ्टवेयर सेल एंट्री को एडिट करना चाहते हैं?', () => {
+          loadSaleIntoForm(id);
+        });
+        return;
+      }
+
+      const delSaleBtn = target.closest('[data-del-sale]');
+      if (delSaleBtn) {
+        const id = delSaleBtn.getAttribute('data-del-sale');
+        askConfirm('⚠️ क्या आप वाकई इस सॉफ्टवेयर सेल एंट्री को डिलीट (रद्द) करना चाहते हैं? (क्लाइंट का रजिस्ट्रेशन सुरक्षित रहेगा)', () => {
+          const reg = (db.registrations || []).find(r => r.id === id);
+          if (reg) {
+            reg.purchased = false;
+            reg.finalAmount = 0;
+            reg.paidAmount = 0;
+            reg.balanceAmount = 0;
+            reg.payMode = '';
+            reg.utrNo = '';
+            reg.dealerId = '';
+            reg.commissionAmount = 0;
+            reg.licenseKey = '';
+            reg.allowInstallment = false;
+            reg.installmentSchedule = [];
+            if ($('editSaleRegId')?.value === id) resetDirectSaleForm();
+            else renderTxSaleView();
+            saveDB();
+            flashScreen('delete');
+            showToast('✔ सॉफ्टवेयर सेल एंट्री हटाई गई।');
+          }
+        });
+        return;
+      }
+
+      const editExpBtn = target.closest('[data-edit-expense]');
+      if (editExpBtn) {
+        const id = editExpBtn.getAttribute('data-edit-expense');
+        askConfirm('क्या आप इस खर्च एंट्री को एडिट करना चाहते हैं?', () => {
+          loadExpenseIntoForm(id);
+        });
+        return;
+      }
+
+      const delExpBtn = target.closest('[data-del-expense]');
+      if (delExpBtn) {
+        const id = delExpBtn.getAttribute('data-del-expense');
+        askConfirm('⚠️ क्या आप वाकई इस खर्च एंट्री को डिलीट करना चाहते हैं?', () => {
+          db.expenses = db.expenses.filter(ex => ex.id !== id);
+          if ($('editExpenseId')?.value === id) resetExpenseForm();
+          saveDB();
+          renderTxExpenseView();
+          flashScreen('delete');
+          showToast('खर्च एंट्री हटाई गई।');
+        });
+        return;
+      }
+
+      const editSpBtn = target.closest('[data-edit-staffpay]');
+      if (editSpBtn) {
+        const id = editSpBtn.getAttribute('data-edit-staffpay');
+        askConfirm('क्या आप इस स्टाफ पेमेंट एंट्री को एडिट करना चाहते हैं?', () => {
+          loadStaffPayIntoForm(id);
+        });
+        return;
+      }
+
+      const delSpBtn = target.closest('[data-del-staffpay]');
+      if (delSpBtn) {
+        const id = delSpBtn.getAttribute('data-del-staffpay');
+        askConfirm('⚠️ क्या आप वाकई इस स्टाफ पेमेंट एंट्री को डिलीट करना चाहते हैं?', () => {
+          db.staffPayments = (db.staffPayments || []).filter(sp => sp.id !== id);
+          if ($('editStaffPayId')?.value === id) resetStaffPayForm();
+          saveDB();
+          renderTxStaffView();
+          flashScreen('delete');
+          showToast('✔ स्टाफ पेमेंट एंट्री डिलीट हो गई।');
+        });
+        return;
+      }
+
+      const editLedBtn = target.closest('[data-edit-ledger]');
+      if (editLedBtn) {
+        const id = editLedBtn.getAttribute('data-edit-ledger');
+        askConfirm('क्या आप इस डीलर/प्रमोटर लेनदेन एंट्री को एडिट करना चाहते हैं?', () => {
+          loadLedgerIntoForm(id);
+        });
+        return;
+      }
+
+      const delLedBtn = target.closest('[data-del-ledger]');
+      if (delLedBtn) {
+        const id = delLedBtn.getAttribute('data-del-ledger');
+        askConfirm('⚠️ क्या आप वाकई इस डीलर/प्रमोटर लेनदेन एंट्री को डिलीट करना चाहते हैं?', () => {
+          db.ledger = (db.ledger || []).filter(l => l.id !== id);
+          if ($('editMoneyTxId')?.value === id) resetMoneyTxForm();
+          saveDB();
+          renderTxReceivedView();
+          flashScreen('delete');
+          showToast('✔ लेनदेन एंट्री सफलतापूर्वक डिलीट हो गई।');
+        });
+        return;
+      }
+
+      const editHeadBtn = target.closest('[data-edit-exphead]');
+      if (editHeadBtn) {
+        const id = editHeadBtn.getAttribute('data-edit-exphead');
+        askConfirm('क्या आप इस एक्सपेंस हेड को एडिट करना चाहते हैं?', () => {
+          loadExpHeadIntoForm(id);
+        });
+        return;
+      }
+
+      const delLinkedExpBtn = target.closest('[data-del-linked-expense]');
+      if (delLinkedExpBtn) {
+        const [expId, headId] = (delLinkedExpBtn.getAttribute('data-del-linked-expense') || '').split(':');
+        askConfirm('⚠️ क्या आप वाकई इस खर्च ट्रांजेक्शन को डिलीट करना चाहते हैं?', () => {
+          db.expenses = db.expenses.filter(ex => ex.id !== expId);
+          saveDB();
+          renderAdminExpHeadView(headId);
+          flashScreen('delete');
+          showToast('ट्रांजेक्शन एंट्री हटाई गई। अब आप शेष एंट्री जांचकर एक्सपेंस हेड डिलीट कर सकते हैं।');
+        });
+        return;
+      }
+
+      const delHeadBtn = target.closest('[data-del-exphead]');
+      if (delHeadBtn) {
+        const id = delHeadBtn.getAttribute('data-del-exphead');
+        const linked = db.expenses.filter(ex => ex.headId === id);
+        if (linked.length > 0) {
+          renderAdminExpHeadView(id);
+          showToast(`⛔ इसमें ${linked.length} ट्रांजेक्शन बचे हैं! पहले उन्हें नीचे से डिलीट करें।`, 4500);
+          return;
+        }
+        askConfirm('⚠️ क्या आप वाकई इस एक्सपेंस हेड को डिलीट करना चाहते हैं?', () => {
+          db.expenseHeads = db.expenseHeads.filter(h => h.id !== id);
+          saveDB();
+          renderAdminExpHeadView();
+          flashScreen('delete');
+          showToast('एक्सपेंस हेड डिलीट हो गया।');
+        });
+        return;
+      }
+
+      const editDlrBtn = target.closest('[data-edit-dealer]');
+      if (editDlrBtn) {
+        const id = editDlrBtn.getAttribute('data-edit-dealer');
+        askConfirm('क्या आप इस डीलर का विवरण एडिट करना चाहते हैं?', () => {
+          loadDealerIntoForm(id);
+        });
+        return;
+      }
+
+      const delDlrBtn = target.closest('[data-del-dealer]');
+      if (delDlrBtn) {
+        const id = delDlrBtn.getAttribute('data-del-dealer');
+        askConfirm('⚠️ क्या आप वाकई इस डीलर को डिलीट करना चाहते हैं?', () => {
+          db.dealers = db.dealers.filter(d => d.id !== id);
+          saveDB();
+          renderAdminDealersView();
+          flashScreen('delete');
+          showToast('डीलर डिलीट हो गया।');
+        });
+        return;
+      }
+
+      const editDevBtn = target.closest('[data-edit-dev]');
+      if (editDevBtn) {
+        const id = editDevBtn.getAttribute('data-edit-dev');
+        askConfirm('क्या आप इस डेवलपर का विवरण एडिट करना चाहते हैं?', () => {
+          loadDeveloperIntoForm(id);
+        });
+        return;
+      }
+
+      const delDevBtn = target.closest('[data-del-dev]');
+      if (delDevBtn) {
+        const id = delDevBtn.getAttribute('data-del-dev');
+        askConfirm('⚠️ क्या आप वाकई इस डेवलपर को डिलीट करना चाहते हैं?', () => {
+          db.developers = (db.developers || []).filter(d => d.id !== id);
+          if ($('editDevId')?.value === id) resetDeveloperForm();
+          saveDB();
+          renderAdminDevelopersView();
+          syncWorkshopOrganizerDealerUI(false);
+          flashScreen('delete');
+          showToast('डेवलपर डिलीट हो गया।');
+        });
+        return;
+      }
+
+      const editPrtBtn = target.closest('[data-edit-partner]');
+      if (editPrtBtn) {
+        const id = editPrtBtn.getAttribute('data-edit-partner');
+        askConfirm('क्या आप इस मैनेजर को एडिट करना चाहते हैं?', () => {
+          loadPartnerIntoForm(id);
+        });
+        return;
+      }
+
+      const delPrtBtn = target.closest('[data-del-partner]');
+      if (delPrtBtn) {
+        const id = delPrtBtn.getAttribute('data-del-partner');
+        askConfirm('⚠️ क्या आप वाकई इस मैनेजर को डिलीट करना चाहते हैं?', () => {
+          db.partners = db.partners.filter(p => p.id !== id);
+          saveDB();
+          renderAdminPartnersView();
+          flashScreen('delete');
+          showToast('मैनेजर हटाया गया।');
+        });
+        return;
+      }
+
+      const editStfBtn = target.closest('[data-edit-staff]');
+      if (editStfBtn) {
+        const id = editStfBtn.getAttribute('data-edit-staff');
+        askConfirm('क्या आप इस स्टाफ सदस्य को एडिट करना चाहते हैं?', () => {
+          loadStaffIntoForm(id);
+        });
+        return;
+      }
+
+      const delStfBtn = target.closest('[data-del-staff]');
+      if (delStfBtn) {
+        const id = delStfBtn.getAttribute('data-del-staff');
+        askConfirm('⚠️ क्या आप वाकई इस स्टाफ सदस्य को डिलीट करना चाहते हैं?', () => {
+          db.staff = db.staff.filter(s => s.id !== id);
+          saveDB();
+          renderAdminStaffView();
+          flashScreen('delete');
+          showToast('स्टाफ सदस्य डिलीट हो गया।');
+        });
+        return;
+      }
+
+      const editAdmBtn = target.closest('[data-edit-admin]');
+      if (editAdmBtn) {
+        const id = editAdmBtn.getAttribute('data-edit-admin');
+        askConfirm('क्या आप इस एडमिन यूज़र को एडिट करना चाहते हैं?', () => {
+          loadAdminIntoForm(id);
+        });
+        return;
+      }
+
+      const delAdmBtn = target.closest('[data-del-admin]');
+      if (delAdmBtn) {
+        const id = delAdmBtn.getAttribute('data-del-admin');
+        if (db.admins.length > 1) {
+          askConfirm('⚠️ क्या आप वाकई इस एडमिन अकाउंट को डिलीट करना चाहते हैं?', () => {
+            db.admins = db.admins.filter(a => a.id !== id);
+            refreshLocalAdminVerifiers();
+            saveDB();
+            renderAdminUsersView();
+            flashScreen('delete');
+            showToast('एडमिन अकाउंट हटाया गया।');
+          });
+        }
+        return;
+      }
+
+      const editMemBtn = target.closest('[data-edit-member]');
+      if (editMemBtn) {
+        loadMemberIntoForm(editMemBtn.getAttribute('data-edit-member'));
+        return;
+      }
+
+      const delMemBtn = target.closest('[data-del-member]');
+      if (delMemBtn) {
+        const mid = delMemBtn.getAttribute('data-del-member');
+        const m = (db.members || []).find(x => x.id === mid);
+        if (!m) return;
+        const mob = String(m.mobile || '').trim();
+        const linkedRegs = (db.registrations || []).filter(r => mob && String(r.mobile || '').trim() === mob);
+        if (linkedRegs.some(r => !!r.purchased)) {
+          showToast('🚫 इस पार्टी के नाम पर सॉफ्टवेयर सेल / पेमेंट दर्ज है, इसलिए इसे डिलीट नहीं किया जा सकता!', 4500);
+          return;
+        }
+        const msg = linkedRegs.length
+          ? `⚠️ इस पार्टी "${m.name}" (${mob}) के ${linkedRegs.length} वर्कशॉप रजिस्ट्रेशन भी जुड़े हैं।\nक्या आप वाकई इस पार्टी व इसके सभी अनपेड रजिस्ट्रेशन डिलीट करना चाहते हैं?`
+          : `⚠️ क्या आप वाकई पार्टी "${m.name}" (${mob}) को डिलीट करना चाहते हैं?`;
+        askConfirm(msg, () => {
+          db.members = (db.members || []).filter(x => x.id !== mid);
+          if (mob) {
+            db.registrations = (db.registrations || []).filter(r => String(r.mobile || '').trim() !== mob);
+          }
+          saveDB();
+          renderAdminMembersView();
+          flashScreen('delete');
+          showToast('पार्टी मास्टर से रिकॉर्ड हटाया गया।');
+        });
+        return;
+      }
+
+      const memKpiBtn = target.closest('[data-mem-kpi-filter]');
+      if (memKpiBtn) {
+        const val = memKpiBtn.getAttribute('data-mem-kpi-filter') || 'all';
+        if ($('memberFilterStatus')) $('memberFilterStatus').value = val;
+        renderAdminMembersView();
+        return;
+      }
+
+      const receiptBtn = target.closest('[data-download-receipt]');
+      if (receiptBtn) {
+        printOrOpenPaymentReceipt(receiptBtn.getAttribute('data-download-receipt'));
+        return;
+      }
+
+      const approveTbBtn = target.closest('[data-approve-tb]');
+      if (approveTbBtn) {
+        const tbId = approveTbBtn.getAttribute('data-approve-tb');
+        const tb = (db.tokenBookings || []).find(b => b.id === tbId);
+        const reg = tb ? (db.registrations || []).find(r => r.id === tb.regId || r.mobile === tb.mobile) : null;
+        if (!tb || !reg) return;
+        askConfirm(`क्या आप ${tb.name} का ${fmtMoney(tb.tokenAmount)} (${tb.payMode} UTR: ${tb.utrNo}) पेमेंट अप्रूव करना चाहते हैं?`, () => {
+          tb.status = (Number(tb.balanceAmount) || 0) === 0 ? 'Full Paid' : 'Token Paid';
+          if (tb.itemId) reg.itemId = tb.itemId;
+          if (tb.itemName) reg.itemName = tb.itemName;
+          reg.tokenPending = false;
+          reg.tokenPaid = true;
+          reg.tokenAmount = (Number(reg.tokenAmount) || 0) + (Number(tb.tokenAmount) || 0);
+          reg.tokenUtr = tb.utrNo || reg.tokenUtr;
+          reg.bookingRate = tb.appliedRate;
+          reg.purchased = true;
+          reg.finalAmount = tb.appliedRate;
+          reg.paidAmount = (Number(reg.paidAmount) || 0) + (Number(tb.tokenAmount) || 0);
+          reg.balanceAmount = Math.max(0, (Number(tb.appliedRate) || 0) - reg.paidAmount);
+          reg.allowInstallment = !!tb.allowInstallment;
+          reg.installmentCount = tb.installmentCount || 2;
+          reg.installmentDurationDays = tb.installmentDurationDays || 30;
+          reg.installmentSchedule = tb.installmentSchedule || [];
+          reg.payMode = tb.payMode || 'UPI';
+          if (!reg.licenseKey) {
+            reg.licenseKey = 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
+          }
+          db.ledger.push({
+            id: nextId('LED', db.ledger),
+            category: 'Booking Token',
+            partyId: reg.id,
+            partyName: `${tb.name} (${tb.mobile})`,
+            type: 'Received',
+            amount: Number(tb.tokenAmount) || 0,
+            date: getTodayIsoLocal(),
+            mode: tb.payMode || 'UPI',
+            note: `${tb.id} अप्रूव्ड · UTR: ${tb.utrNo || '-'}`
+          });
+          saveDB();
+          renderTxReceivedView();
+          flashScreen('save');
+          showToast(`✔ ${tb.id} अप्रूव हो गया और लाइसेंस की ${reg.licenseKey} जारी हो गई!`);
+        });
+        return;
+      }
+
+      const rejectTbBtn = target.closest('[data-reject-tb]');
+      if (rejectTbBtn) {
+        const tbId = rejectTbBtn.getAttribute('data-reject-tb');
+        const tb = (db.tokenBookings || []).find(b => b.id === tbId);
+        if (!tb) return;
+        askConfirm(`क्या आप पेंडिंग बुकिंग ${tb.id} (${tb.name}) को रिजेक्ट करना चाहते हैं?`, () => {
+          tb.status = 'Rejected';
+          const reg = (db.registrations || []).find(r => r.id === tb.regId || r.mobile === tb.mobile);
+          if (reg) reg.tokenPending = false;
+          saveDB();
+          renderTxReceivedView();
+          flashScreen('delete');
+          showToast(`बुकिंग ${tb.id} रिजेक्ट की गई।`);
+        });
+        return;
+      }
+
+      const csvBtn = target.closest('[data-export-csv]');
+      if (csvBtn) {
+        exportCsv(csvBtn.getAttribute('data-export-csv'));
+        return;
+      }
+
+      const xlsxBtn = target.closest('[data-export-excel]');
+      if (xlsxBtn) {
+        exportExcelScope(xlsxBtn.getAttribute('data-export-excel'));
+        return;
+      }
+
+      if (target.closest('[data-open-ws-offer-booknow]')) {
+        const st = getWorkshopDaySpecialOfferWindowStatus();
+        if (!st.active) {
+          openWsOfferInactiveModal();
+          return;
+        }
+        openBookNowModal(st.activeToday[0] ? st.activeToday[0].id : 'global');
+        return;
+      }
+
+      if (target.closest('[data-open-booknow]')) {
+        openBookNowModal(currentView === 'software' ? ($('swPricingWsSelect')?.value || 'global') : 'global');
+        return;
+      }
+
+      const collectInstBtn = target.closest('[data-collect-inst]');
+      if (collectInstBtn) {
+        const [regId, idxStr] = (collectInstBtn.getAttribute('data-collect-inst') || '').split(':');
+        const idx = Number(idxStr);
+        const reg = (db.registrations || []).find(r => r.id === regId);
+        const inst = reg && reg.installmentSchedule && reg.installmentSchedule[idx];
+        if (reg && inst && !inst.paid) {
+          askConfirm(`क्या आप ${reg.name} की ${inst.label} INSTALMENT (${fmtMoney(inst.amount)}) जमा करना चाहते हैं?`, () => {
+            inst.paid = true;
+            inst.paidDate = getTodayIsoLocal();
+            inst.payMode = 'UPI';
+            reg.paidAmount = (Number(reg.paidAmount) || 0) + (Number(inst.amount) || 0);
+            reg.balanceAmount = Math.max(0, (Number(reg.finalAmount) || 0) - reg.paidAmount);
+            db.ledger.push({
+              id: nextId('LED', db.ledger),
+              category: 'Client Installment',
+              partyId: reg.id,
+              partyName: reg.name + ' (' + reg.mobile + ')',
+              type: 'Received',
+              amount: Number(inst.amount) || 0,
+              date: getTodayIsoLocal(),
+              mode: 'UPI',
+              note: `${inst.label} INSTALMENT प्राप्त`
             });
             saveDB();
-            if (currentView === 'r-workshop') renderWorkshopReportView();
-            if (currentView === 'm-member') renderAdminMembersView();
+            renderTxReceivedView();
             flashScreen('edit');
-            showToast(nextVal ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।');
-          };
-
-          const memRegClientBtn = target.closest('[data-toggle-member-regular]');
-          if (memRegClientBtn) {
-            const mid = memRegClientBtn.getAttribute('data-toggle-member-regular');
-            const mem = (db.members || []).find(m => m.id === mid);
-            if (mem) {
-              const mk = String(mem.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(mem.id || ''));
-              const cur = !!(mem.isRegularClient || (db.registrations || []).some(r => getMemberKeyForReg(r) === mk && r.isRegularClient));
-              toggleRegularByMemberKey(mk, cur);
-            }
-            return;
-          }
-
-          const aiPurchBtn = target.closest('[data-toggle-ai-purchase]');
-          if (aiPurchBtn) {
-            const rid = aiPurchBtn.getAttribute('data-toggle-ai-purchase');
-            const reg = (db.registrations || []).find(r => r.id === rid);
-            if (reg) {
-              reg.purchased = !reg.purchased;
-              reg.updatedAt = new Date().toISOString();
-              selectedWorkshopRepRegId = reg.id;
-              saveDB();
-              renderWorkshopReportView();
-              if (currentView === 'm-member') renderAdminMembersView();
-              flashScreen('edit');
-              showToast(reg.purchased ? '✔ AI POWER PURCHASE चिह्नित किया गया!' : 'AI POWER PURCHASE हटाया गया।');
-            }
-            return;
-          }
-
-          const regClientBtn = target.closest('[data-toggle-regular-client]');
-          if (regClientBtn) {
-            const rid = regClientBtn.getAttribute('data-toggle-regular-client');
-            const reg = (db.registrations || []).find(r => r.id === rid);
-            if (reg) {
-              const mk = getMemberKeyForReg(reg);
-              selectedWorkshopRepRegId = reg.id;
-              toggleRegularByMemberKey(mk, isRegularClientRecord(reg, getMembersByMobMap()));
-            }
-            return;
-          }
-
-          const wsRepRow = target.closest('tr[data-wsrep-select]');
-          if (wsRepRow && !target.closest('button, a, input, select')) {
-            const rid = wsRepRow.getAttribute('data-wsrep-select') || '';
-            if (rid) {
-              selectedWorkshopRepRegId = rid;
-              document.querySelectorAll('#wsReportBody tr[data-wsrep-select]').forEach(tr => {
-                tr.classList.toggle('is-selected-row', tr.getAttribute('data-wsrep-select') === rid);
-              });
-              const selReg = (db.registrations || []).find(r => r.id === rid) || null;
-              renderWorkshopReportDetailStrip(selReg, getMembersByMobMap());
-            }
-            return;
-          }
-
-          const swInstBtn = target.closest('[data-toggle-sw-install]');
-          if (swInstBtn) {
-            const rid = swInstBtn.getAttribute('data-toggle-sw-install');
-            const reg = (db.registrations || []).find(r => r.id === rid);
-            if (reg) {
-              reg.softwareInstalled = !reg.softwareInstalled;
-              saveDB();
-              if (currentView === 'r-workshop') renderWorkshopReportView();
-              if (currentView === 'r-followup') renderFollowupReportView();
-              flashScreen('edit');
-              showToast('✔ सॉफ्टवेयर इंस्टॉल स्टेटस अपडेट हो गया: ' + (reg.softwareInstalled ? 'Yes (Installed)' : 'NO'));
-            }
-            return;
-          }
-
-          const openRepeatBtn = target.closest('[data-open-repeat]');
-          if (openRepeatBtn) {
-            openRescheduleModal(openRepeatBtn.getAttribute('data-open-repeat'), 'repeat');
-            return;
-          }
-
-          const openFuBtn = target.closest('[data-open-followup]');
-          if (openFuBtn) {
-            selectedFollowupMemberKey = openFuBtn.getAttribute('data-open-followup') || '';
-            navigateTo('r-followup');
-            return;
-          }
-
-          const selFuBtn = target.closest('[data-select-fu-member]');
-          if (selFuBtn) {
-            selectedFollowupMemberKey = selFuBtn.getAttribute('data-select-fu-member') || '';
-            renderFollowupReportView();
-            $('followupDetailPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            return;
-          }
-
-          const delFuBtn = target.closest('[data-del-followup]');
-          if (delFuBtn) {
-            const fid = delFuBtn.getAttribute('data-del-followup');
-            askConfirm('क्या आप यह फॉलोअप लॉग हटाना चाहते हैं?', () => {
-              db.followups = (db.followups || []).filter(f => f.id !== fid);
-              saveDB();
-              renderFollowupReportView();
-              flashScreen('delete');
-              showToast('फ़ॉलोअप रिकॉर्ड हटाया गया।');
-            });
-            return;
-          }
-        });
-
-        // Duplicate Mobile Popup Actions
-        $('dupForgotBtn')?.addEventListener('click', () => {
-          const mob = ($('dupMobileNumText')?.textContent || $('regMobile')?.value || '').replace(/\D/g, '');
-          const resBox = $('dupForgotResultBox');
-          if (!resBox) return;
-          const reg = findRegByMobile(mob);
-          const email = reg && reg.email ? String(reg.email).trim() : '';
-
-          logSupportOrForgotMessage({
-            name: (reg && reg.name) || 'रजिस्टर्ड सदस्य',
-            mobile: mob,
-            city: (reg && (reg.clientCity || reg.city)) || '-',
-            email,
-            userId: (reg && reg.userId) || mob,
-            type: 'पासवर्ड सहायता (Forgot PIN)',
-            channel: 'Duplicate Check Popup',
-            message: email
-              ? `रजिस्टर्ड ईमेल (${maskEmail(email)}) पर फॉरगेट पासवर्ड अनुरोध`
-              : `मोबाइल ${mob} रजिस्टर्ड है लेकिन ईमेल दर्ज नहीं — पासवर्ड सहायता अनुरोध`
+            showToast(`✔ ${inst.label} किस्त (${fmtMoney(inst.amount)}) जमा हो गई।`);
           });
+        }
+        return;
+      }
 
-          resBox.classList.remove('hidden');
-          if (email) {
+      if (target.closest('[data-rep-retry-cloud]')) {
+        _repAutoPullAttempted = false;
+        pullFromFirestore(true, true);
+        return;
+      }
+
+      if (target.closest('[data-rep-load-default]')) {
+        const def = createDefaultData();
+        if (Array.isArray(def.workshops) && def.workshops.length) {
+          db.workshops = mergeCloudDocsById(db.workshops, def.workshops);
+        }
+        if (Array.isArray(def.registrations) && def.registrations.length) {
+          db.registrations = mergeCloudDocsById(db.registrations, def.registrations);
+        }
+        syncMembersFromRegistrations(db, true);
+        saveDB(db);
+        renderWorkshopReportView();
+        if (currentView === 'dashboard') renderDashboardView();
+        flashScreen('save');
+        showToast(`✔ डिफ़ॉल्ट वर्कशॉप डेटा (${(db.registrations || []).length} रजिस्ट्रेशन) लोड हो गया!`);
+        return;
+      }
+
+      if (target.closest('[data-dash-cloud-pull]')) {
+        pullFromFirestore(true, true);
+        return;
+      }
+
+      if (target.closest('[data-print]')) {
+        window.print();
+        return;
+      }
+
+      const openWsRepBtn = target.closest('[data-open-ws-report]');
+      if (openWsRepBtn) {
+        const parts = (openWsRepBtn.getAttribute('data-open-ws-report') || '').split(':');
+        openWorkshopReportFiltered(parts[0] || 'all', parts[1] || 'all', parts[2] || 'all');
+        return;
+      }
+
+      const kpiWrBtn = target.closest('[data-kpi-wrtab]');
+      if (kpiWrBtn) {
+        wrSubTab = kpiWrBtn.getAttribute('data-kpi-wrtab') || 'all';
+        renderWorkshopReportView();
+        return;
+      }
+
+      if (target.closest('#wsReportUnpurchasedBanner')) {
+        wrSubTab = wrSubTab === 'present_not_bought' ? 'all' : 'present_not_bought';
+        renderWorkshopReportView();
+        return;
+      }
+
+      const toggleRegularByMemberKey = (mk, curVal) => {
+        const nextVal = !curVal;
+        (db.registrations || []).forEach(r => {
+          if (getMemberKeyForReg(r) === mk) r.isRegularClient = nextVal;
+        });
+        (db.members || []).forEach(m => {
+          const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
+          if (mmk === mk) m.isRegularClient = nextVal;
+        });
+        saveDB();
+        if (currentView === 'r-workshop') renderWorkshopReportView();
+        if (currentView === 'm-member') renderAdminMembersView();
+        flashScreen('edit');
+        showToast(nextVal ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।');
+      };
+
+      const memRegClientBtn = target.closest('[data-toggle-member-regular]');
+      if (memRegClientBtn) {
+        const mid = memRegClientBtn.getAttribute('data-toggle-member-regular');
+        const mem = (db.members || []).find(m => m.id === mid);
+        if (mem) {
+          const mk = String(mem.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(mem.id || ''));
+          const cur = !!(mem.isRegularClient || (db.registrations || []).some(r => getMemberKeyForReg(r) === mk && r.isRegularClient));
+          toggleRegularByMemberKey(mk, cur);
+        }
+        return;
+      }
+
+      const aiPurchBtn = target.closest('[data-toggle-ai-purchase]');
+      if (aiPurchBtn) {
+        const rid = aiPurchBtn.getAttribute('data-toggle-ai-purchase');
+        const reg = (db.registrations || []).find(r => r.id === rid);
+        if (reg) {
+          reg.purchased = !reg.purchased;
+          reg.updatedAt = new Date().toISOString();
+          selectedWorkshopRepRegId = reg.id;
+          saveDB();
+          renderWorkshopReportView();
+          if (currentView === 'm-member') renderAdminMembersView();
+          flashScreen('edit');
+          showToast(reg.purchased ? '✔ AI POWER PURCHASE चिह्नित किया गया!' : 'AI POWER PURCHASE हटाया गया।');
+        }
+        return;
+      }
+
+      const regClientBtn = target.closest('[data-toggle-regular-client]');
+      if (regClientBtn) {
+        const rid = regClientBtn.getAttribute('data-toggle-regular-client');
+        const reg = (db.registrations || []).find(r => r.id === rid);
+        if (reg) {
+          const mk = getMemberKeyForReg(reg);
+          selectedWorkshopRepRegId = reg.id;
+          toggleRegularByMemberKey(mk, isRegularClientRecord(reg, getMembersByMobMap()));
+        }
+        return;
+      }
+
+      const wsRepRow = target.closest('tr[data-wsrep-select]');
+      if (wsRepRow && !target.closest('button, a, input, select')) {
+        const rid = wsRepRow.getAttribute('data-wsrep-select') || '';
+        if (rid) {
+          selectedWorkshopRepRegId = rid;
+          document.querySelectorAll('#wsReportBody tr[data-wsrep-select]').forEach(tr => {
+            tr.classList.toggle('is-selected-row', tr.getAttribute('data-wsrep-select') === rid);
+          });
+          const selReg = (db.registrations || []).find(r => r.id === rid) || null;
+          renderWorkshopReportDetailStrip(selReg, getMembersByMobMap());
+        }
+        return;
+      }
+
+      const swInstBtn = target.closest('[data-toggle-sw-install]');
+      if (swInstBtn) {
+        const rid = swInstBtn.getAttribute('data-toggle-sw-install');
+        const reg = (db.registrations || []).find(r => r.id === rid);
+        if (reg) {
+          reg.softwareInstalled = !reg.softwareInstalled;
+          saveDB();
+          if (currentView === 'r-workshop') renderWorkshopReportView();
+          if (currentView === 'r-followup') renderFollowupReportView();
+          flashScreen('edit');
+          showToast('✔ सॉफ्टवेयर इंस्टॉल स्टेटस अपडेट हो गया: ' + (reg.softwareInstalled ? 'Yes (Installed)' : 'NO'));
+        }
+        return;
+      }
+
+      const openRepeatBtn = target.closest('[data-open-repeat]');
+      if (openRepeatBtn) {
+        openRescheduleModal(openRepeatBtn.getAttribute('data-open-repeat'), 'repeat');
+        return;
+      }
+
+      const openFuBtn = target.closest('[data-open-followup]');
+      if (openFuBtn) {
+        selectedFollowupMemberKey = openFuBtn.getAttribute('data-open-followup') || '';
+        navigateTo('r-followup');
+        return;
+      }
+
+      const selFuBtn = target.closest('[data-select-fu-member]');
+      if (selFuBtn) {
+        selectedFollowupMemberKey = selFuBtn.getAttribute('data-select-fu-member') || '';
+        renderFollowupReportView();
+        $('followupDetailPanel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+
+      if (target.closest('[data-fu-voice-btn]')) {
+        toggleFollowupVoiceDictation();
+        return;
+      }
+
+      const delFuBtn = target.closest('[data-del-followup]');
+      if (delFuBtn) {
+        const fid = delFuBtn.getAttribute('data-del-followup');
+        askConfirm('क्या आप यह फॉलोअप लॉग हटाना चाहते हैं?', () => {
+          db.followups = (db.followups || []).filter(f => f.id !== fid);
+          saveDB();
+          renderFollowupReportView();
+          flashScreen('delete');
+          showToast('फ़ॉलोअप रिकॉर्ड हटाया गया।');
+        });
+        return;
+      }
+    });
+
+    // Duplicate Mobile Popup Actions
+    $('dupForgotBtn')?.addEventListener('click', () => {
+      const mob = ($('dupMobileNumText')?.textContent || $('regMobile')?.value || '').replace(/\D/g, '');
+      const resBox = $('dupForgotResultBox');
+      if (!resBox) return;
+      const reg = findRegByMobile(mob);
+      const email = reg && reg.email ? String(reg.email).trim() : '';
+
+      logSupportOrForgotMessage({
+        name: (reg && reg.name) || 'रजिस्टर्ड सदस्य',
+        mobile: mob,
+        city: (reg && (reg.clientCity || reg.city)) || '-',
+        email,
+        userId: (reg && reg.userId) || mob,
+        type: 'पासवर्ड सहायता (Forgot PIN)',
+        channel: 'Duplicate Check Popup',
+        message: email
+          ? `रजिस्टर्ड ईमेल (${maskEmail(email)}) पर फॉरगेट पासवर्ड अनुरोध`
+          : `मोबाइल ${mob} रजिस्टर्ड है लेकिन ईमेल दर्ज नहीं — पासवर्ड सहायता अनुरोध`
+      });
+
+      resBox.classList.remove('hidden');
+      if (email) {
+        resBox.className = 'bn-alert-attended mt-12';
+        resBox.innerHTML =
+          `⏳ <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) पर पासवर्ड भेजा जा रहा है...</strong>`;
+        sendAppsScriptEmail({
+          type: 'forgot',
+          email,
+          name: reg.name,
+          userId: reg.userId || reg.mobile,
+          pin: reg.pin,
+          companyName: db.settings.companySupportName
+        }).then(mailRes => {
+          if (mailRes && mailRes.sent) {
             resBox.className = 'bn-alert-attended mt-12';
             resBox.innerHTML =
-              `⏳ <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) पर पासवर्ड भेजा जा रहा है...</strong>`;
-            sendAppsScriptEmail({
-              type: 'forgot',
-              email,
-              name: reg.name,
-              userId: reg.userId || reg.mobile,
-              pin: reg.pin,
-              companyName: db.settings.companySupportName
-            }).then(mailRes => {
-              if (mailRes && mailRes.sent) {
-                resBox.className = 'bn-alert-attended mt-12';
-                resBox.innerHTML =
-                  `📧 <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) में आपका पासवर्ड भेज दिया गया है।</strong><br>` +
-                  `<span class="muted-note" style="color:#166534;">कृपया अपना ईमेल इनबॉक्स / स्पैम फ़ोल्डर जांचें या पासवर्ड मिलने पर लॉगिन करें।</span>`;
-              } else {
-                resBox.className = 'bn-alert-absent mt-12';
-                resBox.innerHTML =
-                  `⚠️ <strong>ईमेल तुरंत नहीं जा सका (${esc((mailRes && mailRes.reason) || 'त्रुटि')})</strong> — आपका पासवर्ड अनुरोध एडमिन डैशबोर्ड पर दर्ज हो गया है, कृपया नीचे WhatsApp से संपर्क करें।`;
-              }
-            });
+              `📧 <strong>आपके रजिस्टर्ड ईमेल आईडी (${esc(maskEmail(email))}) में आपका पासवर्ड भेज दिया गया है।</strong><br>` +
+              `<span class="muted-note" style="color:#166534;">कृपया अपना ईमेल इनबॉक्स / स्पैम फ़ोल्डर जांचें या पासवर्ड मिलने पर लॉगिन करें।</span>`;
           } else {
-            const supportName = (db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM';
-            const waNo = (db.settings && db.settings.whatsappNumber) || '919111999801';
-            const waTextLines = [
-              'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
-              'नाम: ' + ((reg && reg.name) || '-'),
-              'मोबाइल नंबर: ' + mob,
-              'शहर / पता: ' + ((reg && (reg.clientCity || reg.city)) || '-'),
-              'समस्या: ईमेल आईडी डेटाबेस में दर्ज नहीं है, कृपया ईमेल जोड़कर पासवर्ड बताएं।'
-            ];
-            const waMsg = encodeURIComponent(waTextLines.join('\n'));
             resBox.className = 'bn-alert-absent mt-12';
             resBox.innerHTML =
-              `<div class="bn-alert-title">⚠️ आपका ईमेल आईडी हमारे डेटाबेस में दर्ज नहीं है।</div>` +
-              `<div class="bn-alert-msg">कृपया अधिकृत व्यक्ति (Authorized Person) / कंपनी सपोर्ट से संपर्क करें और अपना ईमेल आईडी दर्ज कराएं।</div>` +
-              `<div class="muted-note" style="margin-top:6px;color:#7f1d1d;">संपर्क: <strong>${esc(supportName)}</strong> (${esc(waNo)})</div>` +
-              `<div class="mt-8">` +
-              `<a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNo)}?text=${waMsg}">💬 कंपनी / अधिकृत व्यक्ति से WhatsApp संपर्क करें</a>` +
-              `</div>`;
+              `⚠️ <strong>ईमेल तुरंत नहीं जा सका (${esc((mailRes && mailRes.reason) || 'त्रुटि')})</strong> — आपका पासवर्ड अनुरोध एडमिन डैशबोर्ड पर दर्ज हो गया है, कृपया नीचे WhatsApp से संपर्क करें।`;
           }
         });
+      } else {
+        const supportName = (db.settings && db.settings.companySupportName) || 'ANSH COLOR LAB, Bilaspur - SD ALBUM';
+        const waNo = (db.settings && db.settings.whatsappNumber) || '919111999801';
+        const waTextLines = [
+          'नमस्ते, मैं अपना AI POWER ALBUM पोर्टल पासवर्ड / पिन भूल गया हूँ, कृपया सहायता करें।',
+          'नाम: ' + ((reg && reg.name) || '-'),
+          'मोबाइल नंबर: ' + mob,
+          'शहर / पता: ' + ((reg && (reg.clientCity || reg.city)) || '-'),
+          'समस्या: ईमेल आईडी डेटाबेस में दर्ज नहीं है, कृपया ईमेल जोड़कर पासवर्ड बताएं।'
+        ];
+        const waMsg = encodeURIComponent(waTextLines.join('\n'));
+        resBox.className = 'bn-alert-absent mt-12';
+        resBox.innerHTML =
+          `<div class="bn-alert-title">⚠️ आपका ईमेल आईडी हमारे डेटाबेस में दर्ज नहीं है।</div>` +
+          `<div class="bn-alert-msg">कृपया अधिकृत व्यक्ति (Authorized Person) / कंपनी सपोर्ट से संपर्क करें और अपना ईमेल आईडी दर्ज कराएं।</div>` +
+          `<div class="muted-note" style="margin-top:6px;color:#7f1d1d;">संपर्क: <strong>${esc(supportName)}</strong> (${esc(waNo)})</div>` +
+          `<div class="mt-8">` +
+          `<a class="btn btn-success btn-sm" target="_blank" rel="noopener" href="https://wa.me/${esc(waNo)}?text=${waMsg}">💬 कंपनी / अधिकृत व्यक्ति से WhatsApp संपर्क करें</a>` +
+          `</div>`;
+      }
+    });
 
-        // Party Detail Modal Actions (from Admin Dashboard Inbox)
-        $('pdSaveEmailBtn')?.addEventListener('click', () => {
-          const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
-          const newEmail = ($('pdEditEmailInput')?.value || '').trim();
-          if (!newEmail) {
-            showToast('कृपया वैध ईमेल आईडी लिखें।');
-            return;
+    // Party Detail Modal Actions (from Admin Dashboard Inbox)
+    $('pdSaveEmailBtn')?.addEventListener('click', () => {
+      const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+      const newEmail = ($('pdEditEmailInput')?.value || '').trim();
+      if (!newEmail) {
+        showToast('कृपया वैध ईमेल आईडी लिखें।');
+        return;
+      }
+      const party = h ? (findPartyByLookup(h.mobile) || findPartyByLookup(h.userId)) : null;
+      if (!party || !party.raw) {
+        showToast('डेटाबेस में संबंधित पार्टी रिकॉर्ड नहीं मिला।');
+        return;
+      }
+      askConfirm(`क्या आप ${party.name} के डेटाबेस में ईमेल "${newEmail}" सेव करना चाहते हैं?`, () => {
+        party.raw.email = newEmail;
+        if (h) h.email = newEmail;
+        saveDB();
+        openPartyDetailModal(activePartyHelpId);
+        renderAdminDashInbox();
+        flashScreen('edit');
+        showToast('✔ ईमेल आईडी डेटाबेस में सेव हो गई।');
+      });
+    });
+
+    $('pdSendWhatsappBtn')?.addEventListener('click', () => {
+      const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+      if (!h) return;
+      const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
+      let digits = String((party && party.mobile) || h.mobile || '').replace(/\D/g, '');
+      if (!digits) {
+        showToast('पार्टी का वैध मोबाइल नंबर उपलब्ध नहीं है।');
+        return;
+      }
+      if (digits.length === 10) digits = '91' + digits;
+      const msg = ($('pdReplyMessage')?.value || '').trim();
+      if (msg) h.adminReply = msg;
+      appendFollowupFromHelp(h, 'WhatsApp सहायता');
+      saveDB();
+      window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(msg), '_blank');
+    });
+
+    $('pdSendEmailBtn')?.addEventListener('click', () => {
+      const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+      if (!h) return;
+      const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
+      const toEmail = ($('pdEditEmailInput')?.value || (party && party.email) || h.email || '').trim();
+      if (!toEmail) {
+        showToast('पार्टी का ईमेल आईडी दर्ज नहीं है। ऊपर बॉक्स में ईमेल डालकर सेव करें।');
+        $('pdEditEmailInput')?.focus();
+        return;
+      }
+      const replyMsg = ($('pdReplyMessage')?.value || '').trim();
+      const isHttp = /^https?:$/i.test(window.location.protocol);
+      const hasCustomScript = !!(db.settings && db.settings.emailScriptUrl);
+      if (isHttp || hasCustomScript) {
+        sendAppsScriptEmail({
+          type: 'forgot',
+          email: toEmail,
+          name: (party && party.name) || h.name || 'सदस्य',
+          userId: (party && party.userId) || h.userId || '',
+          pin: (party && party.pin) || '',
+          companyName: db.settings?.companySupportName,
+          customMessage: replyMsg
+        }).then(mailRes => {
+          if (mailRes && mailRes.sent) {
+            showToast('✔ Brevo से ईमेल सफलतापूर्वक भेजा गया (' + toEmail + ')।');
+          } else {
+            showToast('⚠️ ईमेल नहीं जा सका: ' + ((mailRes && mailRes.reason) || 'त्रुटि'), 4500);
           }
-          const party = h ? (findPartyByLookup(h.mobile) || findPartyByLookup(h.userId)) : null;
-          if (!party || !party.raw) {
-            showToast('डेटाबेस में संबंधित पार्टी रिकॉर्ड नहीं मिला।');
-            return;
-          }
-          askConfirm(`क्या आप ${party.name} के डेटाबेस में ईमेल "${newEmail}" सेव करना चाहते हैं?`, () => {
-            party.raw.email = newEmail;
-            if (h) h.email = newEmail;
-            saveDB();
-            openPartyDetailModal(activePartyHelpId);
-            renderAdminDashInbox();
-            flashScreen('edit');
-            showToast('✔ ईमेल आईडी डेटाबेस में सेव हो गई।');
-          });
         });
+      } else {
+        window.open(
+          `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent('AI POWER ALBUM Portal सहायता / लॉगिन विवरण')}&body=${encodeURIComponent(replyMsg)}`,
+          '_blank'
+        );
+      }
+      if (replyMsg) h.adminReply = replyMsg;
+      h.status = 'Resolved';
+      appendFollowupFromHelp(h, 'ईमेल सहायता');
+      saveDB();
+      renderAdminDashInbox();
+      openPartyDetailModal(activePartyHelpId);
+      flashScreen('edit');
+      showToast('ईमेल भेजने की प्रक्रिया शुरू की गई (' + toEmail + ')।');
+    });
 
-        $('pdSendWhatsappBtn')?.addEventListener('click', () => {
-          const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
-          if (!h) return;
-          const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
-          let digits = String((party && party.mobile) || h.mobile || '').replace(/\D/g, '');
-          if (!digits) {
-            showToast('पार्टी का वैध मोबाइल नंबर उपलब्ध नहीं है।');
-            return;
-          }
-          if (digits.length === 10) digits = '91' + digits;
-          const msg = ($('pdReplyMessage')?.value || '').trim();
-          if (msg) h.adminReply = msg;
-          appendFollowupFromHelp(h, 'WhatsApp सहायता');
-          saveDB();
-          window.open('https://wa.me/' + digits + '?text=' + encodeURIComponent(msg), '_blank');
+    $('pdToggleStatusBtn')?.addEventListener('click', () => {
+      const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
+      if (!h) return;
+      h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
+      const replyMsg = ($('pdReplyMessage')?.value || '').trim();
+      if (replyMsg && h.status === 'Resolved') h.adminReply = replyMsg;
+      if (h.status === 'Resolved') appendFollowupFromHelp(h, 'हेल्प सॉल्व');
+      saveDB();
+      renderAdminDashInbox();
+      renderHelpView();
+      openPartyDetailModal(activePartyHelpId);
+      flashScreen('edit');
+      showToast('✔ संदेश स्थिति बदली गई: ' + h.status);
+    });
+
+    $('pdDeleteMsgBtn')?.addEventListener('click', () => {
+      const id = activePartyHelpId;
+      if (!id) return;
+      askConfirm('⚠️ क्या आप वाकई इस संदेश को डिलीट करना चाहते हैं?', () => {
+        db.helpRequests = (db.helpRequests || []).filter(x => x.id !== id);
+        activePartyHelpId = null;
+        saveDB();
+        $('partyDetailModal')?.classList.add('hidden');
+        renderAdminDashInbox();
+        renderHelpView();
+        flashScreen('delete');
+        showToast('संदेश डिलीट किया गया।');
+      });
+    });
+
+    $('dupChangeMobileBtn')?.addEventListener('click', () => {
+      $('dupMobilePopupModal')?.classList.add('hidden');
+      _lastDupPopupMobile = '';
+      if ($('regMobile')) {
+        $('regMobile').value = '';
+        validateMobileLive();
+        $('regMobile').focus();
+      }
+    });
+
+    $('dupPickOtherWsBtn')?.addEventListener('click', () => {
+      $('dupMobilePopupModal')?.classList.add('hidden');
+      $('regWorkshopCity')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      $('regWorkshopCity')?.focus();
+    });
+
+    $('dupGoLoginBtn')?.addEventListener('click', () => {
+      $('dupMobilePopupModal')?.classList.add('hidden');
+      navigateTo('login');
+    });
+
+    // Book Now Modal Interactive Events
+    $('bnGateCheckBtn')?.addEventListener('click', checkRegistrationGateAndProceed);
+    $('bnGateMobile')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        checkRegistrationGateAndProceed();
+      }
+    });
+    $('bnGateNewRegBtn')?.addEventListener('click', () => {
+      const mob = String($('bnGateMobile')?.value || '').replace(/\D/g, '');
+      redirectToOnlineRegistrationWithMsg(mob);
+    });
+    $('bnBackToGateBtn')?.addEventListener('click', () => {
+      clearTimeout(_bnRedirectTimer);
+      $('bnRegRequiredBox')?.classList.add('hidden');
+      $('bookNowForm')?.classList.add('hidden');
+      $('bnRegGatePanel')?.classList.remove('hidden');
+      $('bnGateMobile')?.focus();
+    });
+    $('bnGoRegisterBtn')?.addEventListener('click', () => {
+      const mob = String($('bnGateMobile')?.value || $('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').replace(/\D/g, '');
+      redirectToOnlineRegistrationWithMsg(mob);
+    });
+    $('bnAdminRegSelect')?.addEventListener('change', () => {
+      const mob = $('bnAdminRegSelect')?.value || '';
+      if (mob && findRegByMobile(mob)) {
+        $('bnRegGatePanel')?.classList.add('hidden');
+        $('bookNowForm')?.classList.remove('hidden');
+        if ($('bnGateMobile')) $('bnGateMobile').value = mob;
+        if ($('bnLookupMobile')) $('bnLookupMobile').value = mob;
+        evaluateBookNowAttendance();
+      }
+    });
+    $('bnItemId')?.addEventListener('change', syncBookNowPriceAndUpi);
+    ['bnAllowInst', 'bnInstCount', 'bnInstDuration'].forEach(id => {
+      $(id)?.addEventListener('input', syncBookNowPriceAndUpi);
+      $(id)?.addEventListener('change', syncBookNowPriceAndUpi);
+    });
+    $('bnCheckAttendanceBtn')?.addEventListener('click', evaluateBookNowAttendance);
+    $('bnLookupMobile')?.addEventListener('input', () => {
+      const val = String($('bnLookupMobile').value || '').replace(/\D/g, '').trim();
+      if (val.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[val]) {
+        syncCloudRecordsForMobile(val).then(ok => {
+          if (ok) evaluateBookNowAttendance();
         });
+      }
+      if (val.length === 10 || val.length === 0) evaluateBookNowAttendance();
+    });
+    $('bnGoAttendanceBtn')?.addEventListener('click', () => {
+      const mob = String($('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').trim();
+      $('bookNowModal')?.classList.add('hidden');
+      navigateTo('attendance');
+      if ($('geoCheckinMobile') && mob) $('geoCheckinMobile').value = mob;
+      $('geoCheckinMobile')?.focus();
+    });
+    document.querySelectorAll('input[name="bnBonusChoice"]').forEach(r => {
+      r.addEventListener('change', syncBookNowPriceAndUpi);
+    });
+    $('bnTokenAmount')?.addEventListener('input', syncBookNowPriceAndUpi);
+    $('bnPayMode')?.addEventListener('change', syncBookNowPriceAndUpi);
+    document.querySelectorAll('[data-bn-amt]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if ($('bnTokenAmount')) $('bnTokenAmount').value = btn.getAttribute('data-bn-amt') || '1000';
+        syncBookNowPriceAndUpi();
+      });
+    });
+    $('bnFullAmtBtn')?.addEventListener('click', () => {
+      const calc = _bnContext.calc || getPricingCalc();
+      const payableTotal = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
+      if ($('bnTokenAmount')) $('bnTokenAmount').value = payableTotal;
+      syncBookNowPriceAndUpi();
+    });
+    $('bnCopyUpiBtn')?.addEventListener('click', () => {
+      const upiId = (db.settings && db.settings.upiId) || '9111999801@ybl';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(upiId).then(() => showToast('✔ UPI ID कॉपी हो गई: ' + upiId)).catch(() => showToast('UPI ID: ' + upiId));
+      } else {
+        showToast('UPI ID: ' + upiId);
+      }
+    });
+    $('bookNowForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      if (!_bnContext.registered || !_bnContext.reg) {
+        showToast('⚠️ बुकिंग करने के लिए पहले ऑनलाइन रजिस्ट्रेशन होना आवश्यक है!');
+        $('bnRegRequiredBox')?.classList.remove('hidden');
+        return;
+      }
+      if (_bnContext.alreadyBlocked) {
+        showToast('⚠️ आपकी बुकिंग पहले से दर्ज है — कृपया मेरा पोर्टल देखें।');
+        return;
+      }
+      const reg = _bnContext.reg;
+      const name = reg.name || ($('bnClientName')?.value || '').trim();
+      const mobile = reg.mobile || ($('bnClientMobile')?.value || '').trim();
+      const city = reg.clientCity || reg.city || ($('bnClientCity')?.value || '').trim();
+      const payMode = $('bnPayMode')?.value || 'UPI';
+      const allowInst = !!$('bnAllowInst')?.checked;
+      const instCnt = Number($('bnInstCount')?.value) || 2;
+      const instDur = Number($('bnInstDuration')?.value) || 30;
+      const utrNo = ($('bnUtrNo')?.value || '').trim();
 
-        $('pdSendEmailBtn')?.addEventListener('click', () => {
-          const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
-          if (!h) return;
-          const party = findPartyByLookup(h.mobile) || findPartyByLookup(h.userId);
-          const toEmail = ($('pdEditEmailInput')?.value || (party && party.email) || h.email || '').trim();
-          if (!toEmail) {
-            showToast('पार्टी का ईमेल आईडी दर्ज नहीं है। ऊपर बॉक्स में ईमेल डालकर सेव करें।');
-            $('pdEditEmailInput')?.focus();
-            return;
-          }
-          const replyMsg = ($('pdReplyMessage')?.value || '').trim();
-          const isHttp = /^https?:$/i.test(window.location.protocol);
-          const hasCustomScript = !!(db.settings && db.settings.emailScriptUrl);
-          if (isHttp || hasCustomScript) {
-            sendAppsScriptEmail({
-              type: 'forgot',
-              email: toEmail,
-              name: (party && party.name) || h.name || 'सदस्य',
-              userId: (party && party.userId) || h.userId || '',
-              pin: (party && party.pin) || '',
-              companyName: db.settings?.companySupportName,
-              customMessage: replyMsg
-            }).then(mailRes => {
-              if (mailRes && mailRes.sent) {
-                showToast('✔ Brevo से ईमेल सफलतापूर्वक भेजा गया (' + toEmail + ')।');
-              } else {
-                showToast('⚠️ ईमेल नहीं जा सका: ' + ((mailRes && mailRes.reason) || 'त्रुटि'), 4500);
-              }
+      const chosenItem = getItemById($('bnItemId')?.value || _bnContext.itemId);
+      const calc = _bnContext.calc || getPricingCalc(getPricingSourceForWs(reg.workshopId, chosenItem.id));
+      const totalRate = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
+      const rawTok = allowInst ? Math.round(Number($('bnTokenAmount')?.value) || 0) : totalRate;
+
+      if (rawTok <= 0) {
+        showToast('कृपया मान्य टोकन मनी / भुगतान राशि भरें।');
+        return;
+      }
+      if ((payMode === 'UPI' || payMode === 'RTGS') && !utrNo) {
+        showToast(`कृपया ${payMode} पेमेंट का UTR / Transaction रेफरेंस नंबर दर्ज करें।`);
+        $('bnUtrNo')?.focus();
+        return;
+      }
+
+      const schedInfo = computeInstallmentSchedule(totalRate, rawTok, allowInst, instCnt, instDur, getTodayIsoLocal());
+      const isInstantStaffApprove = !!(session && (isAdminOrSuper(session.role) || session.role === 'Dealer'));
+
+      askConfirm(
+        `क्या आप ${name} (${mobile}) की ${fmtMoney(schedInfo.upfront)} (${payMode}) बुकिंग कन्फर्म करना चाहते हैं? (कुल दर: ${fmtMoney(totalRate)}, शेष बकाया: ${fmtMoney(schedInfo.balance)}${schedInfo.schedule.length ? ', किस्तें: ' + schedInfo.schedule.length : ''})`,
+        () => {
+          const tbId = nextId('TB', db.tokenBookings || []);
+          const rec = {
+            id: tbId,
+            date: getTodayIsoLocal(),
+            name,
+            mobile,
+            city,
+            regId: reg.id,
+            workshopId: reg.workshopId,
+            itemId: chosenItem.id,
+            itemName: chosenItem.name,
+            attendanceVerified: !!_bnContext.offerWindowOk,
+            appliedRate: totalRate,
+            tokenAmount: schedInfo.upfront,
+            balanceAmount: schedInfo.balance,
+            allowInstallment: schedInfo.allowInst,
+            installmentCount: schedInfo.count,
+            installmentDurationDays: schedInfo.durationDays,
+            installmentSchedule: schedInfo.schedule,
+            payMode,
+            utrNo: utrNo || '-',
+            status: isInstantStaffApprove ? (schedInfo.balance === 0 ? 'Full Paid' : 'Token Paid') : 'Pending Approval',
+            createdAt: new Date().toISOString()
+          };
+          if (!Array.isArray(db.tokenBookings)) db.tokenBookings = [];
+          db.tokenBookings.push(rec);
+
+          if (isInstantStaffApprove) {
+            reg.itemId = chosenItem.id;
+            reg.itemName = chosenItem.name;
+            reg.tokenPending = false;
+            reg.tokenPaid = true;
+            reg.tokenAmount = (Number(reg.tokenAmount) || 0) + schedInfo.upfront;
+            reg.tokenUtr = utrNo || reg.tokenUtr;
+            reg.bookingRate = totalRate;
+            reg.purchased = true;
+            reg.finalAmount = totalRate;
+            reg.paidAmount = (Number(reg.paidAmount) || 0) + schedInfo.upfront;
+            reg.balanceAmount = Math.max(0, totalRate - reg.paidAmount);
+            reg.allowInstallment = schedInfo.allowInst;
+            reg.installmentCount = schedInfo.count;
+            reg.installmentDurationDays = schedInfo.durationDays;
+            reg.installmentSchedule = schedInfo.schedule;
+            reg.payMode = payMode;
+            if (!reg.licenseKey) {
+              reg.licenseKey = 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
+            }
+            db.ledger.push({
+              id: nextId('LED', db.ledger),
+              category: 'Booking Token',
+              partyId: reg.id,
+              partyName: `${name} (${mobile})`,
+              type: 'Received',
+              amount: schedInfo.upfront,
+              date: getTodayIsoLocal(),
+              mode: payMode,
+              note: `${tbId} टोकन / 1st इंस्टॉलमेंट${utrNo ? ' · UTR: ' + utrNo : ''}`
             });
           } else {
-            window.open(
-              `mailto:${encodeURIComponent(toEmail)}?subject=${encodeURIComponent('AI POWER ALBUM Portal सहायता / लॉगिन विवरण')}&body=${encodeURIComponent(replyMsg)}`,
-              '_blank'
-            );
+            reg.tokenPending = true;
+            reg.tokenUtr = utrNo || reg.tokenUtr;
+            reg.tokenAmount = schedInfo.upfront;
           }
-          if (replyMsg) h.adminReply = replyMsg;
-          h.status = 'Resolved';
-          appendFollowupFromHelp(h, 'ईमेल सहायता');
+
           saveDB();
-          renderAdminDashInbox();
-          openPartyDetailModal(activePartyHelpId);
           flashScreen('edit');
-          showToast('ईमेल भेजने की प्रक्रिया शुरू की गई (' + toEmail + ')।');
-        });
+          renderCurrentView();
 
-        $('pdToggleStatusBtn')?.addEventListener('click', () => {
-          const h = (db.helpRequests || []).find(x => x.id === activePartyHelpId);
-          if (!h) return;
-          h.status = h.status === 'Pending' ? 'Resolved' : 'Pending';
-          const replyMsg = ($('pdReplyMessage')?.value || '').trim();
-          if (replyMsg && h.status === 'Resolved') h.adminReply = replyMsg;
-          if (h.status === 'Resolved') appendFollowupFromHelp(h, 'हेल्प सॉल्व');
-          saveDB();
-          renderAdminDashInbox();
-          renderHelpView();
-          openPartyDetailModal(activePartyHelpId);
-          flashScreen('edit');
-          showToast('✔ संदेश स्थिति बदली गई: ' + h.status);
-        });
-
-        $('pdDeleteMsgBtn')?.addEventListener('click', () => {
-          const id = activePartyHelpId;
-          if (!id) return;
-          askConfirm('⚠️ क्या आप वाकई इस संदेश को डिलीट करना चाहते हैं?', () => {
-            db.helpRequests = (db.helpRequests || []).filter(x => x.id !== id);
-            activePartyHelpId = null;
-            saveDB();
-            $('partyDetailModal')?.classList.add('hidden');
-            renderAdminDashInbox();
-            renderHelpView();
-            flashScreen('delete');
-            showToast('संदेश डिलीट किया गया।');
-          });
-        });
-
-        $('dupChangeMobileBtn')?.addEventListener('click', () => {
-          $('dupMobilePopupModal')?.classList.add('hidden');
-          _lastDupPopupMobile = '';
-          if ($('regMobile')) {
-            $('regMobile').value = '';
-            validateMobileLive();
-            $('regMobile').focus();
-          }
-        });
-
-        $('dupPickOtherWsBtn')?.addEventListener('click', () => {
-          $('dupMobilePopupModal')?.classList.add('hidden');
-          $('regWorkshopCity')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          $('regWorkshopCity')?.focus();
-        });
-
-        $('dupGoLoginBtn')?.addEventListener('click', () => {
-          $('dupMobilePopupModal')?.classList.add('hidden');
-          navigateTo('login');
-        });
-
-        // Book Now Modal Interactive Events
-        $('bnGateCheckBtn')?.addEventListener('click', checkRegistrationGateAndProceed);
-        $('bnGateMobile')?.addEventListener('keydown', e => {
-          if (e.key === 'Enter') {
-            e.preventDefault();
-            checkRegistrationGateAndProceed();
-          }
-        });
-        $('bnGateNewRegBtn')?.addEventListener('click', () => {
-          const mob = String($('bnGateMobile')?.value || '').replace(/\D/g, '');
-          redirectToOnlineRegistrationWithMsg(mob);
-        });
-        $('bnBackToGateBtn')?.addEventListener('click', () => {
-          clearTimeout(_bnRedirectTimer);
-          $('bnRegRequiredBox')?.classList.add('hidden');
           $('bookNowForm')?.classList.add('hidden');
-          $('bnRegGatePanel')?.classList.remove('hidden');
-          $('bnGateMobile')?.focus();
-        });
-        $('bnGoRegisterBtn')?.addEventListener('click', () => {
-          const mob = String($('bnGateMobile')?.value || $('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').replace(/\D/g, '');
-          redirectToOnlineRegistrationWithMsg(mob);
-        });
-        $('bnAdminRegSelect')?.addEventListener('change', () => {
-          const mob = $('bnAdminRegSelect')?.value || '';
-          if (mob && findRegByMobile(mob)) {
-            $('bnRegGatePanel')?.classList.add('hidden');
-            $('bookNowForm')?.classList.remove('hidden');
-            if ($('bnGateMobile')) $('bnGateMobile').value = mob;
-            if ($('bnLookupMobile')) $('bnLookupMobile').value = mob;
-            evaluateBookNowAttendance();
-          }
-        });
-        $('bnItemId')?.addEventListener('change', syncBookNowPriceAndUpi);
-        ['bnAllowInst', 'bnInstCount', 'bnInstDuration'].forEach(id => {
-          $(id)?.addEventListener('input', syncBookNowPriceAndUpi);
-          $(id)?.addEventListener('change', syncBookNowPriceAndUpi);
-        });
-        $('bnCheckAttendanceBtn')?.addEventListener('click', evaluateBookNowAttendance);
-        $('bnLookupMobile')?.addEventListener('input', () => {
-          const val = String($('bnLookupMobile').value || '').replace(/\D/g, '').trim();
-          if (val.length === 10 && !_cloudFullPublicColsLoaded && !_queriedMobilesCache[val]) {
-            syncCloudRecordsForMobile(val).then(ok => {
-              if (ok) evaluateBookNowAttendance();
-            });
-          }
-          if (val.length === 10 || val.length === 0) evaluateBookNowAttendance();
-        });
-        $('bnGoAttendanceBtn')?.addEventListener('click', () => {
-          const mob = String($('bnLookupMobile')?.value || $('bnClientMobile')?.value || '').trim();
-          $('bookNowModal')?.classList.add('hidden');
-          navigateTo('attendance');
-          if ($('geoCheckinMobile') && mob) $('geoCheckinMobile').value = mob;
-          $('geoCheckinMobile')?.focus();
-        });
-        document.querySelectorAll('input[name="bnBonusChoice"]').forEach(r => {
-          r.addEventListener('change', syncBookNowPriceAndUpi);
-        });
-        $('bnTokenAmount')?.addEventListener('input', syncBookNowPriceAndUpi);
-        $('bnPayMode')?.addEventListener('change', syncBookNowPriceAndUpi);
-        document.querySelectorAll('[data-bn-amt]').forEach(btn => {
-          btn.addEventListener('click', () => {
-            if ($('bnTokenAmount')) $('bnTokenAmount').value = btn.getAttribute('data-bn-amt') || '1000';
-            syncBookNowPriceAndUpi();
-          });
-        });
-        $('bnFullAmtBtn')?.addEventListener('click', () => {
-          const calc = _bnContext.calc || getPricingCalc();
-          const payableTotal = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
-          if ($('bnTokenAmount')) $('bnTokenAmount').value = payableTotal;
-          syncBookNowPriceAndUpi();
-        });
-        $('bnCopyUpiBtn')?.addEventListener('click', () => {
-          const upiId = (db.settings && db.settings.upiId) || '9111999801@ybl';
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(upiId).then(() => showToast('✔ UPI ID कॉपी हो गई: ' + upiId)).catch(() => showToast('UPI ID: ' + upiId));
-          } else {
-            showToast('UPI ID: ' + upiId);
-          }
-        });
-        $('bookNowForm')?.addEventListener('submit', e => {
-          e.preventDefault();
-          if (!_bnContext.registered || !_bnContext.reg) {
-            showToast('⚠️ बुकिंग करने के लिए पहले ऑनलाइन रजिस्ट्रेशन होना आवश्यक है!');
-            $('bnRegRequiredBox')?.classList.remove('hidden');
-            return;
-          }
-          if (_bnContext.alreadyBlocked) {
-            showToast('⚠️ आपकी बुकिंग पहले से दर्ज है — कृपया मेरा पोर्टल देखें।');
-            return;
-          }
-          const reg = _bnContext.reg;
-          const name = reg.name || ($('bnClientName')?.value || '').trim();
-          const mobile = reg.mobile || ($('bnClientMobile')?.value || '').trim();
-          const city = reg.clientCity || reg.city || ($('bnClientCity')?.value || '').trim();
-          const payMode = $('bnPayMode')?.value || 'UPI';
-          const allowInst = !!$('bnAllowInst')?.checked;
-          const instCnt = Number($('bnInstCount')?.value) || 2;
-          const instDur = Number($('bnInstDuration')?.value) || 30;
-          const utrNo = ($('bnUtrNo')?.value || '').trim();
-
-          const chosenItem = getItemById($('bnItemId')?.value || _bnContext.itemId);
-          const calc = _bnContext.calc || getPricingCalc(getPricingSourceForWs(reg.workshopId, chosenItem.id));
-          const totalRate = Math.round(_bnContext.offerWindowOk ? calc.finalPrice : calc.afterDisc);
-          const rawTok = allowInst ? Math.round(Number($('bnTokenAmount')?.value) || 0) : totalRate;
-
-          if (rawTok <= 0) {
-            showToast('कृपया मान्य टोकन मनी / भुगतान राशि भरें।');
-            return;
-          }
-          if ((payMode === 'UPI' || payMode === 'RTGS') && !utrNo) {
-            showToast(`कृपया ${payMode} पेमेंट का UTR / Transaction रेफरेंस नंबर दर्ज करें।`);
-            $('bnUtrNo')?.focus();
-            return;
-          }
-
-          const schedInfo = computeInstallmentSchedule(totalRate, rawTok, allowInst, instCnt, instDur, getTodayIsoLocal());
-          const isInstantStaffApprove = !!(session && (isAdminOrSuper(session.role) || session.role === 'Dealer'));
-
-          askConfirm(
-            `क्या आप ${name} (${mobile}) की ${fmtMoney(schedInfo.upfront)} (${payMode}) बुकिंग कन्फर्म करना चाहते हैं? (कुल दर: ${fmtMoney(totalRate)}, शेष बकाया: ${fmtMoney(schedInfo.balance)}${schedInfo.schedule.length ? ', किस्तें: ' + schedInfo.schedule.length : ''})`,
-            () => {
-              const tbId = nextId('TB', db.tokenBookings || []);
-              const rec = {
-                id: tbId,
-                date: getTodayIsoLocal(),
-                name,
-                mobile,
-                city,
-                regId: reg.id,
-                workshopId: reg.workshopId,
-                itemId: chosenItem.id,
-                itemName: chosenItem.name,
-                attendanceVerified: !!_bnContext.offerWindowOk,
-                appliedRate: totalRate,
-                tokenAmount: schedInfo.upfront,
-                balanceAmount: schedInfo.balance,
-                allowInstallment: schedInfo.allowInst,
-                installmentCount: schedInfo.count,
-                installmentDurationDays: schedInfo.durationDays,
-                installmentSchedule: schedInfo.schedule,
-                payMode,
-                utrNo: utrNo || '-',
-                status: isInstantStaffApprove ? (schedInfo.balance === 0 ? 'Full Paid' : 'Token Paid') : 'Pending Approval',
-                createdAt: new Date().toISOString()
-              };
-              if (!Array.isArray(db.tokenBookings)) db.tokenBookings = [];
-              db.tokenBookings.push(rec);
-
-              if (isInstantStaffApprove) {
-                reg.itemId = chosenItem.id;
-                reg.itemName = chosenItem.name;
-                reg.tokenPending = false;
-                reg.tokenPaid = true;
-                reg.tokenAmount = (Number(reg.tokenAmount) || 0) + schedInfo.upfront;
-                reg.tokenUtr = utrNo || reg.tokenUtr;
-                reg.bookingRate = totalRate;
-                reg.purchased = true;
-                reg.finalAmount = totalRate;
-                reg.paidAmount = (Number(reg.paidAmount) || 0) + schedInfo.upfront;
-                reg.balanceAmount = Math.max(0, totalRate - reg.paidAmount);
-                reg.allowInstallment = schedInfo.allowInst;
-                reg.installmentCount = schedInfo.count;
-                reg.installmentDurationDays = schedInfo.durationDays;
-                reg.installmentSchedule = schedInfo.schedule;
-                reg.payMode = payMode;
-                if (!reg.licenseKey) {
-                  reg.licenseKey = 'SD-AI-' + new Date().getFullYear() + '-' + gen4DigitPin();
-                }
-                db.ledger.push({
-                  id: nextId('LED', db.ledger),
-                  category: 'Booking Token',
-                  partyId: reg.id,
-                  partyName: `${name} (${mobile})`,
-                  type: 'Received',
-                  amount: schedInfo.upfront,
-                  date: getTodayIsoLocal(),
-                  mode: payMode,
-                  note: `${tbId} टोकन / 1st इंस्टॉलमेंट${utrNo ? ' · UTR: ' + utrNo : ''}`
-                });
-              } else {
-                reg.tokenPending = true;
-                reg.tokenUtr = utrNo || reg.tokenUtr;
-                reg.tokenAmount = schedInfo.upfront;
-              }
-
-              saveDB();
-              flashScreen('edit');
-              renderCurrentView();
-
-              $('bookNowForm')?.classList.add('hidden');
-              const rcpt = $('bnReceiptPanel');
-              if (rcpt) {
-                const schedRows = schedInfo.schedule
-                  .map(it => `<li>${esc(it.label)} INSTALMENT (${it.daysOffset} DAYS · ${esc(fmtDateIN(it.dueDate))}): <strong>${fmtMoney(it.amount)}</strong></li>`)
-                  .join('');
-                rcpt.classList.remove('hidden');
-                rcpt.innerHTML = `
+          const rcpt = $('bnReceiptPanel');
+          if (rcpt) {
+            const schedRows = schedInfo.schedule
+              .map(it => `<li>${esc(it.label)} INSTALMENT (${it.daysOffset} DAYS · ${esc(fmtDateIN(it.dueDate))}): <strong>${fmtMoney(it.amount)}</strong></li>`)
+              .join('');
+            rcpt.classList.remove('hidden');
+            rcpt.innerHTML = `
                 <h4 style="margin:0 0 8px;color:${isInstantStaffApprove ? '#166534' : '#b45309'};">
                   ${isInstantStaffApprove ? `✅ बुकिंग व टोकन मनी रसीद (${esc(tbId)})` : `⏳ बुकिंग वेरिफिकेशन हेतु दर्ज (${esc(tbId)})`}
                 </h4>
                 <div style="font-size:13.5px;line-height:1.6;">
                   <strong>ग्राहक:</strong> ${esc(name)} (${esc(mobile)}) — ${esc(city)}<br>
                   ${isInstantStaffApprove
-                    ? `<strong>लाइसेंस की:</strong> <code>${esc(reg.licenseKey)}</code><br>`
-                    : `<span class="badge badge-amber">एडमिन द्वारा UTR जांच (पेमेंट अप्रूवल) के बाद लाइसेंस की जारी होगी</span><br>`}
+                ? `<strong>लाइसेंस की:</strong> <code>${esc(reg.licenseKey)}</code><br>`
+                : `<span class="badge badge-amber">एडमिन द्वारा UTR जांच (पेमेंट अप्रूवल) के बाद लाइसेंस की जारी होगी</span><br>`}
                   <strong>ऑफर स्थिति:</strong> ${_bnContext.offerWindowOk ? '✔ वर्कशॉप दिन (रात 12 बजे से पहले) स्पेशल ऑफर लागू' : 'सामान्य 30% लॉन्चिंग ऑफर रेट लागू'}<br>
                   <strong>कुल सॉफ्टवेयर रेट:</strong> ${fmtMoney(totalRate)}<br>
                   <strong>1st INSTALMENT / प्राप्त टोकन (${esc(payMode)}):</strong> <strong style="color:#15803d;">${fmtMoney(schedInfo.upfront)}</strong><br>
@@ -16721,54 +16770,54 @@
                   <button type="button" class="btn btn-primary btn-sm" data-close-modal="bookNowModal">✔ ठीक है / बंद करें</button>
                 </div>
               `;
-              }
-              showToast(isInstantStaffApprove ? `✔ ${tbId}: ₹${schedInfo.upfront} बुकिंग सफलतापूर्वक दर्ज हो गई।` : `⏳ ${tbId}: पेमेंट वेरिफिकेशन अनुरोध दर्ज हो गया!`);
-            }
-          );
-        });
-
-        window.addEventListener('storage', e => {
-          if (e.key === STORAGE_KEY || e.key === SESSION_KEY) {
-            db = loadDB();
-            session = loadSession();
-            applyThemeAndPermissions();
-            renderCurrentView();
           }
-        });
-
-        $('wsOfferInactiveWorkshopsBtn')?.addEventListener('click', () => {
-          $('wsOfferInactiveModal')?.classList.add('hidden');
-          navigateTo('workshops');
-        });
-
-        window.addEventListener('hashchange', () => {
-          const h = (window.location.hash || '').replace(/^#/, '');
-          if (h && h !== currentView) navigateTo(h, true);
-        });
-      }
-
-      function init() {
-        try {
-          bindEvents();
-        } catch (e) {
-          console.error('bindEvents error:', e);
+          showToast(isInstantStaffApprove ? `✔ ${tbId}: ₹${schedInfo.upfront} बुकिंग सफलतापूर्वक दर्ज हो गई।` : `⏳ ${tbId}: पेमेंट वेरिफिकेशन अनुरोध दर्ज हो गया!`);
         }
-        try {
-          applyThemeAndPermissions();
-          startCarouselTimer();
-          const initialHash = (window.location.hash || '').replace(/^#/, '');
-          const fallbackHome = hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView();
-          navigateTo(initialHash || fallbackHome, true);
-        } catch (e) {
-          console.error('init render error:', e);
-        }
-        document.body.setAttribute('data-js-ready', '1');
-        initFirebaseCloudSync();
-      }
+      );
+    });
 
-      if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-      } else {
-        init();
+    window.addEventListener('storage', e => {
+      if (e.key === STORAGE_KEY || e.key === SESSION_KEY) {
+        db = loadDB();
+        session = loadSession();
+        applyThemeAndPermissions();
+        renderCurrentView();
       }
-    }) ();
+    });
+
+    $('wsOfferInactiveWorkshopsBtn')?.addEventListener('click', () => {
+      $('wsOfferInactiveModal')?.classList.add('hidden');
+      navigateTo('workshops');
+    });
+
+    window.addEventListener('hashchange', () => {
+      const h = (window.location.hash || '').replace(/^#/, '');
+      if (h && h !== currentView) navigateTo(h, true);
+    });
+  }
+
+  function init() {
+    try {
+      bindEvents();
+    } catch (e) {
+      console.error('bindEvents error:', e);
+    }
+    try {
+      applyThemeAndPermissions();
+      startCarouselTimer();
+      const initialHash = (window.location.hash || '').replace(/^#/, '');
+      const fallbackHome = hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView();
+      navigateTo(initialHash || fallbackHome, true);
+    } catch (e) {
+      console.error('init render error:', e);
+    }
+    document.body.setAttribute('data-js-ready', '1');
+    initFirebaseCloudSync();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
