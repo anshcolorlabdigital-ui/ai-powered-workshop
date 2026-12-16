@@ -9452,6 +9452,61 @@
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
                   ${g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-repeat="${esc(g.regs[0].id)}">➕ नए बैच में जोड़ें (Repeat)</button>` : ''}
                   ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
+                  ${!g.isPurchased && g.regs[0] ? `<button type="button" class="btn btn-sm btn-outline-blue" data-open-purch="${esc(g.regs[0].id)}">💳 सेल दर्ज करें</button>` : ''}
+                </div>
+              </div>
+
+              <div class="fu-milestone-grid">
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">पहला रजिस्ट्रेशन</div>
+                  <div class="fu-mini-val">${esc(fmtDateIN(g.firstRegDate))}</div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">पहली वर्कशॉप</div>
+                  <div class="fu-mini-val" style="font-size:12.5px;">${esc(g.firstWorkshopLabel)}</div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">कुल वर्कशॉप (उपस्थित)</div>
+                  <div class="fu-mini-val">${g.regs.length} <span style="color:#16a34a;font-size:13px;">(P: ${g.attendedCount})</span></div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">सॉफ्टवेयर स्थिति</div>
+                  <div class="fu-mini-val" style="color:${g.isPurchased ? '#16a34a' : '#dc2626'};">
+                    ${g.isPurchased ? `खरीदा (${fmtMoney(g.primaryPurch.finalAmount || g.totalPaid)})` : 'खरीद बाकी'}
+                  </div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">इंस्टॉल स्टेटस</div>
+                  <div class="fu-mini-val" style="color:${g.isInstalled ? '#16a34a' : (g.isPurchased ? '#dc2626' : '#64748b')};">
+                    ${g.isPurchased ? (g.isInstalled ? 'Yes (Installed)' : 'NO (Pending)') : '-'}
+                  </div>
+                </div>
+                <div class="fu-mini-box">
+                  <div class="fu-mini-lbl">कुल फॉलोअप / कॉल</div>
+                  <div class="fu-mini-val" style="color:#113b94;">${g.logs.length} बार</div>
+                </div>
+              </div>
+
+              <div class="fu-two-col">
+                <div class="fu-panel-box">
+                  <h4 class="fu-panel-title">🗓️ वर्कशॉप व सॉफ्टवेयर सफर (${g.regs.length})</h4>
+                  <div class="table-scroll">
+                    <table class="ws-mockup-table">
+                      <thead>
+                        <tr>
+                          <th>रजि. दि.</th>
+                          <th>वर्कशॉप / शहर</th>
+                          <th>उपस्थिति</th>
+                          <th>सॉफ्टवेयर / पेमेंट</th>
+                          <th>इंस्टॉल</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${g.regs.map(r => {
+          const ws = getWorkshopById(r.workshopId);
+          const pPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
+          const pDue = r.purchased ? Number(r.balanceAmount) || 0 : 0;
           const attTxt = r.status === 'Attended' ? '<span class="ws-yn-big is-yes">P</span>' : (r.status === 'Absent' ? '<span class="ws-yn-big is-no">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
           return `<tr>
                             <td>${esc(fmtDateIN(r.regDate || (r.createdAt || '').slice(0, 10) || r.date))}</td>
