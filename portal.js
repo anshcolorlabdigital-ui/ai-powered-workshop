@@ -101,7 +101,7 @@
     { group: 'master', key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
     { group: 'master', key: 'view_m_partner', label: 'मास्टर: मैनेजर मास्टर' },
     { group: 'master', key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
-    { group: 'master', key: 'view_m_member', label: 'मास्टर: मेंबर मास्टर (Member Master)' },
+    { group: 'master', key: 'view_m_member', label: 'मास्टर: पार्टी मास्टर (Party Master)' },
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
     // 10. रिपोर्ट
@@ -8613,7 +8613,7 @@
     const m = (db.members || []).find(x => x.id === id);
     if (!m) return;
     if ($('editMemberId')) $('editMemberId').value = m.id;
-    if ($('memberFormHeading')) $('memberFormHeading').textContent = 'मेंबर एडिट करें: ' + m.name;
+    if ($('memberFormHeading')) $('memberFormHeading').textContent = 'पार्टी एडिट करें: ' + m.name;
     $('resetMemberFormBtn')?.classList.remove('hidden');
     if ($('memMobile')) $('memMobile').value = m.mobile || '';
     if ($('memName')) $('memName').value = m.name || '';
@@ -8671,11 +8671,11 @@
 
     if ($('memberMasterKpiGrid')) {
       $('memberMasterKpiGrid').innerHTML = `
-          <div class="kpi-box" data-mem-kpi-filter="all" style="cursor:pointer;"><div class="kpi-num">${totalMem}</div><div class="kpi-lbl">कुल यूनिक मेंबर्स</div></div>
+          <div class="kpi-box" data-mem-kpi-filter="all" style="cursor:pointer;"><div class="kpi-num">${totalMem}</div><div class="kpi-lbl">कुल यूनिक पार्टी</div></div>
           <div class="kpi-box green" data-mem-kpi-filter="purchased" style="cursor:pointer;"><div class="kpi-num">${purchasedMem}</div><div class="kpi-lbl">सॉफ्टवेयर ग्राहक</div></div>
           <div class="kpi-box blue" data-mem-kpi-filter="has_email" style="cursor:pointer;"><div class="kpi-num">${withEmailMem}</div><div class="kpi-lbl">ईमेल अपडेटेड</div></div>
           <div class="kpi-box amber" data-mem-kpi-filter="no_email" style="cursor:pointer;"><div class="kpi-num">${noEmailMem}</div><div class="kpi-lbl">ईमेल बाकी (Pending)</div></div>
-          <div class="kpi-box" data-mem-kpi-filter="repeat" style="cursor:pointer;"><div class="kpi-num">${repeatMem}</div><div class="kpi-lbl">रिपीट मेंबर (2+ बैच)</div></div>
+          <div class="kpi-box" data-mem-kpi-filter="repeat" style="cursor:pointer;"><div class="kpi-num">${repeatMem}</div><div class="kpi-lbl">रिपीट पार्टी (2+ बैच)</div></div>
         `;
     }
 
@@ -8700,7 +8700,7 @@
     const wrap = $('adminMembersTableWrap');
     if (!wrap) return;
     if (!rows.length) {
-      wrap.innerHTML = '<p class="muted-note">चयनित खोज में कोई मेंबर नहीं मिला।</p>';
+      wrap.innerHTML = '<p class="muted-note">चयनित खोज में कोई पार्टी नहीं मिली।</p>';
       return;
     }
 
@@ -8708,7 +8708,7 @@
       <table class="data-table">
         <thead>
           <tr>
-            <th>मेंबर व स्टूडियो</th>
+            <th>पार्टी व स्टूडियो</th>
             <th>मोबाइल / PIN</th>
             <th>शहर व स्टेट</th>
             <th>ईमेल आईडी</th>
@@ -8741,15 +8741,182 @@
               </td>
               <td class="table-actions">
                 <button type="button" class="btn btn-sm btn-outline-blue" data-edit-member="${esc(m.id)}" title="विवरण/ईमेल एडिट करें">✎ एडिट</button>
-                <button type="button" class="btn btn-sm btn-outline-blue" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="मेंबर हिस्ट्री व फॉलोअप">👁️ हिस्ट्री</button>
+                <button type="button" class="btn btn-sm btn-outline-blue" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="पार्टी हिस्ट्री व फॉलोअप">👁️ हिस्ट्री</button>
                 ${m.mobile ? `<a class="btn btn-sm btn-green" target="_blank" rel="noopener" href="https://wa.me/91${esc(m.mobile)}?text=${waText}" title="WhatsApp पर ID/PIN भेजें">💬 WA</a>` : ''}
-                <button type="button" class="btn btn-sm btn-red" data-del-member="${esc(m.id)}" title="मेंबर हटाएं">🗑</button>
+                <button type="button" class="btn btn-sm btn-red" data-del-member="${esc(m.id)}" title="पार्टी हटाएं">🗑</button>
               </td>
             </tr>`;
     }).join('')}
         </tbody>
       </table>
     `;
+  }
+
+  /** Pick first non-empty field value from an Excel row using normalized header matching. */
+  function pickExcelRowField(rec, candidates) {
+    if (!rec || typeof rec !== 'object') return '';
+    const normMap = {};
+    Object.keys(rec).forEach(k => {
+      const nk = String(k || '').trim().toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, '');
+      if (nk && !(nk in normMap)) normMap[nk] = rec[k];
+    });
+    for (let i = 0; i < candidates.length; i++) {
+      const ck = String(candidates[i]).trim().toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, '');
+      if (ck in normMap) {
+        const val = String(normMap[ck] ?? '').trim();
+        if (val) return val;
+      }
+    }
+    return '';
+  }
+
+  /** Convert an Excel/CSV row into a normalized Party Master record; returns null if invalid. */
+  function mapExcelRowToMemberRecord(rec, idx) {
+    const rawMob = pickExcelRowField(rec, ['Mobile', 'MobileNo', 'MobileNumber', 'Phone', 'PhoneNo', 'PhoneNumber', 'WhatsApp', 'WhatsAppNumber', 'Contact', 'ContactNo', 'मोबाइल', 'मोबाइलनंबर', 'फोन']);
+    const mob = String(rawMob).replace(/\D/g, '').slice(-10);
+    const studio = pickExcelRowField(rec, ['Studio', 'StudioName', 'Firm', 'FirmName', 'ShopName', 'BusinessName', 'Company', 'फर्म', 'स्टूडियो']);
+    const name = pickExcelRowField(rec, ['Name', 'FullName', 'PartyName', 'ClientName', 'MemberName', 'नाम', 'पूरानाम', 'पार्टीनाम']) || studio;
+    if (mob.length !== 10 || !name) return null;
+
+    const rawCity = pickExcelRowField(rec, ['City', 'ClientCity', 'Town', 'District', 'शहर']);
+    const rawAddress = pickExcelRowField(rec, ['Address', 'FullAddress', 'Location', 'पता']);
+    const rawState = pickExcelRowField(rec, ['State', 'राज्य']);
+    const rawEmail = pickExcelRowField(rec, ['Email', 'EmailID', 'Mail', 'ईमेल']);
+    const rawPin = pickExcelRowField(rec, ['PIN', 'PinCode', 'Password', 'पिन']).replace(/\D/g, '');
+    const rawBiz = pickExcelRowField(rec, ['BusinessType', 'Business', 'Profession', 'Category', 'Work', 'व्यवसाय']);
+    const rawDealerId = pickExcelRowField(rec, ['DealerID', 'Dealer', 'डीलर']);
+    const rawStatus = pickExcelRowField(rec, ['Status', 'स्थिति']);
+    const rawJoined = pickExcelRowField(rec, ['JoinedDate', 'RegisteredDate', 'Date', 'Timestamp', 'दिनांक']);
+    const rawNote = pickExcelRowField(rec, ['Note', 'Remark', 'Remarks', 'नोट']);
+    const rawId = pickExcelRowField(rec, ['ID', 'MemberID', 'PartyID']);
+    const rawUserId = pickExcelRowField(rec, ['UserID', 'Username']);
+
+    const cleanPin = /^\d{4}$/.test(rawPin) ? rawPin : '';
+    const bizList = rawBiz ? rawBiz.split(/[,;|/]+/).map(s => s.trim()).filter(Boolean) : [];
+    const stNorm = rawState
+      ? rawState.toUpperCase()
+      : extractStateFromRecord({ address: rawAddress, clientCity: rawCity, city: rawCity }, null);
+
+    return {
+      id: rawId || ('MBR-' + mob),
+      name,
+      mobile: mob,
+      userId: rawUserId || mob,
+      pin: cleanPin,
+      studio,
+      address: rawAddress || rawCity,
+      clientCity: rawCity,
+      state: stNorm,
+      email: rawEmail,
+      businessType: bizList.join(', '),
+      businessTypes: bizList,
+      businessOther: '',
+      dealerId: rawDealerId,
+      status: /^inactive|बंद$/i.test(rawStatus) ? 'Inactive' : 'Active',
+      joinedDate: normalizeExcelDate(rawJoined) || getTodayIsoLocal(),
+      note: rawNote,
+      createdAt: new Date().toISOString(),
+      _seqIdx: idx
+    };
+  }
+
+  /** Import Party Master rows from a selected .xlsx or .csv file into db.members. */
+  async function handlePartyMasterExcelImport(file) {
+    if (!file) return;
+    const fname = String(file.name || '').toLowerCase();
+    if (!fname.endsWith('.xlsx') && !fname.endsWith('.csv')) {
+      showToast('कृपया वैध .xlsx या .csv फ़ाइल चुनें (.xls फ़ाइल को Excel में Save As → .xlsx करें)।', 5000);
+      return;
+    }
+
+    let sheetsMap;
+    try {
+      sheetsMap = fname.endsWith('.csv')
+        ? MiniXLSX.parseCsvText(await file.text())
+        : await MiniXLSX.parseXlsxBuffer(await file.arrayBuffer());
+    } catch (err) {
+      showToast('Excel फ़ाइल पढ़ने में त्रुटि: ' + ((err && err.message) || 'फ़ाइल अमान्य है'), 4500);
+      return;
+    }
+
+    let totalRows = 0;
+    const dedupByMob = {};
+    Object.values(sheetsMap || {}).forEach(sheet => {
+      const recs = (sheet && Array.isArray(sheet.records)) ? sheet.records : [];
+      totalRows += recs.length;
+      recs.forEach((rec, idx) => {
+        const mapped = mapExcelRowToMemberRecord(rec, idx);
+        if (mapped) dedupByMob[mapped.mobile] = mapped;
+      });
+    });
+
+    const validList = Object.values(dedupByMob);
+    if (!validList.length) {
+      showToast(`"${file.name}" में कोई वैध पार्टी नहीं मिली (Name और 10 अंकों का Mobile अनिवार्य है)।`, 5000);
+      return;
+    }
+
+    if (!Array.isArray(db.members)) db.members = [];
+    const existingByMob = {};
+    db.members.forEach(m => {
+      const mob = String(m.mobile || '').replace(/\D/g, '').slice(-10);
+      if (mob) existingByMob[mob] = m;
+    });
+
+    let addCnt = 0;
+    let updCnt = 0;
+    validList.forEach(item => {
+      if (existingByMob[item.mobile]) updCnt++;
+      else addCnt++;
+    });
+    const skippedCnt = Math.max(0, totalRows - validList.length);
+
+    askConfirm(
+      `पार्टी मास्टर Excel इम्पोर्ट कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• कुल पंक्तियाँ पढ़ीं: ${totalRows}\n• नई पार्टी जुड़ेंगी: ${addCnt}\n• मौजूदा पार्टी अपडेट होंगी: ${updCnt}${skippedCnt ? `\n• छोड़ी गईं / डुप्लीकेट / अधूरी: ${skippedCnt}` : ''}`,
+      () => {
+        const nowIso = new Date().toISOString();
+        validList.forEach(item => {
+          const prev = existingByMob[item.mobile];
+          if (prev) {
+            prev.name = item.name || prev.name;
+            if (item.studio) prev.studio = item.studio;
+            if (item.address) prev.address = item.address;
+            if (item.clientCity) prev.clientCity = item.clientCity;
+            if (item.state) prev.state = item.state;
+            if (item.email) prev.email = item.email;
+            if (item.pin) prev.pin = item.pin;
+            if (item.businessType) {
+              prev.businessType = item.businessType;
+              prev.businessTypes = item.businessTypes;
+            }
+            if (item.dealerId) prev.dealerId = item.dealerId;
+            if (item.note) prev.note = item.note;
+            prev.status = item.status || prev.status || 'Active';
+            prev.updatedAt = nowIso;
+          } else {
+            const newId = db.members.some(x => x.id === item.id) ? nextId('MBR', db.members) : item.id;
+            const created = Object.assign({}, item, {
+              id: newId,
+              pin: item.pin || gen4DigitPin(),
+              updatedAt: nowIso
+            });
+            delete created._seqIdx;
+            db.members.push(created);
+            existingByMob[item.mobile] = created;
+          }
+        });
+        saveDB();
+        renderAdminMembersView();
+        flashScreen('save');
+        const stEl = $('partyExcelImportStatus');
+        const summaryMsg = `✔ Excel इम्पोर्ट पूर्ण (${file.name}): ${addCnt} नई पार्टी जुड़ीं, ${updCnt} अपडेट हुईं।`;
+        if (stEl) {
+          stEl.textContent = summaryMsg;
+          stEl.classList.remove('hidden');
+        }
+        showToast(summaryMsg, 4500);
+      }
+    );
   }
 
   function syncPermPanelFilter() {
@@ -11243,10 +11410,10 @@
     {
       key: 'members',
       group: 'master',
-      sheetName: 'Members_Master',
-      aliases: ['members_master', 'members', 'm_member', 'client_master'],
-      enLabel: 'Member Master',
-      label: '🧑‍💻 मेंबर मास्टर (Clients)',
+      sheetName: 'Party_Master',
+      aliases: ['party_master', 'members_master', 'members', 'm_member', 'client_master', 'party'],
+      enLabel: 'Party Master',
+      label: '🧑‍💻 पार्टी मास्टर (Party Master)',
       dated: false,
       getRows() {
         syncMembersFromRegistrations(db, true);
@@ -11260,18 +11427,7 @@
         };
       },
       importRows(records, bounds, mode) {
-        const mapped = records.map((rec, i) => {
-          const mob = String(rec.Mobile || '').replace(/\D/g, '').slice(-10);
-          return {
-            id: String(rec.ID || ('MBR-' + Date.now() + '-' + i)).trim(),
-            businessType: String(rec.BusinessType || '').trim(),
-            dealerId: String(rec.DealerID || '').trim(),
-            status: String(rec.Status || 'Active').trim(),
-            joinedDate: normalizeExcelDate(rec.JoinedDate) || getTodayIsoLocal(),
-            note: String(rec.Note || '').trim(),
-            createdAt: new Date().toISOString()
-          };
-        }).filter(m => m.name && m.mobile);
+        const mapped = records.map((rec, i) => mapExcelRowToMemberRecord(rec, i)).filter(Boolean);
         db.members = mergeOrReplaceArray(db.members, mapped, bounds, mode, null, (c, n) => c.id === n.id || (n.mobile && c.mobile === n.mobile));
         return mapped.length;
       }
@@ -12272,7 +12428,7 @@
         m.id, m.name, m.mobile, m.pin, m.studio || '', m.address || '', m.clientCity || '', m.stateNorm || '', m.email || '',
         m.businessType || '', m.wsCount, m.purchased ? 'Yes' : 'NO', m.status || 'Active', m.note || ''
       ]);
-      filename = 'members-master.csv';
+      filename = 'party-master.csv';
     } else if (kind === 'workshop') {
       headers = ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
       rows = getFilteredWorkshopReportRows().map(r => {
@@ -13866,7 +14022,36 @@
           syncMembersFromRegistrations(db, true);
           saveDB();
           renderAdminMembersView();
-          showToast('✔ सभी रजिस्ट्रेशन से मेंबर डेटाबेस सिंक हो गया!');
+          showToast('✔ सभी रजिस्ट्रेशन से पार्टी डेटाबेस सिंक हो गया!');
+        });
+        $('partyExcelSampleBtn')?.addEventListener('click', () => {
+          const blob = MiniXLSX.buildXlsxBlob([
+            {
+              name: 'Party_Master',
+              headers: ['Name', 'Mobile', 'Studio', 'Address', 'City', 'State', 'Email', 'PIN', 'BusinessType', 'DealerID', 'Status', 'Note'],
+              rows: [
+                ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CHHATTISGARH', 'rahul@example.com', '1234', 'Studio', '', 'Active', 'सैंपल पार्टी एंट्री']
+              ]
+            }
+          ]);
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = 'Party_Master_Sample.xlsx';
+          a.click();
+          showToast('✔ सैंपल Excel टेम्पलेट डाउनलोड हो गया।');
+        });
+        $('partyExcelImportBtn')?.addEventListener('click', () => {
+          const inp = $('partyExcelImportInput');
+          if (inp) {
+            inp.value = '';
+            inp.click();
+          }
+        });
+        $('partyExcelImportInput')?.addEventListener('change', async e => {
+          const file = e.target && e.target.files && e.target.files[0];
+          if (!file) return;
+          e.target.value = '';
+          await handlePartyMasterExcelImport(file);
         });
         ['memberSearchInput', 'memberFilterStatus', 'memberFilterState', 'memberFilterCity'].forEach(id => {
           $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
@@ -13874,7 +14059,7 @@
         $('resetMemberFormBtn')?.addEventListener('click', () => {
           $('adminMemberForm')?.reset();
           if ($('editMemberId')) $('editMemberId').value = '';
-          if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया मेंबर जोड़ें / एडिट करें';
+          if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया पार्टी जोड़ें / एडिट करें';
           $('resetMemberFormBtn')?.classList.add('hidden');
           $('memBizOtherWrap')?.classList.add('hidden');
           if ($('memPin')) $('memPin').value = gen4DigitPin();
@@ -13917,7 +14102,7 @@
           if (!Array.isArray(db.members)) db.members = [];
           const dupMob = db.members.find(m => m.id !== editId && String(m.mobile || '').trim() === mobile);
           if (dupMob) {
-            showToast('⚠️ यह मोबाइल नंबर (' + mobile + ') पहले से मेंबर मास्टर में दर्ज है (' + dupMob.name + ')!');
+            showToast('⚠️ यह मोबाइल नंबर (' + mobile + ') पहले से पार्टी मास्टर में दर्ज है (' + dupMob.name + ')!');
             return;
           }
 
@@ -13982,11 +14167,11 @@
             $('resetMemberFormBtn')?.click();
             renderAdminMembersView();
             flashScreen(editId ? 'edit' : 'save');
-            showToast(editId ? '✔ मेंबर प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया मेंबर मास्टर रिकॉर्ड जुड़ गया!');
+            showToast(editId ? '✔ पार्टी प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया पार्टी मास्टर रिकॉर्ड जुड़ गया!');
           };
 
           if (editId) {
-            askConfirm(`क्या आप मेंबर "${name}" (${mobile}) के बदलाव सेव व सभी जुड़े रिकॉर्ड्स में सिंक करना चाहते हैं?`, doSaveMember);
+            askConfirm(`क्या आप पार्टी "${name}" (${mobile}) के बदलाव सेव व सभी जुड़े रिकॉर्ड्स में सिंक करना चाहते हैं?`, doSaveMember);
           } else {
             doSaveMember();
           }
@@ -15413,12 +15598,12 @@
             const mob = String(m.mobile || '').trim();
             const linkedRegs = (db.registrations || []).filter(r => mob && String(r.mobile || '').trim() === mob);
             if (linkedRegs.some(r => !!r.purchased)) {
-              showToast('🚫 इस मेंबर के नाम पर सॉफ्टवेयर सेल / पेमेंट दर्ज है, इसलिए इसे डिलीट नहीं किया जा सकता!', 4500);
+              showToast('🚫 इस पार्टी के नाम पर सॉफ्टवेयर सेल / पेमेंट दर्ज है, इसलिए इसे डिलीट नहीं किया जा सकता!', 4500);
               return;
             }
             const msg = linkedRegs.length
-              ? `⚠️ इस मेंबर "${m.name}" (${mob}) के ${linkedRegs.length} वर्कशॉप रजिस्ट्रेशन भी जुड़े हैं।\nक्या आप वाकई इस मेंबर व इसके सभी अनपेड रजिस्ट्रेशन डिलीट करना चाहते हैं?`
-              : `⚠️ क्या आप वाकई मेंबर "${m.name}" (${mob}) को डिलीट करना चाहते हैं?`;
+              ? `⚠️ इस पार्टी "${m.name}" (${mob}) के ${linkedRegs.length} वर्कशॉप रजिस्ट्रेशन भी जुड़े हैं।\nक्या आप वाकई इस पार्टी व इसके सभी अनपेड रजिस्ट्रेशन डिलीट करना चाहते हैं?`
+              : `⚠️ क्या आप वाकई पार्टी "${m.name}" (${mob}) को डिलीट करना चाहते हैं?`;
             askConfirm(msg, () => {
               db.members = (db.members || []).filter(x => x.id !== mid);
               if (mob) {
@@ -15427,7 +15612,7 @@
               saveDB();
               renderAdminMembersView();
               flashScreen('delete');
-              showToast('मेंबर मास्टर से रिकॉर्ड हटाया गया।');
+              showToast('पार्टी मास्टर से रिकॉर्ड हटाया गया।');
             });
             return;
           }

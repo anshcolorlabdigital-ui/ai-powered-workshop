@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216y" />
+  <link rel="stylesheet" href="styles.css?v=20261216z" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -150,7 +150,7 @@
           <button class="sub-side-btn" data-view="m-developer" type="button">डेवलपर मास्टर</button>
           <button class="sub-side-btn" data-view="m-partner" type="button">मैनेजर मास्टर</button>
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
-          <button class="sub-side-btn" data-view="m-member" type="button">मेंबर मास्टर (Member)</button>
+          <button class="sub-side-btn" data-view="m-member" type="button">पार्टी मास्टर (Party Master)</button>
           <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
@@ -1807,22 +1807,26 @@
         </div>
       </section>
 
-      <!-- 8G-2: MEMBER MASTER (UNIFIED PARTY / CLIENT MASTER) -->
+      <!-- 8G-2: PARTY MASTER (UNIFIED PARTY / CLIENT MASTER) -->
       <section id="view-m-member" class="view-section">
         <div class="view-header-bar">
-          <h2 class="section-red-heading left-align">मेंबर मास्टर (Unified Client / Member Master)</h2>
+          <h2 class="section-red-heading left-align">पार्टी मास्टर (Party Master)</h2>
           <div class="report-export-actions">
+            <button id="partyExcelImportBtn" class="btn btn-green btn-sm" type="button">📤 Excel इम्पोर्ट (.xlsx / .csv)</button>
+            <input id="partyExcelImportInput" type="file" accept=".xlsx,.xls,.csv" hidden />
+            <button id="partyExcelSampleBtn" class="btn btn-outline-dark btn-sm" type="button" title="Excel इम्पोर्ट टेम्पलेट डाउनलोड करें">📄 सैंपल Excel</button>
             <button id="syncMembersNowBtn" class="btn btn-outline-blue btn-sm" type="button">🔄 सभी रजिस्ट्रेशन से सिंक
               करें</button>
             <button class="btn btn-outline-blue btn-sm" data-export-csv="members" type="button">⬇ एक्सेल / CSV</button>
           </div>
         </div>
+        <div id="partyExcelImportStatus" class="muted-note mb-8 hidden" style="font-weight:700;color:#15803d;"></div>
         <div id="memberMasterKpiGrid" class="kpi-grid mb-12"></div>
         <div class="admin-split-grid">
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3 id="memberFormHeading">नया मेंबर जोड़ें / एडिट करें</h3>
-              <button id="resetMemberFormBtn" class="btn-link hidden" type="button">+ नया मेंबर</button>
+              <h3 id="memberFormHeading">नया पार्टी जोड़ें / एडिट करें</h3>
+              <button id="resetMemberFormBtn" class="btn-link hidden" type="button">+ नया पार्टी</button>
             </div>
             <form id="adminMemberForm" class="styled-form">
               <input type="hidden" id="editMemberId" />
@@ -1932,23 +1936,23 @@
                 <label for="memNote">नोट / टिप्पणी</label>
                 <input id="memNote" type="text" placeholder="वैकल्पिक रिमार्क" />
               </div>
-              <button id="memberSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 मेंबर सेव करें</button>
+              <button id="memberSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 पार्टी सेव करें</button>
             </form>
           </div>
 
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3>मेंबर सूची (<span id="memberFilteredCountBadge">0</span>)</h3>
+              <h3>पार्टी सूची (<span id="memberFilteredCountBadge">0</span>)</h3>
             </div>
             <div class="ws-rep-filter-bar" style="grid-template-columns:1.4fr 1fr 1fr 1fr;margin-bottom:10px;">
               <input id="memberSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, ईमेल, शहर खोजें..." />
               <select id="memberFilterStatus">
-                <option value="all">सभी मेंबर</option>
+                <option value="all">सभी पार्टी</option>
                 <option value="no_email">⚠️ ईमेल बाकी (No Email)</option>
                 <option value="has_email">📧 ईमेल दर्ज (Has Email)</option>
                 <option value="purchased">💳 सॉफ्टवेयर ग्राहक (Yes)</option>
                 <option value="not_purchased">⏳ खरीद बाकी (NO)</option>
-                <option value="repeat">🔁 रिपीट मेंबर (2+)</option>
+                <option value="repeat">🔁 रिपीट पार्टी (2+)</option>
               </select>
               <select id="memberFilterState">
                 <option value="all">राज्य (सभी)</option>
@@ -3234,7 +3238,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216y"></script>
+  <script src="portal.js?v=20261216z"></script>
 </body>
 
 </html>
