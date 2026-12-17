@@ -42,10 +42,10 @@ service cloud.firestore {
         && hasValidMobile(request.resource.data)
       );
       allow update: if isAdmin() || (
-        // Self-service limited to attendance check-in, PIN/profile update, or token payment submission
+        // Self-service / Desk update limited to safe non-financial attendance, profile, job & client classification fields
         request.resource.data.mobile == resource.data.mobile
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['status', 'attendanceMethod', 'checkinAt', 'pin', 'email', 'studio', 'address', 'clientCity', 'state', 'tokenPending', 'tokenPaid', 'tokenAmount', 'tokenUtr', 'purchased', 'finalAmount', 'paidAmount', 'balanceAmount', 'allowInstallment', 'installmentCount', 'installmentDurationDays', 'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate'])
+             .hasOnly(['status', 'attendanceMethod', 'checkinAt', 'pin', 'email', 'studio', 'address', 'clientCity', 'state', 'tokenPending', 'tokenPaid', 'tokenAmount', 'tokenUtr', 'purchased', 'finalAmount', 'paidAmount', 'balanceAmount', 'allowInstallment', 'installmentCount', 'installmentDurationDays', 'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate', 'name', 'businessType', 'businessTypes', 'businessOther', 'customerCategory', 'isRegularClient', 'dataSource', 'sourceDetail', 'updatedAt'])
       );
       allow delete: if isAdmin();
     }
@@ -85,7 +85,7 @@ service cloud.firestore {
       allow update: if isAdmin() || (
         request.resource.data.mobile == resource.data.mobile
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['pin', 'email', 'studio', 'address', 'clientCity', 'state', 'updatedAt'])
+             .hasOnly(['name', 'pin', 'email', 'studio', 'address', 'clientCity', 'state', 'businessType', 'businessTypes', 'businessOther', 'customerCategory', 'isRegularClient', 'dataSource', 'sourceDetail', 'note', 'updatedAt'])
       );
       allow delete: if isAdmin();
     }
@@ -97,6 +97,22 @@ service cloud.firestore {
         && request.resource.data.memberKey.size() >= 1
         && request.resource.data.note is string
         && request.resource.data.note.size() >= 1
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 5B. WHATSAPP MESSAGE & MEDIA TEMPLATES (Synced across portal staff/managers)
+    match /waTemplates/{tplId} {
+      allow read: if true;
+      allow create, update: if isAdmin() || (
+        request.resource.data.keys().hasOnly([
+          'id', 'kind', 'code', 'title', 'text',
+          'fileName', 'mimeType', 'fileDataUrl', 'fileUrl',
+          'deleted', 'deletedAt', 'updatedAt', 'createdAt', 'createdBy'
+        ])
+        && request.resource.data.kind in ['text', 'media']
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
       );
       allow delete: if isAdmin();
     }

@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ar" />
+  <link rel="stylesheet" href="styles.css?v=20261217a" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -153,6 +153,7 @@
           <button class="sub-side-btn" data-view="m-datasource" type="button">डेटा सोर्स मास्टर</button>
           <button class="sub-side-btn" data-view="m-member" type="button">पार्टी मास्टर (Party Master)</button>
           <button class="sub-side-btn" data-view="m-customer" type="button">कस्टमर मास्टर (Customer Master)</button>
+          <button class="sub-side-btn" data-view="m-whatsapp" type="button">WhatsApp टेक्स्ट व टेम्पलेट मास्टर</button>
           <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
@@ -1970,6 +1971,8 @@
                     <span>Album Designer</span></label>
                   <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="Video Editor" /> <span>Video
                       Editor</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="ID CARD" /> <span>ID
+                      CARD</span></label>
                   <label class="biz-chip"><input type="checkbox" class="mem-biz-chk" value="CSC / Online Job" />
                     <span>CSC / Online Job</span></label>
                   <label class="biz-chip"><input type="checkbox" id="memBizOtherChk" class="mem-biz-chk"
@@ -2150,6 +2153,78 @@
         </div>
       </section>
 
+      <!-- 8G-3: WHATSAPP MESSAGE & MEDIA TEMPLATE MASTER -->
+      <section id="view-m-whatsapp" class="view-section">
+        <div class="view-header-bar">
+          <div>
+            <h2 class="section-red-heading left-align" style="margin:0;">WhatsApp टेक्स्ट व टेम्पलेट मास्टर (WhatsApp Master)</h2>
+            <p class="muted-note" style="margin:2px 0 0;">कोड/नंबर (MSG-1, FILE-1) व नाम से टेक्स्ट मैसेज और इमेज/फ़ाइल टेम्पलेट सेव करें — फॉलोअप हिस्ट्री से 1 क्लिक में चुनें</p>
+          </div>
+          <button class="btn btn-outline-blue btn-sm" data-jump="r-followup" type="button">फॉलोअप हिस्ट्री खोलें →</button>
+        </div>
+
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="waTextTplHeading">📝 टेक्स्ट मैसेज मास्टर (Text Messages)</h3>
+              <button id="resetWaTextTplBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="waTextTplForm">
+              <input type="hidden" id="editWaTextTplId" />
+              <div class="grid-2 gap-8">
+                <div class="form-group">
+                  <label for="waTextTplCode">मैसेज नं. / कोड *</label>
+                  <input id="waTextTplCode" type="text" required placeholder="जैसे: MSG-1" maxlength="20" />
+                </div>
+                <div class="form-group">
+                  <label for="waTextTplTitle">मैसेज नाम / विषय *</label>
+                  <input id="waTextTplTitle" type="text" required placeholder="जैसे: ऑफर आमंत्रण / डेमो लिंक" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="waTextTplBody">पूरा WhatsApp मैसेज टेक्स्ट *</label>
+                <textarea id="waTextTplBody" rows="4" required placeholder="मैसेज यहाँ टाइप करें... (आप {name}, {studio}, {city} का उपयोग कर सकते हैं)"></textarea>
+                <small class="muted-note">टिप: <code>{name}</code>, <code>{studio}</code>, <code>{city}</code> लिखने पर फॉलोअप में पार्टी का नाम अपने-आप जुड़ जाएगा।</small>
+              </div>
+              <button id="waTextTplSubmitBtn" type="submit" class="btn btn-primary btn-block">💾 टेक्स्ट मैसेज सेव करें</button>
+            </form>
+            <div id="waTextTplTableWrap" class="table-responsive mt-10"></div>
+          </div>
+
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="waMediaTplHeading">🖼️ फ़ाइल / टेम्पलेट मास्टर (Image / PDF / Media)</h3>
+              <button id="resetWaMediaTplBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="waMediaTplForm">
+              <input type="hidden" id="editWaMediaTplId" />
+              <div class="grid-2 gap-8">
+                <div class="form-group">
+                  <label for="waMediaTplCode">फ़ाइल नं. / कोड *</label>
+                  <input id="waMediaTplCode" type="text" required placeholder="जैसे: FILE-1" maxlength="20" />
+                </div>
+                <div class="form-group">
+                  <label for="waMediaTplTitle">फ़ाइल नाम / टेम्पलेट शीर्षक *</label>
+                  <input id="waMediaTplTitle" type="text" required placeholder="जैसे: मेन पोस्टर / रेट कार्ड" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="waMediaTplFileInput">इमेज / PDF फ़ाइल चुनें (jpg, png, pdf)</label>
+                <input id="waMediaTplFileInput" type="file" accept="image/*,.pdf,.mp4" />
+                <div id="waMediaTplPreviewBox" class="wa-tpl-preview-box hidden mt-6"></div>
+              </div>
+              <div class="form-group">
+                <label for="waMediaTplUrlInput">या बड़ी फ़ाइल / वीडियो लिंक URL (वैकल्पिक — mp4/Drive लिंक के लिए)</label>
+                <input id="waMediaTplUrlInput" type="url" placeholder="https://..." />
+                <small class="muted-note">इमेज (JPG/PNG) सीधे सेव व कॉपी हो जाती है; बड़ी MP4/PDF के लिए Google Drive या YouTube लिंक डालना सबसे तेज़ रहता है।</small>
+              </div>
+              <button id="waMediaTplSubmitBtn" type="submit" class="btn btn-green btn-block">💾 फ़ाइल टेम्पलेट सेव करें</button>
+            </form>
+            <div id="waMediaTplTableWrap" class="table-responsive mt-10"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- 8H: USER MANAGEMENT (USER MASTER + GRANULAR ROLE PERMISSIONS) -->
       <section id="view-m-permissions" class="view-section">
         <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट (यूज़र मास्टर एवं रोल परमिशन)</h2>
@@ -2313,8 +2388,8 @@
 
       <!-- 9A-2: MEMBERS ACTIVITY & FOLLOW-UP HISTORY -->
       <section id="view-r-followup" class="view-section">
-        <div class="view-header-bar" style="margin-bottom:8px;">
-          <h2 class="section-red-heading left-align">मेंबर्स एक्टिविटी व फॉलोअप हिस्ट्री</h2>
+        <div class="view-header-bar fu-top-header-bar">
+          <h2 class="section-red-heading left-align" style="margin:0;">फॉलोअप हिस्ट्री</h2>
           <div class="fu-top-filters-row">
             <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="डेटा सोर्स फिल्टर">
               <option value="all">डेटा सोर्स (सभी)</option>
@@ -2324,15 +2399,15 @@
               <option value="present">✔ उपस्थित (Present)</option>
               <option value="absent">✖ अनुपस्थित / अन्य</option>
             </select>
-            <select id="followupRegularFilter" class="fu-mid-source-select is-sm" aria-label="रेगुलर क्लाइंट फिल्टर">
-              <option value="all">रेगुलर क्लाइंट (सभी)</option>
+            <select id="followupRegularFilter" class="fu-mid-source-select is-sm" aria-label="क्लाइंट टाइप फिल्टर">
+              <option value="all">⭐ CLIENT TYPE (सभी)</option>
               <option value="regular">⭐ Regular Client</option>
-              <option value="non_regular">सामान्य (Non-Regular)</option>
+              <option value="irregular">🔄 In-Regular Client</option>
+              <option value="unknown">❓ Unknown Client</option>
             </select>
           </div>
           <div class="report-export-actions">
-            <button class="btn btn-outline-blue btn-sm" data-jump="r-workshop" type="button">← रजिस्ट्रेशन व सेल
-              रिपोर्ट</button>
+            <button class="btn btn-outline-dark btn-sm fu-back-ws-btn" data-jump="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट पर वापस जाएं">← रजिस्ट्रेशन व सेल रिपोर्ट</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
         </div>
@@ -3491,7 +3566,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ar"></script>
+  <script src="portal.js?v=20261217a"></script>
 </body>
 
 </html>

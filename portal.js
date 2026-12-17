@@ -40,6 +40,7 @@
     'm-admin': 'view_m_admin',
     'm-member': 'view_m_member',
     'm-customer': 'view_m_customer',
+    'm-whatsapp': 'view_m_whatsapp',
     'm-permissions': 'view_m_permissions',
     'r-workshop': 'view_r_workshop',
     'r-followup': 'view_r_followup',
@@ -108,6 +109,7 @@
     { group: 'master', key: 'view_m_datasource', label: 'मास्टर: डेटा सोर्स मास्टर (Data Source Master)' },
     { group: 'master', key: 'view_m_member', label: 'मास्टर: पार्टी मास्टर (Party Master)' },
     { group: 'master', key: 'view_m_customer', label: 'मास्टर: कस्टमर मास्टर (रेगुलर / इन रेगुलर / अनजान)' },
+    { group: 'master', key: 'view_m_whatsapp', label: 'मास्टर: WhatsApp टेक्स्ट व टेम्पलेट मास्टर' },
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
     // 10. रिपोर्ट
@@ -164,6 +166,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -213,6 +216,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -262,6 +266,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -311,6 +316,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -360,6 +366,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -409,6 +416,7 @@
         view_m_admin: false,
         view_m_member: false,
         view_m_customer: false,
+        view_m_whatsapp: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -458,6 +466,7 @@
         view_m_admin: true,
         view_m_member: true,
         view_m_customer: true,
+        view_m_whatsapp: true,
         view_m_permissions: true,
         view_r_workshop: true,
         view_r_followup: true,
@@ -507,6 +516,7 @@
         view_m_admin: true,
         view_m_member: true,
         view_m_customer: true,
+        view_m_whatsapp: true,
         view_m_permissions: true,
         view_r_workshop: true,
         view_r_followup: true,
@@ -1354,7 +1364,10 @@
       tokenBookings: [],
       followups: [],
       members: [],
-      partySources: []
+      partySources: [],
+      waTextTemplates: [],
+      waMediaTemplates: [],
+      waDeletedTemplates: []
     };
   }
 
@@ -1395,6 +1408,11 @@
   let followupRepPage = 1;
   let activeCustomerMasterTab = 'regular';
   let customerMasterPage = 1;
+  let activeFuWaTextTplId = '';
+  let activeFuWaMediaTplId = '';
+  let _fuWaDraftTextByMember = {};
+  let _fuWaLocalFileState = null;
+  let _waMasterDraftFile = null;
 
   function loadDB() {
     let raw = null;
@@ -1701,6 +1719,9 @@
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
     recoverFollowupsFromTinyBackup(out);
+    out.waTextTemplates = Array.isArray(out.waTextTemplates) ? out.waTextTemplates.filter(t => t && !t.deleted) : [];
+    out.waMediaTemplates = Array.isArray(out.waMediaTemplates) ? out.waMediaTemplates.filter(m => m && !m.deleted) : [];
+    out.waDeletedTemplates = Array.isArray(out.waDeletedTemplates) ? out.waDeletedTemplates.filter(Boolean) : [];
     out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
     const LEGACY_SEEDED_SOURCES = new Set([
       'registration', 'reg', 'whatsapp registration', 'wa reg',
@@ -1828,15 +1849,85 @@
     'address', 'clientCity', 'state', 'tokenPending', 'tokenPaid', 'tokenAmount',
     'tokenUtr', 'purchased', 'finalAmount', 'paidAmount', 'balanceAmount',
     'allowInstallment', 'installmentCount', 'installmentDurationDays',
-    'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate'
+    'installmentSchedule', 'payMode', 'licenseKey', 'bookingRate',
+    'name', 'businessType', 'businessTypes', 'businessOther',
+    'customerCategory', 'isRegularClient', 'dataSource', 'sourceDetail', 'updatedAt'
   ];
 
-  function pickPublicRegUpdateFields(item) {
+  const PUBLIC_MEM_UPDATE_KEYS = [
+    'name', 'pin', 'email', 'studio', 'address', 'clientCity', 'state',
+    'businessType', 'businessTypes', 'businessOther',
+    'customerCategory', 'isRegularClient', 'dataSource', 'sourceDetail', 'note', 'updatedAt'
+  ];
+
+  function pickAllowedFields(item, keys) {
     const out = {};
-    PUBLIC_REG_UPDATE_KEYS.forEach(k => {
+    keys.forEach(k => {
       if (item && item[k] !== undefined) out[k] = JSON.parse(JSON.stringify(item[k]));
     });
     return out;
+  }
+
+  function pickPublicRegUpdateFields(item) {
+    return pickAllowedFields(item, PUBLIC_REG_UPDATE_KEYS);
+  }
+
+  function pickPublicMemUpdateFields(item) {
+    return pickAllowedFields(item, PUBLIC_MEM_UPDATE_KEYS);
+  }
+
+  function buildWaTemplateDocsList(src) {
+    const t = src || db || {};
+    const delMap = {};
+    (Array.isArray(t.waDeletedTemplates) ? t.waDeletedTemplates : []).forEach(d => {
+      if (d && d.id) delMap[String(d.id)] = d;
+    });
+    const out = [];
+    (Array.isArray(t.waTextTemplates) ? t.waTextTemplates : []).forEach(x => {
+      if (!x || !x.id) return;
+      out.push(Object.assign({}, x, { kind: 'text' }));
+    });
+    (Array.isArray(t.waMediaTemplates) ? t.waMediaTemplates : []).forEach(x => {
+      if (!x || !x.id) return;
+      out.push(Object.assign({}, x, { kind: 'media' }));
+    });
+    Object.values(delMap).forEach(d => {
+      if (!out.some(o => String(o.id) === String(d.id))) out.push(d);
+    });
+    return out;
+  }
+
+  function applyWaTemplateDocsList(src, docs) {
+    const t = src || db;
+    if (!t || !Array.isArray(docs) || !docs.length) return;
+    const byId = {};
+    buildWaTemplateDocsList(t).forEach(item => {
+      if (item && item.id) byId[String(item.id)] = item;
+    });
+    docs.forEach(docItem => {
+      if (!docItem || !docItem.id) return;
+      const sid = String(docItem.id);
+      const prev = byId[sid];
+      if (!prev) {
+        byId[sid] = docItem;
+      } else {
+        const pt = String(prev.updatedAt || prev.deletedAt || prev.createdAt || '');
+        const ct = String(docItem.updatedAt || docItem.deletedAt || docItem.createdAt || '');
+        byId[sid] = ct >= pt ? Object.assign({}, prev, docItem) : Object.assign({}, docItem, prev);
+      }
+    });
+    const nextText = [];
+    const nextMedia = [];
+    const nextDel = [];
+    Object.values(byId).forEach(item => {
+      if (!item || !item.id) return;
+      if (item.deleted) nextDel.push(item);
+      else if (item.kind === 'media') nextMedia.push(item);
+      else if (item.kind === 'text') nextText.push(item);
+    });
+    t.waTextTemplates = nextText;
+    t.waMediaTemplates = nextMedia;
+    t.waDeletedTemplates = nextDel;
   }
 
   function docSig(item) {
@@ -1891,7 +1982,10 @@
     for (let i = 0; i < queue.length; i++) {
       const entry = queue[i];
       if (!entry || !entry.col || !entry.id) continue;
-      const item = (Array.isArray(db[entry.col]) ? db[entry.col] : []).find(x => String(x && x.id) === String(entry.id));
+      const allItems = entry.col === 'waTemplates'
+        ? buildWaTemplateDocsList(db)
+        : (Array.isArray(db[entry.col]) ? db[entry.col] : []);
+      const item = allItems.find(x => String(x && x.id) === String(entry.id));
       if (!item) {
         clearPendingCloudId(entry.col, entry.id);
         continue;
@@ -1899,9 +1993,10 @@
       try {
         const ref = _cloudFs.collection(entry.col).doc(String(item.id));
         const isFbAdmQ = !!(_cloudAuth && _cloudAuth.currentUser);
-        if (!isFbAdmQ && entry.col === 'registrations') {
+        if (!isFbAdmQ && (entry.col === 'registrations' || entry.col === 'members')) {
+          const upd = entry.col === 'members' ? pickPublicMemUpdateFields(item) : pickPublicRegUpdateFields(item);
           try {
-            await ref.update(pickPublicRegUpdateFields(item));
+            await ref.update(upd);
           } catch (uErr) {
             if (uErr && uErr.code === 'not-found') {
               await ref.set(JSON.parse(JSON.stringify(item)), { merge: true });
@@ -2190,6 +2285,12 @@
       });
       db.partySources = uniqSrc;
     }
+    if (Array.isArray(d.waTextTemplates)) {
+      db.waTextTemplates = mergeCloudDocsById(db.waTextTemplates || [], d.waTextTemplates).filter(x => x && !x.deleted);
+    }
+    if (Array.isArray(d.waMediaTemplates)) {
+      db.waMediaTemplates = mergeCloudDocsById(db.waMediaTemplates || [], d.waMediaTemplates).filter(x => x && !x.deleted);
+    }
     ensureRolesInitialized(db);
   }
 
@@ -2207,7 +2308,7 @@
         const isPrivilegedSess = !!(session && (isPrivilegedDeskRole(session.role) || session.role === 'Dealer'));
         const doFullCols = isFbAdminPull || !!fullSync || isPrivilegedSess;
         const lightPublicCols = ['categories', 'workshops'];
-        const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups'];
+        const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups', 'waTemplates'];
         const adminCols = isFbAdminPull
           ? ['dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
           : [];
@@ -2230,7 +2331,9 @@
               items: db.items || [],
               roles: db.roles || [],
               rolePermissions: db.rolePermissions || {},
-              partySources: db.partySources || []
+              partySources: db.partySources || [],
+              waTextTemplates: db.waTextTemplates || [],
+              waMediaTemplates: db.waMediaTemplates || []
             });
           }
         } catch (stateErr) {
@@ -2256,8 +2359,12 @@
             recordCloudSigs(col, docs);
             if (col === 'registrations') _cloudLastRegCount = docs.length;
             if (docs.length) {
-              db[col] = mergeCloudDocsById(db[col], docs);
-              if (col === 'members') deduplicateMembersList(db);
+              if (col === 'waTemplates') {
+                applyWaTemplateDocsList(db, docs);
+              } else {
+                db[col] = mergeCloudDocsById(db[col], docs);
+                if (col === 'members') deduplicateMembersList(db);
+              }
             }
           } catch (colErr) {
             if (isFirestoreQuotaErr(colErr)) {
@@ -2304,6 +2411,8 @@
                 roles: db.roles || [],
                 rolePermissions: db.rolePermissions || {},
                 partySources: db.partySources || [],
+                waTextTemplates: db.waTextTemplates || [],
+                waMediaTemplates: db.waMediaTemplates || [],
                 updatedAt: new Date().toISOString()
               };
               await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
@@ -2314,7 +2423,9 @@
                 items: stPayload.items,
                 roles: stPayload.roles,
                 rolePermissions: stPayload.rolePermissions,
-                partySources: stPayload.partySources
+                partySources: stPayload.partySources,
+                waTextTemplates: stPayload.waTextTemplates,
+                waMediaTemplates: stPayload.waMediaTemplates
               });
             } catch (vPushErr) { }
           }
@@ -2384,8 +2495,8 @@
     const isFbAdmin = !!(_cloudAuth && _cloudAuth.currentUser);
     try {
       const targetCols = isFbAdmin
-        ? ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
-        : ['registrations', 'members', 'helpRequests', 'tokenBookings', 'followups'];
+        ? ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups', 'waTemplates', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
+        : ['registrations', 'members', 'helpRequests', 'tokenBookings', 'followups', 'waTemplates'];
 
       if (isFbAdmin) {
         db.settings = db.settings || {};
@@ -2406,7 +2517,9 @@
           items: db.items || [],
           roles: cleanRoles,
           rolePermissions: db.rolePermissions || {},
-          partySources: db.partySources || []
+          partySources: db.partySources || [],
+          waTextTemplates: db.waTextTemplates || [],
+          waMediaTemplates: db.waMediaTemplates || []
         };
         const pubSig = docSig(pubObj);
         if (forceAll || !_cloudInitialPullOk || pubSig !== _lastPubStateSig) {
@@ -2425,7 +2538,9 @@
       for (let c = 0; c < targetCols.length; c++) {
         if (quotaHit) break;
         const col = targetCols[c];
-        const items = Array.isArray(db[col]) ? db[col] : [];
+        const items = col === 'waTemplates'
+          ? buildWaTemplateDocsList(db)
+          : (Array.isArray(db[col]) ? db[col] : []);
         const curIds = new Set(items.filter(x => x && x.id).map(x => String(x.id)));
 
         // Propagate deletions to Firestore when signed in as Admin
@@ -2477,8 +2592,8 @@
           slice.forEach(item => {
             const sid = String(item.id);
             const ref = _cloudFs.collection(col).doc(sid);
-            if (!isFbAdmin && col === 'registrations' && _cloudKnownIds[col].has(sid)) {
-              batch.update(ref, pickPublicRegUpdateFields(item));
+            if (!isFbAdmin && (col === 'registrations' || col === 'members') && _cloudKnownIds[col].has(sid)) {
+              batch.update(ref, col === 'members' ? pickPublicMemUpdateFields(item) : pickPublicRegUpdateFields(item));
             } else {
               batch.set(ref, JSON.parse(JSON.stringify(item)), { merge: true });
             }
@@ -2506,8 +2621,8 @@
               try {
                 const sid = String(it.id);
                 const ref = _cloudFs.collection(col).doc(sid);
-                if (!isFbAdmin && col === 'registrations' && _cloudKnownIds[col].has(sid)) {
-                  await ref.update(pickPublicRegUpdateFields(it));
+                if (!isFbAdmin && (col === 'registrations' || col === 'members') && _cloudKnownIds[col].has(sid)) {
+                  await ref.update(col === 'members' ? pickPublicMemUpdateFields(it) : pickPublicRegUpdateFields(it));
                 } else {
                   await ref.set(JSON.parse(JSON.stringify(it)), { merge: true });
                 }
@@ -3941,6 +4056,9 @@
         break;
       case 'm-customer':
         renderAdminCustomerMasterView();
+        break;
+      case 'm-whatsapp':
+        renderAdminWaMasterView();
         break;
       case 'm-permissions':
         renderPermissionsMatrix();
@@ -9241,8 +9359,17 @@
     const bList = Array.isArray(m.businessTypes) && m.businessTypes.length
       ? m.businessTypes
       : String(m.businessType || '').split(',').map(s => s.trim()).filter(Boolean);
+    const hasLow = s => bList.some(b => String(b).toLowerCase() === s.toLowerCase());
     document.querySelectorAll('.mem-biz-chk').forEach(chk => {
-      chk.checked = bList.some(b => b === chk.value || (chk.value === 'Other' && b.startsWith('Other')));
+      if (chk.value === 'Other') {
+        chk.checked = bList.some(b => /^Other/i.test(b));
+      } else if (chk.value === 'CSC / Online Job') {
+        chk.checked = hasLow('CSC / Online Job') || hasLow('ON LINE CSC') || hasLow('Online CSC');
+      } else if (chk.value === 'Freelancer') {
+        chk.checked = hasLow('Freelancer') || hasLow('Freelancer Photo') || hasLow('Freelancer Video');
+      } else {
+        chk.checked = hasLow(chk.value);
+      }
     });
     const otherEntry = bList.find(b => b.startsWith('Other'));
     const otherText = m.businessOther || (otherEntry ? otherEntry.replace(/^Other\s*\((.*)\)$/i, '$1') : '');
@@ -9504,6 +9631,372 @@
         </tbody>
       </table>
     `;
+  }
+
+  /** Compress image file to compact DataURL or read small non-image file (PDF <= 250KB). */
+  function compressImageToDataUrl(file, maxDim = 900, quality = 0.78) {
+    return new Promise((resolve, reject) => {
+      if (!file) {
+        reject(new Error('कोई फ़ाइल नहीं चुनी गई।'));
+        return;
+      }
+      const mime = String(file.type || '').toLowerCase();
+      const name = String(file.name || 'file');
+      if (mime.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('इमेज पढ़ी नहीं जा सकी।'));
+        reader.onload = ev => {
+          const img = new Image();
+          img.onerror = () => resolve({ name, mimeType: mime, dataUrl: ev.target.result });
+          img.onload = () => {
+            try {
+              const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+              const w = Math.max(1, Math.round(img.width * scale));
+              const h = Math.max(1, Math.round(img.height * scale));
+              const canvas = document.createElement('canvas');
+              canvas.width = w;
+              canvas.height = h;
+              const ctx = canvas.getContext('2d');
+              ctx.drawImage(img, 0, 0, w, h);
+              const outMime = mime === 'image/png' ? 'image/png' : 'image/jpeg';
+              const dataUrl = canvas.toDataURL(outMime, quality);
+              resolve({ name, mimeType: outMime, dataUrl });
+            } catch (err) {
+              resolve({ name, mimeType: mime, dataUrl: ev.target.result });
+            }
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (file.size > 260 * 1024) {
+        reject(new Error('250KB से बड़ी PDF/MP4 सीधे सेव नहीं की जा सकती — कृपया नीचे URL बॉक्स में लिंक डालें (या Follow-up में Attach Image से सीधे भेजें)।'));
+        return;
+      }
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('फ़ाइल पढ़ी नहीं जा सकी।'));
+      reader.onload = ev => resolve({ name, mimeType: mime || 'application/octet-stream', dataUrl: ev.target.result });
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /** Convert an image DataURL/URL into a PNG Blob suitable for Clipboard API pasting. */
+  function dataUrlToPngBlob(srcUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onerror = () => reject(new Error('PNG कॉपी नहीं बन सकी।'));
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = img.width || 1;
+          canvas.height = img.height || 1;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0);
+          canvas.toBlob(blob => {
+            if (blob) resolve(blob);
+            else reject(new Error('Blob निर्माण विफल।'));
+          }, 'image/png');
+        } catch (err) {
+          reject(err);
+        }
+      };
+      img.src = srcUrl;
+    });
+  }
+
+  function getNextWaTplCode(list, prefix) {
+    let maxNum = 0;
+    (list || []).forEach(it => {
+      const m = String((it && it.code) || '').match(/(\d+)$/);
+      if (m) maxNum = Math.max(maxNum, Number(m[1]) || 0);
+    });
+    return `${prefix}-${maxNum + 1}`;
+  }
+
+  function resetWaTextTplForm() {
+    $('waTextTplForm')?.reset();
+    if ($('editWaTextTplId')) $('editWaTextTplId').value = '';
+    if ($('waTextTplHeading')) $('waTextTplHeading').textContent = '📝 टेक्स्ट मैसेज मास्टर (Text Messages)';
+    $('resetWaTextTplBtn')?.classList.add('hidden');
+    if ($('waTextTplCode')) $('waTextTplCode').value = getNextWaTplCode(db.waTextTemplates, 'MSG');
+  }
+
+  function resetWaMediaTplForm() {
+    $('waMediaTplForm')?.reset();
+    _waMasterDraftFile = null;
+    if ($('editWaMediaTplId')) $('editWaMediaTplId').value = '';
+    if ($('waMediaTplHeading')) $('waMediaTplHeading').textContent = '🖼️ फ़ाइल / टेम्पलेट मास्टर (Image / PDF / Media)';
+    $('resetWaMediaTplBtn')?.classList.add('hidden');
+    if ($('waMediaTplCode')) $('waMediaTplCode').value = getNextWaTplCode(db.waMediaTemplates, 'FILE');
+    const prevBox = $('waMediaTplPreviewBox');
+    if (prevBox) {
+      prevBox.classList.add('hidden');
+      prevBox.innerHTML = '';
+    }
+  }
+
+  function renderWaMasterMediaPreview(box, info) {
+    if (!box) return;
+    if (!info || (!info.dataUrl && !info.fileUrl && !info.fileName)) {
+      box.classList.add('hidden');
+      box.innerHTML = '';
+      return;
+    }
+    const isImg = (info.mimeType || '').startsWith('image/') && info.dataUrl;
+    box.classList.remove('hidden');
+    box.innerHTML = `
+      ${isImg ? `<img class="wa-tpl-thumb" src="${info.dataUrl}" alt="" />` : '<span style="font-size:20px;">📎</span>'}
+      <div style="flex:1;min-width:0;">
+        <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(info.name || info.fileName || 'चयनित फ़ाइल')}</div>
+        ${info.fileUrl ? `<div class="muted-note" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 ${esc(info.fileUrl)}</div>` : ''}
+      </div>
+    `;
+  }
+
+  function loadWaTextTplIntoForm(id) {
+    const t = (db.waTextTemplates || []).find(x => x.id === id);
+    if (!t) return;
+    if ($('editWaTextTplId')) $('editWaTextTplId').value = t.id;
+    if ($('waTextTplHeading')) $('waTextTplHeading').textContent = 'मैसेज एडिट करें: ' + (t.code || t.title);
+    $('resetWaTextTplBtn')?.classList.remove('hidden');
+    if ($('waTextTplCode')) $('waTextTplCode').value = t.code || '';
+    if ($('waTextTplTitle')) $('waTextTplTitle').value = t.title || '';
+    if ($('waTextTplBody')) $('waTextTplBody').value = t.text || '';
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function loadWaMediaTplIntoForm(id) {
+    const m = (db.waMediaTemplates || []).find(x => x.id === id);
+    if (!m) return;
+    if ($('editWaMediaTplId')) $('editWaMediaTplId').value = m.id;
+    if ($('waMediaTplHeading')) $('waMediaTplHeading').textContent = 'फ़ाइल एडिट करें: ' + (m.code || m.title);
+    $('resetWaMediaTplBtn')?.classList.remove('hidden');
+    if ($('waMediaTplCode')) $('waMediaTplCode').value = m.code || '';
+    if ($('waMediaTplTitle')) $('waMediaTplTitle').value = m.title || '';
+    if ($('waMediaTplUrlInput')) $('waMediaTplUrlInput').value = m.fileUrl || '';
+    _waMasterDraftFile = m.fileDataUrl
+      ? { name: m.fileName || 'saved-file', mimeType: m.mimeType || 'image/jpeg', dataUrl: m.fileDataUrl }
+      : null;
+    renderWaMasterMediaPreview($('waMediaTplPreviewBox'), {
+      name: m.fileName,
+      mimeType: m.mimeType,
+      dataUrl: m.fileDataUrl,
+      fileUrl: m.fileUrl
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderAdminWaMasterView() {
+    const textList = (db.waTextTemplates || []).filter(t => t && !t.deleted);
+    const mediaList = (db.waMediaTemplates || []).filter(m => m && !m.deleted);
+
+    if ($('waTextTplCode') && !($('editWaTextTplId')?.value || '') && !($('waTextTplCode')?.value || '').trim()) {
+      $('waTextTplCode').value = getNextWaTplCode(textList, 'MSG');
+    }
+    if ($('waMediaTplCode') && !($('editWaMediaTplId')?.value || '') && !($('waMediaTplCode')?.value || '').trim()) {
+      $('waMediaTplCode').value = getNextWaTplCode(mediaList, 'FILE');
+    }
+
+    const tw = $('waTextTplTableWrap');
+    if (tw) {
+      tw.innerHTML = textList.length
+        ? `<table class="data-table">
+            <thead><tr><th>कोड</th><th>नाम / विषय</th><th>मैसेज प्रीव्यू</th><th>एक्शन</th></tr></thead>
+            <tbody>
+              ${textList.map(t => `<tr>
+                <td><span class="badge badge-blue">${esc(t.code || '-')}</span></td>
+                <td><strong>${esc(t.title || '-')}</strong></td>
+                <td style="max-width:220px;white-space:normal;font-size:11.5px;">${esc((t.text || '').slice(0, 120))}${(t.text || '').length > 120 ? '…' : ''}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-wa-text="${esc(t.id)}">✎</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-wa-text="${esc(t.id)}">🗑️</button>
+                </td>
+              </tr>`).join('')}
+            </tbody>
+          </table>`
+        : '<p class="muted-note">अभी कोई टेक्स्ट मैसेज सेव नहीं है। ऊपर फॉर्म से MSG-1 जोड़ें।</p>';
+    }
+
+    const mw = $('waMediaTplTableWrap');
+    if (mw) {
+      mw.innerHTML = mediaList.length
+        ? `<table class="data-table">
+            <thead><tr><th>कोड</th><th>फ़ाइल नाम / विषय</th><th>प्रीव्यू</th><th>एक्शन</th></tr></thead>
+            <tbody>
+              ${mediaList.map(m => {
+          const isImg = m.fileDataUrl && String(m.mimeType || '').startsWith('image/');
+          return `<tr>
+                <td><span class="badge badge-green">${esc(m.code || '-')}</span></td>
+                <td><strong>${esc(m.title || '-')}</strong><br><span class="muted-note">${esc(m.fileName || (m.fileUrl ? 'URL Link' : '-'))}</span></td>
+                <td>${isImg ? `<img class="wa-tpl-thumb" src="${m.fileDataUrl}" alt="" />` : (m.fileUrl ? `<a href="${esc(m.fileUrl)}" target="_blank" rel="noopener">🔗 लिंक खोलें</a>` : '📎 फ़ाइल')}</td>
+                <td class="table-actions">
+                  <button type="button" class="btn btn-sm btn-outline-blue" data-edit-wa-media="${esc(m.id)}">✎</button>
+                  <button type="button" class="btn btn-sm btn-red" data-del-wa-media="${esc(m.id)}">🗑️</button>
+                </td>
+              </tr>`;
+        }).join('')}
+            </tbody>
+          </table>`
+        : '<p class="muted-note">अभी कोई फ़ाइल टेम्पलेट सेव नहीं है। ऊपर फॉर्म से FILE-1 जोड़ें।</p>';
+    }
+  }
+
+  function applyWaPlaceholders(rawText, g) {
+    if (!rawText) return '';
+    return String(rawText)
+      .replace(/\{name\}/gi, (g && g.name) || '')
+      .replace(/\{studio\}/gi, (g && (g.studio || g.name)) || '')
+      .replace(/\{city\}/gi, (g && g.city && g.city !== '-') ? g.city : '')
+      .replace(/\{mobile\}/gi, (g && g.mobile) || '');
+  }
+
+  function getActiveFuSelectedMedia() {
+    if (_fuWaLocalFileState) {
+      return Object.assign({ sourceType: 'local' }, _fuWaLocalFileState);
+    }
+    if (activeFuWaMediaTplId) {
+      const m = (db.waMediaTemplates || []).find(x => x && !x.deleted && x.id === activeFuWaMediaTplId);
+      if (m) {
+        return {
+          sourceType: 'master',
+          id: m.id,
+          code: m.code || '',
+          title: m.title || '',
+          name: m.fileName || m.title || 'template',
+          mimeType: m.mimeType || '',
+          dataUrl: m.fileDataUrl || '',
+          fileUrl: m.fileUrl || ''
+        };
+      }
+    }
+    return { sourceType: 'none' };
+  }
+
+  function renderFuSelectedMediaPreviewHtml(media) {
+    if (!media || media.sourceType === 'none') {
+      return '<span class="muted-note" style="font-size:11px;">कोई फ़ाइल चयनित नहीं (वैकल्पिक — डिवाइस या ऊपर फ़ाइल मास्टर से चुनें)</span>';
+    }
+    const labelPrefix = media.sourceType === 'local'
+      ? '<span class="badge badge-blue">डिवाइस फ़ाइल</span>'
+      : `<span class="badge badge-green">मास्टर [${esc(media.code || 'FILE')}]</span>`;
+    const isImg = media.dataUrl && String(media.mimeType || '').startsWith('image/');
+    return `
+      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
+        ${isImg ? `<img class="wa-tpl-thumb" src="${media.dataUrl}" alt="" />` : '<span style="font-size:16px;">📎</span>'}
+        <div style="min-width:0;flex:1;">
+          <div>${labelPrefix} <strong>${esc(media.title || media.name || 'फ़ाइल')}</strong></div>
+          ${media.name && media.title && media.name !== media.title ? `<div class="muted-note" style="font-size:10.5px;">${esc(media.name)}</div>` : ''}
+        </div>
+        <button type="button" class="pg-act-btn" data-fu-clear-media="1" title="चुनी हुई फ़ाइल हटाएं" style="color:#dc2626;">✕ हटाएं</button>
+      </div>
+    `;
+  }
+
+  function renderFollowupBannerJobsRow(g) {
+    const rawList = Array.isArray(g.businessTypes) && g.businessTypes.length
+      ? g.businessTypes
+      : String(g.businessType || '').split(',').map(s => s.trim()).filter(Boolean);
+    const hasTag = name => rawList.some(b => String(b || '').trim().toLowerCase() === String(name).toLowerCase());
+    const otherEntry = rawList.find(b => /^Other\s*\(/i.test(String(b || '').trim()));
+    const otherText = String(g.businessOther || (otherEntry ? otherEntry.replace(/^Other\s*\((.*)\)$/i, '$1') : '') || '').trim();
+
+    const chkStudio = hasTag('Studio');
+    const chkFlPhoto = hasTag('Freelancer Photo');
+    const chkFlVideo = hasTag('Freelancer Video');
+    const chkAlbum = hasTag('Album Designer');
+    const chkVideo = hasTag('Video Editor');
+    const chkIdCard = hasTag('ID CARD');
+    const chkCsc = hasTag('ON LINE CSC') || hasTag('Online CSC') || hasTag('CSC / Online Job');
+
+    return `
+      <div class="fu-party-jobs-bar" id="fuPartyJobsBar">
+        <div class="fu-jobs-checks">
+          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Studio" ${chkStudio ? 'checked' : ''} /><span>Studio</span></label>
+          <span class="fu-freelancer-box">
+            <span>Freelancer:</span>
+            <label><input type="checkbox" class="fu-job-chk" value="Freelancer Photo" ${chkFlPhoto ? 'checked' : ''} />PHOTO</label>
+            <label><input type="checkbox" class="fu-job-chk" value="Freelancer Video" ${chkFlVideo ? 'checked' : ''} />VIDEO</label>
+          </span>
+          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Album Designer" ${chkAlbum ? 'checked' : ''} /><span>Album Designer</span></label>
+          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Video Editor" ${chkVideo ? 'checked' : ''} /><span>Video Editor</span></label>
+          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="ID CARD" ${chkIdCard ? 'checked' : ''} /><span>ID CARD</span></label>
+          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="ON LINE CSC" ${chkCsc ? 'checked' : ''} /><span>ON LINE CSC</span></label>
+          <div class="fu-other-work-wrap">
+            <span>OTHER WORK</span>
+            <input id="fuPartyOtherWork" type="text" value="${esc(otherText)}" placeholder="अन्य कार्य लिखें..." />
+          </div>
+        </div>
+        <div class="fu-party-action-btns">
+          <button type="button" class="fu-party-action-btn is-edit" data-fu-edit-party="${esc(g.memberKey)}" title="पार्टी मास्टर खोलकर मोबाइल/पता एडिट करें">EDIT PARTY</button>
+          <button type="button" class="fu-party-action-btn is-save" data-fu-save-party="${esc(g.memberKey)}" title="टिक किए गए जॉब पार्टी मास्टर में सेव करें">SAVE PARTY</button>
+        </div>
+      </div>
+    `;
+  }
+
+  async function sendFollowupWhatsappWithMedia(mk) {
+    const groups = getMemberActivityGroups();
+    const g = groups.find(x => x.memberKey === mk);
+    const digits = String((g && g.mobile) || mk || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) {
+      showToast('⚠️ इस मेंबर का मान्य 10 अंकों का मोबाइल नंबर उपलब्ध नहीं है!');
+      return;
+    }
+    const rawMsg = ($('fuWaMsgInput')?.value || '').trim();
+    const media = getActiveFuSelectedMedia();
+    let finalMsg = rawMsg;
+    if (media.fileUrl && !finalMsg.includes(media.fileUrl)) {
+      finalMsg = (finalMsg ? finalMsg + '\n\n' : '') + media.fileUrl;
+    }
+
+    const isMobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    const waUrl = `https://wa.me/91${digits}` + (finalMsg ? `?text=${encodeURIComponent(finalMsg)}` : '');
+
+    // Mobile Web Share: allows sending Image + Text together directly on supported mobile browsers
+    if (isMobileUa && media.sourceType !== 'none' && navigator.share && navigator.canShare) {
+      try {
+        let shareFile = media.fileObj || null;
+        if (!shareFile && media.dataUrl) {
+          const resp = await fetch(media.dataUrl);
+          const blob = await resp.blob();
+          shareFile = new File([blob], media.name || 'image.jpg', { type: media.mimeType || blob.type });
+        }
+        if (shareFile && navigator.canShare({ files: [shareFile] })) {
+          await navigator.share({ text: finalMsg, files: [shareFile] });
+          showToast('✔ WhatsApp शेयर खुला!');
+          return;
+        }
+      } catch (shErr) {
+        if (shErr && shErr.name === 'AbortError') return;
+      }
+    }
+
+    // Desktop / Clipboard workflow: copy Image to system clipboard as PNG, then open wa.me with Text pre-filled
+    let copiedImg = false;
+    if (media.sourceType !== 'none' && String(media.mimeType || '').startsWith('image/') && (media.dataUrl || media.fileObj)) {
+      try {
+        const srcUrl = media.dataUrl || URL.createObjectURL(media.fileObj);
+        const pngBlob = await dataUrlToPngBlob(srcUrl);
+        if (!media.dataUrl) URL.revokeObjectURL(srcUrl);
+        if (navigator.clipboard && window.ClipboardItem) {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+          copiedImg = true;
+        }
+      } catch (cpErr) {
+        copiedImg = false;
+      }
+    }
+
+    window.open(waUrl, '_blank', 'noopener');
+    if (copiedImg) {
+      showToast('✔ WhatsApp टेक्स्ट के साथ खुली & इमेज कॉपी हो गई — चैट में Ctrl + V दबाएं!', 5500);
+    } else if (media.sourceType !== 'none' && !media.fileUrl) {
+      showToast('✔ WhatsApp टेक्स्ट के साथ खुली! चुनी हुई फाइल को चैट में Attach करें।', 4500);
+    } else {
+      showToast('✔ WhatsApp चैट खुल गई!');
+    }
   }
 
   /** Pick first non-empty field value from an Excel row using normalized header matching. */
@@ -10465,10 +10958,14 @@
       .map(g => {
         const mem = membersByKey[g.memberKey] || null;
         if (mem) {
-          if (!g.studio && mem.studio) g.studio = mem.studio;
-          if (!g.address && mem.address) g.address = mem.address;
-          if (!g.email && mem.email) g.email = mem.email;
-          if (g.city === '-' && mem.clientCity) g.city = String(mem.clientCity).trim().toUpperCase();
+          if (mem.name) g.name = mem.name;
+          if (mem.studio) g.studio = mem.studio;
+          if (mem.address) g.address = mem.address;
+          if (mem.email) g.email = mem.email;
+          if (mem.clientCity) g.city = String(mem.clientCity).trim().toUpperCase();
+          if (mem.businessType) g.businessType = mem.businessType;
+          if (Array.isArray(mem.businessTypes) && mem.businessTypes.length) g.businessTypes = mem.businessTypes.slice();
+          if (mem.businessOther !== undefined) g.businessOther = mem.businessOther;
         }
         const sortedRegs = g.regs.slice().sort((a, b) => {
           const da = normalizeExcelDate(a.regDate || a.createdAt || a.date) || '9999-12-31';
@@ -10661,12 +11158,14 @@
     const regSel = $('followupRegularFilter');
     if (regSel) {
       const prevReg = regSel.value || 'all';
-      const regCnt = groups.filter(g => !!g.isRegularClient).length;
-      const nonRegCnt = groups.length - regCnt;
+      const regCnt = groups.filter(g => g.customerCategory === 'regular').length;
+      const irrCnt = groups.filter(g => g.customerCategory === 'irregular').length;
+      const unkCnt = groups.filter(g => g.customerCategory === 'unknown').length;
       regSel.innerHTML =
-        `<option value="all">रेगुलर क्लाइंट (सभी · ${groups.length})</option>` +
+        `<option value="all">⭐ CLIENT TYPE (${groups.length})</option>` +
         `<option value="regular">⭐ Regular Client (${regCnt})</option>` +
-        `<option value="non_regular">सामान्य (${nonRegCnt})</option>`;
+        `<option value="irregular">🔄 In-Regular Client (${irrCnt})</option>` +
+        `<option value="unknown">❓ Unknown Client (${unkCnt})</option>`;
       if (Array.from(regSel.options).some(o => o.value === prevReg)) regSel.value = prevReg;
     }
 
@@ -10682,8 +11181,9 @@
       if (lf === 'purchased' && !g.isPurchased) return false;
       if (attF === 'present' && !(g.attendedCount > 0)) return false;
       if (attF === 'absent' && g.attendedCount > 0) return false;
-      if (regF === 'regular' && !g.isRegularClient) return false;
-      if (regF === 'non_regular' && g.isRegularClient) return false;
+      if (regF === 'regular' && g.customerCategory !== 'regular') return false;
+      if (regF === 'irregular' && g.customerCategory !== 'irregular') return false;
+      if (regF === 'unknown' && g.customerCategory !== 'unknown') return false;
       if (sf.startsWith('ws:')) {
         const wid = sf.slice(3);
         if (!g.workshopIds.includes(wid)) return false;
@@ -10719,81 +11219,58 @@
     const nextKey = (activeIdx >= 0 && activeIdx < navList.length - 1) ? navList[activeIdx + 1].memberKey : '';
 
     const detailWrap = $('followupDetailPanel');
-    const fuCloudNoticeHtml = (_cloudLastColError && /followups/i.test(_cloudLastColError))
-      ? '<div class="rule-alert-note mb-8" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">⚠️ <strong>Follow-up Cloud Sync ब्लॉक है (<code>' + esc(_cloudLastColError) + '</code>):</strong> अभी एंट्री केवल इसी ब्राउज़र में सेव हो रही है। सभी स्टाफ में सिंक के लिए Firebase Console में अपडेटेड <code>firestore.rules</code> पब्लिश करें (या बैकअप में Firebase Auth लॉगिन करें)।</div>'
+    const localFuTotal = (db.followups || []).length;
+    const fuCloudNoticeHtml = (_cloudLastColError && /followups|permission|members|waTemplates/i.test(_cloudLastColError))
+      ? `<div class="rule-alert-note mb-8" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+          <span>⚠️ <strong>Cloud Sync ब्लॉक है (<code>${esc(_cloudLastColError)}</code>):</strong> अभी इस ब्राउज़र में <strong>${localFuTotal} कॉल लॉग</strong> लोकल में सुरक्षित हैं। सभी स्टाफ में सिंक के लिए Firebase Console में अपडेटेड <code>firestore.rules</code> पब्लिश करें।</span>
+          <button type="button" class="btn btn-sm btn-outline-dark" data-download-fu-backup="1">💾 कॉल लॉग बैकअप डाउनलोड (${localFuTotal})</button>
+        </div>`
       : '';
     if (detailWrap) {
       if (!activeGroup) {
         detailWrap.innerHTML = fuCloudNoticeHtml + '<div class="card"><p class="muted-note">कोई मेंबर उपलब्ध नहीं है।</p></div>';
       } else {
         const g = activeGroup;
-        const waNum = g.mobile ? ('91' + g.mobile) : '';
+        const textTpls = (db.waTextTemplates || []).filter(t => t && !t.deleted);
+        const mediaTpls = (db.waMediaTemplates || []).filter(m => m && !m.deleted);
+        const curDraftText = Object.prototype.hasOwnProperty.call(_fuWaDraftTextByMember, g.memberKey)
+          ? _fuWaDraftTextByMember[g.memberKey]
+          : (activeFuWaTextTplId
+            ? applyWaPlaceholders((textTpls.find(t => t.id === activeFuWaTextTplId) || {}).text || '', g)
+            : '');
+        const activeMedia = getActiveFuSelectedMedia();
+        const clientCat = g.customerCategory || 'unknown';
         detailWrap.innerHTML = fuCloudNoticeHtml + `
             <div class="fu-shell-card">
               <div class="fu-head-banner">
-                <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
-                <div class="fu-head-center">
-                  <div style="font-size:19px;font-weight:900;color:#0f172a;line-height:1.25;">
-                    ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
-                    ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:12px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+                <div class="fu-banner-top">
+                  <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
+                  <div class="fu-head-center">
+                    <div style="font-size:19px;font-weight:900;color:#0f172a;line-height:1.25;">
+                      ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
+                      ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:12px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+                    </div>
+                    <div style="font-size:14px;color:#1e293b;font-weight:800;margin-top:3px;line-height:1.35;">
+                      📱 <span>${esc(g.mobile || '-')}</span>
+                      ${g.businessType ? ` · <span style="color:#113b94;">💼 ${esc(g.businessType)}</span>` : ''}
+                    </div>
+                    <div style="font-size:13px;color:#334155;font-weight:700;margin-top:2px;">
+                      📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
+                    </div>
                   </div>
-                  <div style="font-size:14px;color:#1e293b;font-weight:800;margin-top:4px;line-height:1.4;">
-                    📱 <span>${esc(g.mobile || '-')}</span>
-                    ${g.businessType ? ` · <span style="color:#113b94;">💼 ${esc(g.businessType)}</span>` : ''}
-                  </div>
-                  <div style="font-size:13.5px;color:#334155;font-weight:700;margin-top:2px;">
-                    📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
-                  </div>
+                  <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
                 </div>
-                <div class="fu-wa-call-wrap">
-                  <div class="fu-wa-call-stack">
-                    ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-                    ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
-                  </div>
-                  <button type="button" class="fu-reg-toggle-btn${g.isRegularClient ? ' is-regular' : ''}" data-fu-toggle-regular="${esc(g.memberKey)}" title="${g.isRegularClient ? 'रेगुलर कस्टमर सक्रिय (हटाने हेतु क्लिक करें)' : 'इसे रेगुलर कस्टमर मार्क करें'}">
-                    ${g.isRegularClient ? '✔ रेगुलर<br>कस्टमर' : '⭐ रेगुलर<br>कस्टमर मार्क'}
-                  </button>
-                </div>
-                <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
+                ${renderFollowupBannerJobsRow(g)}
               </div>
 
               <div class="fu-two-col">
                 <div class="fu-panel-box">
-                  <h4 class="fu-panel-title">🗓️ वर्कशॉप सफर (${g.regs.length})</h4>
-                  <div class="fu-inner-scroll">
-                    <table class="party-grid-table">
-                      <thead>
-                        <tr>
-                          <th>रजि. दि.</th>
-                          <th>वर्कशॉप / शहर</th>
-                          <th>Att</th>
-                          <th>Purchase</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        ${g.regs.map(r => {
-          const ws = getWorkshopById(r.workshopId);
-          const attTxt = r.status === 'Attended' ? '<span style="color:#16a34a;font-weight:800;">P</span>' : (r.status === 'Absent' ? '<span style="color:#dc2626;font-weight:800;">A</span>' : '<span style="font-weight:800;color:#1d4ed8;">R</span>');
-          return `<tr>
-                            <td>${esc(fmtDateIN(r.regDate || (r.createdAt || '').slice(0, 10) || r.date))}</td>
-                            <td class="pg-clip" title="${esc(r.workshopId || 'Direct')} · ${esc((ws && ws.city) || r.city || '')}"><strong>${esc(r.workshopId || 'Direct')}</strong> <span class="muted-note" style="font-size:10.5px;">${esc((ws && ws.city) || r.city || '-')}</span></td>
-                            <td class="pg-center">${attTxt}</td>
-                            <td class="pg-center">${r.purchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#dc2626;font-weight:700;">NO</span>'}</td>
-                          </tr>`;
-        }).join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                <div class="fu-panel-box">
-                  <h4 class="fu-panel-title">📞 नया फॉलोअप दर्ज करें व कॉल हिस्ट्री</h4>
                   <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;margin-bottom:6px;">
                     <input type="hidden" id="fuEditLogId" value="" />
                     <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
                     <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
                     <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
-                    <div class="grid-2 gap-8">
+                    <div class="fu-call-top-row">
                       <select id="fuTypeSelect" required>
                         <option value="Call">📞 फोन कॉल (Call)</option>
                         <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
@@ -10801,21 +11278,14 @@
                         <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
                         <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
                       </select>
-                      <div>
-                        <input type="text" id="fuOutcomeInput" list="fuOutcomeDatalist" placeholder="जवाब / स्टेटस टाइप करें (ब्लैंक रख सकते हैं)..." autocomplete="off" />
-                        <datalist id="fuOutcomeDatalist">
-                          <option value="Positive / Interested"></option>
-                          <option value="Callback Requested"></option>
-                          <option value="Next Workshop"></option>
-                          <option value="EMI Discussed"></option>
-                          <option value="No Response"></option>
-                          <option value="Not Interested"></option>
-                          <option value="Purchased / Done"></option>
-                        </datalist>
-                      </div>
+                      <select id="fuClientTypeSelect" class="fu-client-type-sel is-${esc(clientCat)}" data-fu-client-type="${esc(g.memberKey)}" aria-label="CLIENT TYPE चुनें" title="बातचीत के अनुसार क्लाइंट टाइप चुनें (कस्टमर मास्टर में तुरंत सिंक होगा)">
+                        <option value="unknown"${clientCat === 'unknown' ? ' selected' : ''}>⭐ CLIENT TYPE: ❓ Unknown (अनजान)</option>
+                        <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ Regular Client</option>
+                        <option value="irregular"${clientCat === 'irregular' ? ' selected' : ''}>⭐ CLIENT TYPE: 🔄 In-Regular Client</option>
+                      </select>
                     </div>
-                    <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;align-items:center;">
-                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें या माइक से बोलें..." style="flex:1;min-width:190px;" />
+                    <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;align-items:center;">
+                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें या माइक से बोलें..." style="flex:1;min-width:170px;" />
                       <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="ऑडियो बोलकर लिखने की भाषा चुनें">
                         <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
                         <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
@@ -10844,6 +11314,32 @@
                           </tbody>
                         </table>`
             : '<p class="muted-note" style="margin:6px 0;">इस मेंबर का अभी तक कोई फॉलोअप कॉल दर्ज नहीं हुआ है। ऊपर फॉर्म से पहला फॉलोअप जोड़ें।</p>'}
+                  </div>
+                </div>
+
+                <div class="fu-panel-box">
+                  <div class="fu-wa-tpl-bar">
+                    <select id="fuWaTextTplSelect" data-fu-text-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से टेक्स्ट मैसेज चुनें">
+                      <option value="">📝 टेक्स्ट मास्टर चुनें (${textTpls.length})</option>
+                      ${textTpls.map(t => `<option value="${esc(t.id)}"${activeFuWaTextTplId === t.id ? ' selected' : ''}>[${esc(t.code || 'MSG')}] ${esc(t.title)}</option>`).join('')}
+                    </select>
+                    <select id="fuWaMediaTplSelect" data-fu-media-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से इमेज / फ़ाइल चुनें">
+                      <option value="">🖼️ फ़ाइल मास्टर चुनें (${mediaTpls.length})</option>
+                      ${mediaTpls.map(m => `<option value="${esc(m.id)}"${activeFuWaMediaTplId === m.id ? ' selected' : ''}>[${esc(m.code || 'FILE')}] ${esc(m.title)}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div class="fu-wa-compose-row">
+                    <button type="button" id="fuWaSendBtn" class="fu-wa-send-big-btn" data-fu-send-wa="${esc(g.memberKey)}" title="WhatsApp पर मैसेज और चुनी हुई इमेज भेजें">💬 WHATSAPP<br>TEXT<br><span style="font-size:10px;opacity:0.9;">भेजें ▶</span></button>
+                    <textarea id="fuWaMsgInput" class="fu-wa-msg-box" data-fu-wa-msg="${esc(g.memberKey)}" placeholder="यहाँ WhatsApp टेक्स्ट लिखें या ऊपर मास्टर से चुनें (चुनने के बाद बदलाव भी कर सकते हैं)...">${esc(curDraftText)}</textarea>
+                  </div>
+                  <div class="fu-wa-attach-row">
+                    <label class="fu-wa-file-label" title="कंप्यूटर या मोबाइल से अलग इमेज/PDF/MP4 चुनें">
+                      <span>📎 Attach Image</span>
+                      <input type="file" id="fuWaLocalFileInput" accept="image/*,.pdf,.mp4" hidden />
+                    </label>
+                    <div id="fuWaSelectedMediaPreview" style="flex:1;min-width:160px;">
+                      ${renderFuSelectedMediaPreviewHtml(activeMedia)}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -11872,6 +12368,7 @@
     view_m_admin: 'Master: Admin Users',
     view_m_member: 'Master: Member Master',
     view_m_customer: 'Master: Customer Master (Regular / Irregular / Unknown)',
+    view_m_whatsapp: 'Master: WhatsApp Text & Media Template Master',
     view_m_permissions: 'Master: Role Permissions',
     view_r_workshop: 'Report: Registration & Sales Report',
     view_r_followup: 'Report: Follow-up & Member Activity History',
@@ -15617,7 +16114,7 @@
         const mobile = ($('fuTargetMobile')?.value || '').trim();
         const memberName = ($('fuTargetName')?.value || '').trim();
         const type = $('fuTypeSelect')?.value || 'Call';
-        const outcome = ($('fuOutcomeInput')?.value || '').trim();
+        const outcome = $('fuOutcomeInput') ? $('fuOutcomeInput').value.trim() : '';
         const nextDate = '';
         const note = ($('fuNoteInput')?.value || '').trim();
         if (!memberKey || !note) return;
@@ -15627,7 +16124,7 @@
           const existingLog = db.followups.find(f => f.id === editLogId);
           if (existingLog) {
             existingLog.type = type;
-            existingLog.outcome = outcome;
+            if ($('fuOutcomeInput')) existingLog.outcome = outcome;
             existingLog.note = note;
             existingLog.updatedAt = now.toISOString();
           }
@@ -15657,12 +16154,186 @@
         if (_cloudFs && !_cloudQuotaExhausted) {
           clearTimeout(_cloudPushTimer);
           pushToFirestore(false).then(ok => {
-            if (!ok && _cloudLastColError && /followups|permission/i.test(_cloudLastColError)) {
+            if (!ok && _cloudLastColError && /followups|permission|members|waTemplates/i.test(_cloudLastColError)) {
               renderFollowupReportView();
               showToast('⚠️ फॉलोअप लोकल में सेव है, पर Cloud Rules से ब्लॉक होने के कारण सर्वर पर सिंक नहीं हुआ!', 6000);
             }
           });
         }
+      }
+    });
+
+    // WhatsApp Text & Media Template Master handlers
+    $('resetWaTextTplBtn')?.addEventListener('click', resetWaTextTplForm);
+    $('resetWaMediaTplBtn')?.addEventListener('click', resetWaMediaTplForm);
+    $('waMediaTplFileInput')?.addEventListener('change', async e => {
+      const f = e.target && e.target.files && e.target.files[0];
+      if (!f) return;
+      try {
+        _waMasterDraftFile = await compressImageToDataUrl(f, 900, 0.78);
+        renderWaMasterMediaPreview($('waMediaTplPreviewBox'), Object.assign({}, _waMasterDraftFile, { fileUrl: ($('waMediaTplUrlInput')?.value || '').trim() }));
+        showToast('✔ फ़ाइल टेम्पलेट के लिए तैयार है!');
+      } catch (err) {
+        if ($('waMediaTplFileInput')) $('waMediaTplFileInput').value = '';
+        showToast('⚠️ ' + (err && err.message ? err.message : 'फ़ाइल लोड नहीं हो सकी।'), 5500);
+      }
+    });
+    $('waTextTplForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editWaTextTplId')?.value || '').trim();
+      const code = ($('waTextTplCode')?.value || '').trim().toUpperCase();
+      const title = ($('waTextTplTitle')?.value || '').trim();
+      const text = ($('waTextTplBody')?.value || '').trim();
+      if (!code || !title || !text) {
+        showToast('कृपया मैसेज कोड, नाम व टेक्स्ट भरें।');
+        return;
+      }
+      if (!Array.isArray(db.waTextTemplates)) db.waTextTemplates = [];
+      const dupCode = db.waTextTemplates.find(t => t && !t.deleted && t.id !== editId && String(t.code || '').trim().toUpperCase() === code);
+      if (dupCode) {
+        showToast('⚠️ कोड "' + code + '" पहले से मौजूद है — कृपया अलग कोड/नंबर लिखें!');
+        $('waTextTplCode')?.focus();
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const rec = {
+        id: editId || nextId('WATXT', db.waTextTemplates),
+        kind: 'text',
+        code,
+        title,
+        text,
+        createdBy: (session && (session.name || session.userId)) || 'Admin',
+        updatedAt: nowIso
+      };
+      if (editId) {
+        const idx = db.waTextTemplates.findIndex(x => x.id === editId);
+        if (idx >= 0) db.waTextTemplates[idx] = Object.assign({}, db.waTextTemplates[idx], rec);
+      } else {
+        rec.createdAt = nowIso;
+        db.waTextTemplates.push(rec);
+      }
+      saveDB();
+      resetWaTextTplForm();
+      renderAdminWaMasterView();
+      flashScreen(editId ? 'edit' : 'save');
+      showToast('✔ WhatsApp टेक्स्ट मैसेज सेव हो गया!');
+    });
+    $('waMediaTplForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const editId = ($('editWaMediaTplId')?.value || '').trim();
+      const code = ($('waMediaTplCode')?.value || '').trim().toUpperCase();
+      const title = ($('waMediaTplTitle')?.value || '').trim();
+      const fileUrl = ($('waMediaTplUrlInput')?.value || '').trim();
+      if (!code || !title) {
+        showToast('कृपया फ़ाइल कोड व नाम भरें।');
+        return;
+      }
+      if (!_waMasterDraftFile && !fileUrl) {
+        showToast('कृपया इमेज/फ़ाइल चुनें या मीडिया लिंक URL डालें।');
+        return;
+      }
+      if (!Array.isArray(db.waMediaTemplates)) db.waMediaTemplates = [];
+      const dupCode = db.waMediaTemplates.find(m => m && !m.deleted && m.id !== editId && String(m.code || '').trim().toUpperCase() === code);
+      if (dupCode) {
+        showToast('⚠️ कोड "' + code + '" पहले से मौजूद है — कृपया अलग कोड/नंबर लिखें!');
+        $('waMediaTplCode')?.focus();
+        return;
+      }
+      const nowIso = new Date().toISOString();
+      const rec = {
+        id: editId || nextId('WAMED', db.waMediaTemplates),
+        kind: 'media',
+        code,
+        title,
+        fileName: (_waMasterDraftFile && _waMasterDraftFile.name) || '',
+        mimeType: (_waMasterDraftFile && _waMasterDraftFile.mimeType) || '',
+        fileDataUrl: (_waMasterDraftFile && _waMasterDraftFile.dataUrl) || '',
+        fileUrl,
+        createdBy: (session && (session.name || session.userId)) || 'Admin',
+        updatedAt: nowIso
+      };
+      if (editId) {
+        const idx = db.waMediaTemplates.findIndex(x => x.id === editId);
+        if (idx >= 0) db.waMediaTemplates[idx] = Object.assign({}, db.waMediaTemplates[idx], rec);
+      } else {
+        rec.createdAt = nowIso;
+        db.waMediaTemplates.push(rec);
+      }
+      saveDB();
+      resetWaMediaTplForm();
+      renderAdminWaMasterView();
+      flashScreen(editId ? 'edit' : 'save');
+      showToast('✔ WhatsApp फ़ाइल टेम्पलेट सेव हो गया!');
+    });
+
+    // Dynamic delegated inputs/changes inside Follow-up Panel
+    document.addEventListener('change', async e => {
+      const t = e.target;
+      if (!t) return;
+      if (t.id === 'fuClientTypeSelect') {
+        const mk = t.getAttribute('data-fu-client-type') || '';
+        const val = normalizeCustomerCategory(t.value, false);
+        setMemberCustomerCategoryByKey(mk, val);
+        return;
+      }
+      if (t.id === 'fuWaTextTplSelect') {
+        const mk = t.getAttribute('data-fu-text-tpl') || '';
+        activeFuWaTextTplId = t.value || '';
+        const tpl = (db.waTextTemplates || []).find(x => x && !x.deleted && x.id === activeFuWaTextTplId);
+        const g = getMemberActivityGroups().find(x => x.memberKey === mk) || null;
+        if (tpl && $('fuWaMsgInput')) {
+          const filled = applyWaPlaceholders(tpl.text || '', g);
+          $('fuWaMsgInput').value = filled;
+          if (mk) _fuWaDraftTextByMember[mk] = filled;
+          showToast(`✔ टेक्स्ट लोड हुआ: [${tpl.code || 'MSG'}] ${tpl.title}`);
+        }
+        return;
+      }
+      if (t.id === 'fuWaMediaTplSelect') {
+        activeFuWaMediaTplId = t.value || '';
+        if (activeFuWaMediaTplId) _fuWaLocalFileState = null;
+        if ($('fuWaLocalFileInput')) $('fuWaLocalFileInput').value = '';
+        if ($('fuWaSelectedMediaPreview')) {
+          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(getActiveFuSelectedMedia());
+        }
+        if (activeFuWaMediaTplId) {
+          const m = (db.waMediaTemplates || []).find(x => x.id === activeFuWaMediaTplId);
+          if (m) showToast(`✔ फ़ाइल चयनित: [${m.code || 'FILE'}] ${m.title}`);
+        }
+        return;
+      }
+      if (t.id === 'fuWaLocalFileInput') {
+        const f = t.files && t.files[0];
+        if (!f) return;
+        const mime = String(f.type || '').toLowerCase();
+        let dataUrl = '';
+        if (mime.startsWith('image/')) {
+          try {
+            const res = await compressImageToDataUrl(f, 1100, 0.85);
+            dataUrl = res.dataUrl;
+          } catch (err) {
+            dataUrl = '';
+          }
+        }
+        activeFuWaMediaTplId = '';
+        if ($('fuWaMediaTplSelect')) $('fuWaMediaTplSelect').value = '';
+        _fuWaLocalFileState = {
+          name: f.name,
+          mimeType: mime,
+          fileObj: f,
+          dataUrl,
+          fileUrl: ''
+        };
+        if ($('fuWaSelectedMediaPreview')) {
+          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(getActiveFuSelectedMedia());
+        }
+        showToast('✔ डिवाइस फ़ाइल अटैच हुई: ' + f.name);
+      }
+    });
+    document.addEventListener('input', e => {
+      if (e.target && e.target.id === 'fuWaMsgInput') {
+        const mk = e.target.getAttribute('data-fu-wa-msg') || '';
+        if (mk) _fuWaDraftTextByMember[mk] = e.target.value;
       }
     });
 
@@ -17347,6 +18018,146 @@
 
       if (target.closest('[data-fu-voice-btn]')) {
         toggleFollowupVoiceDictation();
+        return;
+      }
+
+      if (target.closest('[data-download-fu-backup]')) {
+        const payload = JSON.stringify({ exportedAt: new Date().toISOString(), followups: db.followups || [] }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `followup-logs-backup-${getTodayIsoLocal()}.json`;
+        a.click();
+        showToast(`✔ ${(db.followups || []).length} कॉल लॉग्स का बैकअप डाउनलोड शुरू!`);
+        return;
+      }
+
+      const fuEditPartyBtn = target.closest('[data-fu-edit-party]');
+      if (fuEditPartyBtn) {
+        const mk = fuEditPartyBtn.getAttribute('data-fu-edit-party') || '';
+        syncMembersFromRegistrations(db, true);
+        const mem = getMembersByMobMap()[mk] || null;
+        if (mem) {
+          navigateTo('m-member');
+          loadMemberIntoForm(mem.id);
+          showToast('✎ पार्टी एडिट फॉर्म खुल गया — सुधार करके Save करें!');
+        } else {
+          showToast('⚠️ यह पार्टी अभी पार्टी मास्टर में नहीं मिली।');
+        }
+        return;
+      }
+
+      const fuSavePartyBtn = target.closest('[data-fu-save-party]');
+      if (fuSavePartyBtn) {
+        const mk = fuSavePartyBtn.getAttribute('data-fu-save-party') || '';
+        syncMembersFromRegistrations(db, true);
+        const checkedJobs = Array.from(document.querySelectorAll('#fuPartyJobsBar .fu-job-chk:checked')).map(c => c.value);
+        const otherWork = ($('fuPartyOtherWork')?.value || '').trim();
+        const nextTypes = checkedJobs.slice();
+        if (otherWork) nextTypes.push(`Other (${otherWork})`);
+        const nextTypeStr = nextTypes.join(', ');
+        const nowIso = new Date().toISOString();
+        let updatedCount = 0;
+
+        (db.members || []).forEach(m => {
+          const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
+          if (mmk === mk) {
+            m.businessTypes = nextTypes.slice();
+            m.businessType = nextTypeStr;
+            m.businessOther = otherWork;
+            m.updatedAt = nowIso;
+            updatedCount++;
+          }
+        });
+        (db.registrations || []).forEach(r => {
+          if (getMemberKeyForReg(r) === mk) {
+            r.businessTypes = nextTypes.slice();
+            r.businessType = nextTypeStr;
+            r.businessOther = otherWork;
+            r.updatedAt = nowIso;
+          }
+        });
+        saveDB();
+        renderFollowupReportView();
+        if (currentView === 'm-member') renderAdminMembersView();
+        flashScreen('save');
+        showToast(updatedCount > 0 ? '✔ पार्टी के कार्य पार्टी मास्टर में सेव हो गए!' : '✔ पार्टी के कार्य सेव हो गए!');
+        return;
+      }
+
+      const fuSendWaBtn = target.closest('[data-fu-send-wa]');
+      if (fuSendWaBtn) {
+        sendFollowupWhatsappWithMedia(fuSendWaBtn.getAttribute('data-fu-send-wa') || '');
+        return;
+      }
+
+      if (target.closest('[data-fu-clear-media]')) {
+        _fuWaLocalFileState = null;
+        activeFuWaMediaTplId = '';
+        if ($('fuWaLocalFileInput')) $('fuWaLocalFileInput').value = '';
+        if ($('fuWaMediaTplSelect')) $('fuWaMediaTplSelect').value = '';
+        if ($('fuWaSelectedMediaPreview')) {
+          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml({ sourceType: 'none' });
+        }
+        showToast('फ़ाइल अटैचमेंट हटाया गया।');
+        return;
+      }
+
+      const editWaTextBtn = target.closest('[data-edit-wa-text]');
+      if (editWaTextBtn) {
+        loadWaTextTplIntoForm(editWaTextBtn.getAttribute('data-edit-wa-text'));
+        return;
+      }
+
+      const delWaTextBtn = target.closest('[data-del-wa-text]');
+      if (delWaTextBtn) {
+        const id = delWaTextBtn.getAttribute('data-del-wa-text');
+        askConfirm('क्या आप यह WhatsApp टेक्स्ट टेम्पलेट हटाना चाहते हैं?', () => {
+          const item = (db.waTextTemplates || []).find(t => t.id === id);
+          if (item) {
+            if (!Array.isArray(db.waDeletedTemplates)) db.waDeletedTemplates = [];
+            db.waDeletedTemplates.push(Object.assign({}, item, {
+              kind: 'text',
+              deleted: true,
+              deletedAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }));
+          }
+          db.waTextTemplates = (db.waTextTemplates || []).filter(t => t.id !== id);
+          saveDB();
+          renderAdminWaMasterView();
+          flashScreen('delete');
+          showToast('टेक्स्ट टेम्पलेट हटाया गया।');
+        });
+        return;
+      }
+
+      const editWaMediaBtn = target.closest('[data-edit-wa-media]');
+      if (editWaMediaBtn) {
+        loadWaMediaTplIntoForm(editWaMediaBtn.getAttribute('data-edit-wa-media'));
+        return;
+      }
+
+      const delWaMediaBtn = target.closest('[data-del-wa-media]');
+      if (delWaMediaBtn) {
+        const id = delWaMediaBtn.getAttribute('data-del-wa-media');
+        askConfirm('क्या आप यह WhatsApp फ़ाइल टेम्पलेट हटाना चाहते हैं?', () => {
+          const item = (db.waMediaTemplates || []).find(m => m.id === id);
+          if (item) {
+            if (!Array.isArray(db.waDeletedTemplates)) db.waDeletedTemplates = [];
+            db.waDeletedTemplates.push(Object.assign({}, item, {
+              kind: 'media',
+              deleted: true,
+              deletedAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            }));
+          }
+          db.waMediaTemplates = (db.waMediaTemplates || []).filter(m => m.id !== id);
+          saveDB();
+          renderAdminWaMasterView();
+          flashScreen('delete');
+          showToast('फ़ाइल टेम्पलेट हटाया गया।');
+        });
         return;
       }
 
