@@ -10,6 +10,8 @@
   const LEGACY_KEYS = ['ai_power_album_workshop_db_v2', 'ai_power_album_workshop_db_v1'];
   const SESSION_KEY = 'ai_power_album_session_v3';
   const MAINT_SNAPSHOT_KEY = 'ai_power_album_maint_snapshot_v1';
+  const FOLLOWUPS_BACKUP_KEY = 'ai_power_followups_backup_v1';
+  let _localStorageQuotaWarned = false;
 
   const HINDI_DAYS = ['रविवार', 'सोमवार', 'मंगलवार', 'बुधवार', 'गुरुवार', 'शुक्रवार', 'शनिवार'];
   const ROLE_THEME_CLASSES = ['theme-guest', 'theme-enduser', 'theme-dealer', 'theme-admin'];
@@ -1379,7 +1381,8 @@
 
     if (!raw) {
       const def = createDefaultData();
-      saveDB(def);
+      recoverFollowupsFromTinyBackup(def);
+      persistLocalSnapshot(def);
       return def;
     }
 
@@ -1388,7 +1391,8 @@
       return migrateDB(parsed);
     } catch (e) {
       const def = createDefaultData();
-      saveDB(def);
+      recoverFollowupsFromTinyBackup(def);
+      persistLocalSnapshot(def);
       return def;
     }
   }
@@ -1647,6 +1651,7 @@
     out.helpRequests = Array.isArray(out.helpRequests) ? out.helpRequests.filter(Boolean) : def.helpRequests;
     out.tokenBookings = Array.isArray(out.tokenBookings) ? out.tokenBookings.filter(Boolean) : [];
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
+    recoverFollowupsFromTinyBackup(out);
     out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
     out.partySources = Array.isArray(out.partySources) ? out.partySources.filter(Boolean) : [];
     syncMembersFromRegistrations(out, true);
@@ -1856,7 +1861,7 @@
       }
       _queriedMobilesCache[mob] = true;
       syncMembersFromRegistrations(db, true);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
+      persistLocalSnapshot(db);
       return true;
     } catch (err) {
       if (isFirestoreQuotaErr(err)) {
@@ -2101,9 +2106,9 @@
         const isPrivilegedSess = !!(session && (isPrivilegedDeskRole(session.role) || session.role === 'Dealer'));
         const doFullCols = isFbAdminPull || !!fullSync || isPrivilegedSess;
         const lightPublicCols = ['categories', 'workshops'];
-        const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings'];
+        const fullPublicCols = ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups'];
         const adminCols = isFbAdminPull
-          ? ['followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
+          ? ['dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
           : [];
         const colsToFetch = (doFullCols ? fullPublicCols : lightPublicCols).concat(adminCols);
 
@@ -2211,13 +2216,19 @@
           }
         }
         syncMembersFromRegistrations(db, true);
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-        } catch (e) { }
+        persistLocalSnapshot(db);
         _isApplyingCloudPull = false;
         await flushPendingCloudQueue();
-        _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
-        updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
+        if (_cloudLastColError && /followups/i.test(_cloudLastColError)) {
+          _cloudSyncState = 'perm_error';
+          updateCloudSyncBadges('⚠️ Follow-up Cloud Sync Blocked (Rules)', 'badge-amber');
+        } else {
+          _cloudSyncState = isFbAdminPull ? 'synced' : 'public_synced';
+          updateCloudSyncBadges(_cloudSyncState === 'synced' ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Connected', 'badge-green');
+        }
+        const hasUnsyncedFollowups = _cloudFullPublicColsLoaded && _cloudKnownIds.followups &&
+          (db.followups || []).some(f => f && f.id && !_cloudKnownIds.followups.has(String(f.id)));
+        if (hasUnsyncedFollowups) scheduleCloudPush();
         applyThemeAndPermissions();
         if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
           navigateTo(getFirstAllowedView(), true);
@@ -2264,7 +2275,7 @@
     try {
       const targetCols = isFbAdmin
         ? ['categories', 'workshops', 'registrations', 'members', 'helpRequests', 'tokenBookings', 'followups', 'dealers', 'developers', 'partners', 'staff', 'expenseHeads', 'expenses', 'staffPayments', 'ledger', 'admins']
-        : ['registrations', 'members', 'helpRequests', 'tokenBookings'];
+        : ['registrations', 'members', 'helpRequests', 'tokenBookings', 'followups'];
 
       if (isFbAdmin) {
         db.settings = db.settings || {};
@@ -2298,6 +2309,7 @@
       let syncedRegsCnt = 0;
       let totalWritten = 0;
       let quotaHit = false;
+      let writePermErr = '';
       for (let c = 0; c < targetCols.length; c++) {
         if (quotaHit) break;
         const col = targetCols[c];
@@ -2341,7 +2353,8 @@
           return _cloudLastSig[col][sid] !== docSig(item);
         });
 
-        for (let i = 0; i < dirtyItems.length; i += 350) {
+        let permBlockedCol = false;
+        for (let i = 0; !quotaHit && !permBlockedCol && i < dirtyItems.length; i += 350) {
           if (quotaHit) {
             addPendingCloudIds(col, dirtyItems.slice(i));
             break;
@@ -2397,7 +2410,17 @@
                   addPendingCloudIds(col, slice.slice(j));
                   break;
                 }
+                const errCodeStr = String((singleErr && (singleErr.code || singleErr.message)) || '');
+                const isPermErr = /permission/i.test(errCodeStr);
+                addPendingCloudIds(col, isPermErr ? slice.slice(j) : [it]);
+                if (!writePermErr && (col === 'followups' || isPermErr)) {
+                  writePermErr = col + ': ' + (errCodeStr || 'Write blocked');
+                }
                 console.warn('Cloud skip doc', col, it.id, singleErr && singleErr.message);
+                if (isPermErr) {
+                  permBlockedCol = true;
+                  break;
+                }
               }
             }
           }
@@ -2409,6 +2432,15 @@
         updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
         if (showFeedback) {
           showToast('⚠️ Firebase फ्री कोटा समाप्त होने से क्लाउड पर सेव नहीं हो पाया! 1:30 PM IST के बाद पुनः सिंक करें।', 6000);
+        }
+        return false;
+      }
+      if (writePermErr) {
+        _cloudLastColError = writePermErr;
+        _cloudSyncState = 'perm_error';
+        updateCloudSyncBadges('⚠️ Cloud Write Blocked (Rules/Auth)', 'badge-amber');
+        if (showFeedback) {
+          showToast('⚠️ डेटा लोकल में सेव है, पर Cloud Rules से ब्लॉक है: ' + writePermErr, 6000);
         }
         return false;
       }
@@ -2471,12 +2503,43 @@
     }
   }
 
-  function saveDB(target) {
+  /** Recover followups from dedicated tiny local backup key if main DB missed any entry. */
+  function recoverFollowupsFromTinyBackup(targetDb) {
+    if (!targetDb || typeof targetDb !== 'object') return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(target || db));
+      const raw = localStorage.getItem(FOLLOWUPS_BACKUP_KEY);
+      if (!raw) return;
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr) || !arr.length) return;
+      targetDb.followups = mergeCloudDocsById(targetDb.followups || [], arr);
+    } catch (e) { }
+  }
+
+  /** Persist full DB and compact followups backup to localStorage, alerting on quota errors. */
+  function persistLocalSnapshot(obj) {
+    const src = obj || db;
+    let mainSaved = true;
+    try {
+      localStorage.setItem(FOLLOWUPS_BACKUP_KEY, JSON.stringify(Array.isArray(src.followups) ? src.followups : []));
+    } catch (e) { }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(src));
     } catch (e) {
-      // Ignore storage quota exceptions
+      mainSaved = false;
+      if (!_localStorageQuotaWarned) {
+        _localStorageQuotaWarned = true;
+        try {
+          if (typeof showToast === 'function') {
+            showToast('⚠️ ब्राउज़र लोकल स्टोरेज सीमा भर गई है! Follow-ups अलग बैकअप में सुरक्षित हैं, कृपया JSON बैकअप डाउनलोड करें।', 7000);
+          }
+        } catch (err2) { }
+      }
     }
+    return mainSaved;
+  }
+
+  function saveDB(target) {
+    persistLocalSnapshot(target || db);
     if (!target) scheduleCloudPush();
   }
 
@@ -2544,6 +2607,15 @@
 
   function gen4DigitPin() {
     return String(Math.floor(1000 + Math.random() * 9000));
+  }
+
+  /** Generate a collision-free Follow-up ID so multiple staff PCs never overwrite each other in Cloud. */
+  function makeUniqueFollowupId() {
+    const staffTag = String((session && (session.userId || session.id || 'STF')) || 'STF')
+      .replace(/[^a-zA-Z0-9]/g, '')
+      .slice(0, 6)
+      .toUpperCase() || 'STF';
+    return 'FU-' + Date.now().toString(36).toUpperCase() + '-' + staffTag + '-' + Math.random().toString(36).slice(2, 5).toUpperCase();
   }
 
   function nextId(prefix, arr) {
@@ -6345,7 +6417,7 @@
     const now = new Date();
     const reply = ($('pdReplyMessage')?.value || '').trim();
     db.followups.push({
-      id: nextId('FU', db.followups),
+      id: makeUniqueFollowupId(),
       memberKey,
       mobile: mob || String(h.mobile || ''),
       memberName: h.name || 'Member',
@@ -10100,6 +10172,10 @@
 
   function renderFollowupReportView() {
     stopFollowupVoiceDictation();
+    if (_cloudFs && !_cloudFullPublicColsLoaded && !_cloudQuotaExhausted && !_repAutoPullAttempted) {
+      _repAutoPullAttempted = true;
+      pullFromFirestore(false, true);
+    }
     const groups = getMemberActivityGroups();
 
     const srcSel = $('followupSourceFilter');
@@ -10166,13 +10242,16 @@
     const nextKey = (activeIdx >= 0 && activeIdx < navList.length - 1) ? navList[activeIdx + 1].memberKey : '';
 
     const detailWrap = $('followupDetailPanel');
+    const fuCloudNoticeHtml = (_cloudLastColError && /followups/i.test(_cloudLastColError))
+      ? '<div class="rule-alert-note mb-8" style="background:#fef3c7;border-color:#f59e0b;color:#92400e;">⚠️ <strong>Follow-up Cloud Sync ब्लॉक है (<code>' + esc(_cloudLastColError) + '</code>):</strong> अभी एंट्री केवल इसी ब्राउज़र में सेव हो रही है। सभी स्टाफ में सिंक के लिए Firebase Console में अपडेटेड <code>firestore.rules</code> पब्लिश करें (या बैकअप में Firebase Auth लॉगिन करें)।</div>'
+      : '';
     if (detailWrap) {
       if (!activeGroup) {
-        detailWrap.innerHTML = '<div class="card"><p class="muted-note">कोई मेंबर उपलब्ध नहीं है।</p></div>';
+        detailWrap.innerHTML = fuCloudNoticeHtml + '<div class="card"><p class="muted-note">कोई मेंबर उपलब्ध नहीं है।</p></div>';
       } else {
         const g = activeGroup;
         const waNum = g.mobile ? ('91' + g.mobile) : '';
-        detailWrap.innerHTML = `
+        detailWrap.innerHTML = fuCloudNoticeHtml + `
             <div class="fu-shell-card">
               <div class="fu-head-banner">
                 <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
@@ -14869,7 +14948,7 @@
           const nowDate = getTodayIsoLocal();
           const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
           db.followups.push({
-            id: nextId('FU', db.followups),
+            id: makeUniqueFollowupId(),
             memberKey,
             mobile,
             memberName,
@@ -14888,6 +14967,15 @@
         renderFollowupReportView();
         flashScreen(editLogId ? 'edit' : 'save');
         showToast(editLogId ? '✔ फॉलोअप कॉल रिकॉर्ड अपडेट हो गया!' : '✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
+        if (_cloudFs && !_cloudQuotaExhausted) {
+          clearTimeout(_cloudPushTimer);
+          pushToFirestore(false).then(ok => {
+            if (!ok && _cloudLastColError && /followups|permission/i.test(_cloudLastColError)) {
+              renderFollowupReportView();
+              showToast('⚠️ फॉलोअप लोकल में सेव है, पर Cloud Rules से ब्लॉक होने के कारण सर्वर पर सिंक नहीं हुआ!', 6000);
+            }
+          });
+        }
       }
     });
 
@@ -15131,7 +15219,7 @@
         if (snap && snap.exists) {
           const d = snap.data() || {};
           applyPublicStateSnapshot(d, false);
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch (e) { }
+          persistLocalSnapshot(db);
         }
       } catch (e) { }
     }
@@ -15204,9 +15292,13 @@
 
       const dlr = db.dealers.find(d => d.userId.toLowerCase() === uid.toLowerCase() && String(d.password) === pwd);
       if (dlr) {
+        _repAutoPullAttempted = false;
         saveSession({ role: 'Dealer', id: dlr.id, userId: dlr.userId, name: dlr.name });
         applyThemeAndPermissions();
         navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        if (!_cloudFullPublicColsLoaded && _cloudFs) {
+          pullFromFirestore(false, true);
+        }
         showToast('✔ डीलर लॉगिन सफल: ' + dlr.name);
         return;
       }

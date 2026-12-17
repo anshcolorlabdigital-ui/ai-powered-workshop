@@ -91,7 +91,14 @@ service cloud.firestore {
     }
 
     match /followups/{fuId} {
-      allow read, write: if isAdmin();
+      allow read: if true;
+      allow create, update: if isAdmin() || (
+        request.resource.data.memberKey is string
+        && request.resource.data.memberKey.size() >= 1
+        && request.resource.data.note is string
+        && request.resource.data.note.size() >= 1
+      );
+      allow delete: if isAdmin();
     }
 
     // 6. ADMIN-ONLY PRIVATE BUSINESS, DEALER, PROMOTER & FINANCIAL COLLECTIONS
