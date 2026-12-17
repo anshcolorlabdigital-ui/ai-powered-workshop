@@ -1093,12 +1093,24 @@
     });
   }
 
+  const MUNGELI_WS103_SHEET_RECOVERY = {
+    'WS103-119': { status: 'Attended', attendanceMethod: 'Admin Manual (Sheet)', checkinAt: '2026-12-15T15:35:00.000Z', studio: 'MS Studio Nawagarh' },
+    'WS103-120': { status: 'Attended', attendanceMethod: 'Admin Manual (Sheet)', checkinAt: '2026-12-15T15:35:00.000Z', studio: 'PARASTE Studio Dindori' },
+    'WS103-121': { status: 'Attended', attendanceMethod: 'Admin Manual (Sheet)', checkinAt: '2026-12-15T15:35:00.000Z', studio: 'Ashish Album' },
+    'WS103-123': { status: 'Attended', attendanceMethod: 'Admin Manual (Sheet)', checkinAt: '2026-12-15T15:35:00.000Z', studio: 'Gaurav Studio' },
+    'WS103-125': { status: 'Attended', attendanceMethod: 'Admin Manual (Sheet)', checkinAt: '2026-12-15T15:35:00.000Z', studio: 'Anurag Digital Studio' },
+    'WS103-118': { status: 'Absent', attendanceMethod: '', checkinAt: '', studio: '' },
+    'WS103-122': { status: 'Absent', attendanceMethod: '', checkinAt: '', studio: '' },
+    'WS103-124': { status: 'Absent', attendanceMethod: '', checkinAt: '', studio: '' }
+  };
+
   function buildMungeliWs103Registrations() {
     if (!Array.isArray(MUNGELI_WS103_ROWS)) return [];
     return MUNGELI_WS103_ROWS.map((row, idx) => {
       const [createdAt, name, mobile, addr, clientCity, bizType, note, studio] = row;
       const id = 'WS103-' + String(idx + 1).padStart(3, '0');
       const pin = String(1000 + ((idx * 197 + 421) % 8999));
+      const sheetPatch = MUNGELI_WS103_SHEET_RECOVERY[id] || null;
       return {
         id,
         name: name || '',
@@ -1107,7 +1119,7 @@
         address: addr || clientCity || 'Mungeli',
         state: 'CHHATTISGARH',
         email: '',
-        studio: studio || '',
+        studio: (sheetPatch && sheetPatch.studio) || studio || '',
         businessType: bizType || 'Studio',
         workshopId: 'WS-103',
         mode: 'Offline',
@@ -1116,9 +1128,9 @@
         time: '11:00 AM - 03:00 PM',
         userId: mobile || id,
         pin,
-        status: 'Registered',
-        attendanceMethod: '',
-        checkinAt: '',
+        status: sheetPatch ? sheetPatch.status : 'Registered',
+        attendanceMethod: sheetPatch ? sheetPatch.attendanceMethod : '',
+        checkinAt: sheetPatch ? sheetPatch.checkinAt : '',
         purchased: false,
         finalAmount: 0,
         paidAmount: 0,
@@ -1638,6 +1650,21 @@
       });
       out.settings.mungeliWs103Loaded = true;
       out.settings.mungeliWs103Rev = 2;
+    }
+    if (Number((parsed && parsed.settings && parsed.settings.mungeliWs103Rev) || 0) < 3) {
+      out.registrations.forEach(r => {
+        if (!r || !r.id) return;
+        const patch = MUNGELI_WS103_SHEET_RECOVERY[r.id];
+        if (!patch) return;
+        if (!r.status || r.status === 'Registered') {
+          r.status = patch.status;
+          if (patch.attendanceMethod) r.attendanceMethod = patch.attendanceMethod;
+          if (patch.checkinAt) r.checkinAt = patch.checkinAt;
+          if (patch.studio && !r.studio) r.studio = patch.studio;
+          r.updatedAt = '2026-12-15T15:35:00.000Z';
+        }
+      });
+      out.settings.mungeliWs103Rev = 3;
     }
     applyHotelPunitCoordsFix(out.workshops);
     out.expenseHeads = Array.isArray(out.expenseHeads) ? out.expenseHeads.filter(Boolean) : def.expenseHeads;
