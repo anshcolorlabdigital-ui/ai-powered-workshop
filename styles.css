@@ -4890,6 +4890,13 @@ table.party-grid-table td.pg-email {
   font-size: 12px;
 }
 
+.fu-top-filters-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
 .fu-mid-source-select {
   padding: 5px 10px;
   border: 1.5px solid #1d4ed8;
@@ -4899,8 +4906,13 @@ table.party-grid-table td.pg-email {
   font-family: inherit;
   font-size: 12.5px;
   font-weight: 800;
-  min-width: 210px;
-  max-width: 310px;
+  min-width: 190px;
+  max-width: 280px;
+}
+
+.fu-mid-source-select.is-sm {
+  min-width: 145px;
+  max-width: 195px;
 }
 
 .ws-rep-detail-col {

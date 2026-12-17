@@ -1712,6 +1712,25 @@
       });
       out.settings.dataSourceMasterV1 = true;
     }
+    if (!out.settings.dataSourceMasterV2) {
+      out.members.forEach(m => {
+        if (m && m.dataSource) m.dataSource = normalizePartyDataSource(m.dataSource);
+      });
+      out.registrations.forEach(r => {
+        if (r && r.dataSource) r.dataSource = normalizePartyDataSource(r.dataSource);
+      });
+      const normPs = [];
+      const seenPs = new Set();
+      out.partySources.forEach(s => {
+        const val = normalizePartyDataSource(s);
+        const low = val.toLowerCase();
+        if (!val || seenPs.has(low)) return;
+        seenPs.add(low);
+        normPs.push(val);
+      });
+      out.partySources = normPs;
+      out.settings.dataSourceMasterV2 = true;
+    }
     syncMembersFromRegistrations(out, true);
     deduplicateMembersList(out);
 
@@ -2151,7 +2170,7 @@
       const uniqSrc = [];
       const seenSrc = new Set();
       d.partySources.forEach(s => {
-        const val = String(s || '').trim();
+        const val = normalizePartyDataSource(s);
         const low = val.toLowerCase();
         if (!val || seenSrc.has(low)) return;
         seenSrc.add(low);
@@ -2289,6 +2308,12 @@
           }
         }
         syncMembersFromRegistrations(db, true);
+        (db.members || []).forEach(m => {
+          if (m && m.dataSource) m.dataSource = normalizePartyDataSource(m.dataSource);
+        });
+        (db.registrations || []).forEach(r => {
+          if (r && r.dataSource) r.dataSource = normalizePartyDataSource(r.dataSource);
+        });
         persistLocalSnapshot(db);
         _isApplyingCloudPull = false;
         await flushPendingCloudQueue();
@@ -4915,16 +4940,18 @@
   const DEFAULT_PARTY_SOURCES = [];
 
   const PARTY_SOURCE_DEFS = {
-    'Registration': { label: 'Registration', short: 'Reg', style: 'background:#dbeafe;color:#1e40af;' }
+    'WORKSHOP REGISTRATION': { label: 'WORKSHOP REGISTRATION', short: 'WORKSHOP REG', style: 'background:#dbeafe;color:#1e40af;' }
   };
 
-  /** Normalize party data source while preserving user-defined source names verbatim. */
+  /** Normalize party data source while migrating legacy 'Registration' to 'WORKSHOP REGISTRATION'. */
   function normalizePartyDataSource(raw) {
     const s = String(raw || '').trim();
     if (!s) return '';
     if (PARTY_SOURCE_DEFS[s]) return s;
     const low = s.toLowerCase();
-    if (low === 'reg' || low === 'registration') return 'Registration';
+    if (low === 'reg' || low === 'registration' || low === 'workshop registration' || low === 'वर्कशॉप रजिस्ट्रेशन') {
+      return 'WORKSHOP REGISTRATION';
+    }
     return s;
   }
 
@@ -5087,7 +5114,7 @@
       if (!key) return;
       const ws = (src.workshops || []).find(w => w.id === r.workshopId);
       const stGuess = r.state ? String(r.state).trim().toUpperCase() : extractStateFromRecord(r, ws);
-      const regSrc = normalizePartyDataSource(r.dataSource || 'Registration');
+      const regSrc = normalizePartyDataSource(r.dataSource || 'WORKSHOP REGISTRATION');
       const regSrcDet = String(r.sourceDetail || r.workshopId || 'Direct').trim();
       const existing = byMob[key];
       if (!existing) {
@@ -5129,7 +5156,7 @@
         if (!existing.businessType && r.businessType) existing.businessType = String(r.businessType).trim();
         if (!existing.dealerId && r.dealerId) existing.dealerId = String(r.dealerId).trim();
         if (!existing.pin && r.pin) existing.pin = String(r.pin);
-        if (!existing.dataSource) existing.dataSource = regSrc;
+        if (!existing.dataSource || /^reg(istration)?$/i.test(String(existing.dataSource || '').trim())) existing.dataSource = regSrc;
         if (r.isRegularClient && !existing.isRegularClient) existing.isRegularClient = true;
         if (!existing.sourceDetail || existing.sourceDetail === 'Direct / Online' || /\(\d{2}\/\d{2}\/\d{4}\)$/.test(existing.sourceDetail)) {
           existing.sourceDetail = regSrcDet;
@@ -9012,7 +9039,7 @@
       const cityNorm = String(mem.clientCity || '').trim().toUpperCase();
       const stateRaw = String(mem.state || extractStateFromRecord(mem, null)).trim().toUpperCase();
       const stateNorm = formatPartyStateShort(stateRaw);
-      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : ''));
+      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'WORKSHOP REGISTRATION' : ''));
       const srcMeta = getPartySourceMeta(srcNorm);
       const isRegularClient = !!(mem.isRegularClient || regs.some(r => !!r.isRegularClient));
       return Object.assign({}, mem, {
@@ -9768,7 +9795,7 @@
     const mk = getMemberKeyForReg(selectedReg);
     const mem = membersByKey ? membersByKey[mk] : null;
     const partyCity = normalizeReportCityLabel(selectedReg) || (mem && mem.clientCity ? String(mem.clientCity).toUpperCase() : '-');
-    const srcKey = (mem && mem.dataSource) || selectedReg.dataSource || 'Registration';
+    const srcKey = (mem && mem.dataSource) || selectedReg.dataSource || 'WORKSHOP REGISTRATION';
     const srcMeta = getPartySourceMeta(srcKey);
     const srcDet = (mem && mem.sourceDetail) || selectedReg.sourceDetail || selectedReg.workshopId || 'Direct';
     const srcDisplay = (srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase()) ? `${srcMeta.label} (${srcDet})` : srcMeta.label;
@@ -10095,7 +10122,7 @@
           const visitNo = visitStats.indexByRegId[r.id] || 1;
           const isRegClient = isRegularClientRecord(r, membersByKey);
 
-          const srcKey = (mem && mem.dataSource) || r.dataSource || 'Registration';
+          const srcKey = (mem && mem.dataSource) || r.dataSource || 'WORKSHOP REGISTRATION';
           const srcMeta = getPartySourceMeta(srcKey);
           const srcDet = (mem && mem.sourceDetail) || r.sourceDetail || r.workshopId || 'Direct';
           const showDet = srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase();
@@ -10220,7 +10247,8 @@
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
-        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : '');
+        const isRegularClient = !!((mem && mem.isRegularClient) || g.regs.some(x => !!x.isRegularClient));
+        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'WORKSHOP REGISTRATION' : '');
         const srcMeta = getPartySourceMeta(rawSrc);
         const sourceDetail = String((mem && mem.sourceDetail) || firstReg.sourceDetail || firstWsReg.workshopId || (g.regs.length ? 'Direct' : '')).trim();
         const workshopIds = Array.from(new Set(g.regs.map(r => (r.workshopId && String(r.workshopId).toLowerCase() !== 'direct') ? String(r.workshopId) : 'Direct')));
@@ -10234,6 +10262,7 @@
           attendedCount,
           isPurchased,
           isInstalled,
+          isRegularClient,
           primaryPurch,
           totalPaid,
           totalDue,
@@ -10374,14 +10403,44 @@
       if (Array.from(srcSel.options).some(o => o.value === prevSrc)) srcSel.value = prevSrc;
     }
 
+    const attSel = $('followupAttFilter');
+    if (attSel) {
+      const prevAtt = attSel.value || 'all';
+      const presentCnt = groups.filter(g => g.attendedCount > 0).length;
+      const absentCnt = groups.length - presentCnt;
+      attSel.innerHTML =
+        `<option value="all">उपस्थिति (सभी · ${groups.length})</option>` +
+        `<option value="present">✔ उपस्थित (${presentCnt})</option>` +
+        `<option value="absent">✖ अनुपस्थित / अन्य (${absentCnt})</option>`;
+      if (Array.from(attSel.options).some(o => o.value === prevAtt)) attSel.value = prevAtt;
+    }
+
+    const regSel = $('followupRegularFilter');
+    if (regSel) {
+      const prevReg = regSel.value || 'all';
+      const regCnt = groups.filter(g => !!g.isRegularClient).length;
+      const nonRegCnt = groups.length - regCnt;
+      regSel.innerHTML =
+        `<option value="all">रेगुलर क्लाइंट (सभी · ${groups.length})</option>` +
+        `<option value="regular">⭐ Regular Client (${regCnt})</option>` +
+        `<option value="non_regular">सामान्य (${nonRegCnt})</option>`;
+      if (Array.from(regSel.options).some(o => o.value === prevReg)) regSel.value = prevReg;
+    }
+
     const q = ($('followupSearchInput')?.value || '').trim().toLowerCase();
     const lf = $('followupListFilter')?.value || 'all';
     const sf = $('followupSourceFilter')?.value || 'all';
+    const attF = $('followupAttFilter')?.value || 'all';
+    const regF = $('followupRegularFilter')?.value || 'all';
     const filtered = groups.filter(g => {
       if (lf === 'pending_buy' && g.isPurchased) return false;
       if (lf === 'pending_install' && !(g.isPurchased && !g.isInstalled)) return false;
       if (lf === 'has_logs' && g.logs.length === 0) return false;
       if (lf === 'purchased' && !g.isPurchased) return false;
+      if (attF === 'present' && !(g.attendedCount > 0)) return false;
+      if (attF === 'absent' && g.attendedCount > 0) return false;
+      if (regF === 'regular' && !g.isRegularClient) return false;
+      if (regF === 'non_regular' && g.isRegularClient) return false;
       if (sf.startsWith('ws:')) {
         const wid = sf.slice(3);
         if (!g.workshopIds.includes(wid)) return false;
@@ -12245,7 +12304,7 @@
           rows: (db.members || []).map(m => [
             m.id || '', m.name || '', m.mobile || '', m.userId || m.mobile || '', m.pin || '',
             m.studio || '', m.address || '', m.clientCity || '', m.state || '', m.email || '',
-            m.businessType || '', m.dealerId || '', m.dataSource || 'Registration', m.sourceDetail || '', m.isRegularClient ? 'Yes' : 'NO', m.status || 'Active', m.joinedDate || '', m.note || ''
+            m.businessType || '', m.dealerId || '', m.dataSource || 'WORKSHOP REGISTRATION', m.sourceDetail || '', m.isRegularClient ? 'Yes' : 'NO', m.status || 'Active', m.joinedDate || '', m.note || ''
           ])
         };
       },
@@ -12350,19 +12409,7 @@
           });
           count++;
         });
-        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
-      const uniqSrc = [];
-      const seenSrc = new Set();
-      d.partySources.forEach(s => {
-        const val = String(s || '').trim();
-        const low = val.toLowerCase();
-        if (!val || seenSrc.has(low)) return;
-        seenSrc.add(low);
-        uniqSrc.push(val);
-      });
-      db.partySources = uniqSrc;
-    }
-    ensureRolesInitialized(db);
+        ensureRolesInitialized(db);
         return count;
       }
     },
@@ -14777,19 +14824,7 @@
           target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
         }
         target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
-        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
-      const uniqSrc = [];
-      const seenSrc = new Set();
-      d.partySources.forEach(s => {
-        const val = String(s || '').trim();
-        const low = val.toLowerCase();
-        if (!val || seenSrc.has(low)) return;
-        seenSrc.add(low);
-        uniqSrc.push(val);
-      });
-      db.partySources = uniqSrc;
-    }
-    ensureRolesInitialized(db);
+        ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
         renderAdminUsersView();
@@ -14819,19 +14854,7 @@
         });
         if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
         db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
-        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
-      const uniqSrc = [];
-      const seenSrc = new Set();
-      d.partySources.forEach(s => {
-        const val = String(s || '').trim();
-        const low = val.toLowerCase();
-        if (!val || seenSrc.has(low)) return;
-        seenSrc.add(low);
-        uniqSrc.push(val);
-      });
-      db.partySources = uniqSrc;
-    }
-    ensureRolesInitialized(db);
+        ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
         renderAdminUsersView();
@@ -14861,19 +14884,7 @@
         askConfirm(`⚠️ क्या आप वाकई रोल "${rDef.label}" को हटाना चाहते हैं? (परमिशन कॉलम भी हट जाएगा)`, () => {
           db.roles = (db.roles || []).filter(x => x.key !== key);
           if (db.rolePermissions) delete db.rolePermissions[key];
-          if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
-      const uniqSrc = [];
-      const seenSrc = new Set();
-      d.partySources.forEach(s => {
-        const val = String(s || '').trim();
-        const low = val.toLowerCase();
-        if (!val || seenSrc.has(low)) return;
-        seenSrc.add(low);
-        uniqSrc.push(val);
-      });
-      db.partySources = uniqSrc;
-    }
-    ensureRolesInitialized(db);
+          ensureRolesInitialized(db);
           saveDB();
           resetRoleManageForm();
           renderAdminUsersView();
@@ -15214,19 +15225,7 @@
             roleDef._localPendingSync = true;
           }
         });
-        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
-      const uniqSrc = [];
-      const seenSrc = new Set();
-      d.partySources.forEach(s => {
-        const val = String(s || '').trim();
-        const low = val.toLowerCase();
-        if (!val || seenSrc.has(low)) return;
-        seenSrc.add(low);
-        uniqSrc.push(val);
-      });
-      db.partySources = uniqSrc;
-    }
-    ensureRolesInitialized(db);
+        ensureRolesInitialized(db);
         saveDB();
         applyThemeAndPermissions();
         if (currentView === 'dashboard') renderDashboardView();
@@ -15259,6 +15258,8 @@
     $('followupSearchInput')?.addEventListener('input', () => { followupRepPage = 1; renderFollowupReportView(); });
     $('followupListFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
     $('followupSourceFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
+    $('followupAttFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
+    $('followupRegularFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
     $('followupLimitSelect')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
 
     document.addEventListener('submit', e => {
