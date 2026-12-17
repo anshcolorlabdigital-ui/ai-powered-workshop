@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216am" />
+  <link rel="stylesheet" href="styles.css?v=20261216an" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1900,9 +1900,9 @@
               </div>
               <div class="form-row-p4">
                 <div class="form-group">
-                  <label for="memDataSource">डेटा सोर्स (टाइप करें) *</label>
-                  <input id="memDataSource" type="text" required autocomplete="off"
-                    placeholder="डेटा सोर्स टाइप करें..." />
+                  <label for="memDataSource">डेटा सोर्स (टाइप करें या चुनें) *</label>
+                  <input id="memDataSource" type="text" list="partySourceDatalist" required
+                    placeholder="जैसे: बिलासपुर फोटोग्राफर संघ" />
                   <datalist id="partySourceDatalist"></datalist>
                 </div>
                 <div class="form-group">
@@ -1975,6 +1975,11 @@
               </select>
               <select id="memberFilterSource">
                 <option value="all">डेटा सोर्स (सभी)</option>
+                <option value="Registration">📝 रजिस्ट्रेशन</option>
+                <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
+                <option value="Photographer Sangh">🤝 फोटोग्राफर संघ</option>
+                <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
+                <option value="Manual Entry">✍️ मैन्युअल एंट्री</option>
               </select>
               <select id="memberFilterState">
                 <option value="all">राज्य (सभी)</option>
@@ -2154,7 +2159,7 @@
         <div class="view-header-bar" style="margin-bottom:8px;">
           <h2 class="section-red-heading left-align">मेंबर्स एक्टिविटी व फॉलोअप हिस्ट्री</h2>
           <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="डेटा सोर्स फिल्टर">
-            <option value="all">ऑल डाटा</option>
+            <option value="all">डेटा सोर्स (सभी)</option>
           </select>
           <div class="report-export-actions">
             <button class="btn btn-outline-blue btn-sm" data-jump="r-workshop" type="button">← रजिस्ट्रेशन व सेल
@@ -3291,9 +3296,9 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label for="partyImpSourceType">डेटा सोर्स टाइप करें *</label>
-          <input id="partyImpSourceType" type="text" autocomplete="off" value=""
-            placeholder="डेटा सोर्स टाइप करें..." />
+          <label for="partyImpSourceType">डेटा सोर्स चुनें या नया नाम लिखें *</label>
+          <input id="partyImpSourceType" type="text" list="partySourceDatalist" value="बिलासपुर फोटोग्राफर संघ"
+            placeholder="जैसे: रायपुर फोटोग्राफर संघ / CG Album WhatsApp Group" />
         </div>
         <div class="form-group">
           <label for="partyImpSourceDetail">सोर्स विवरण / बैच (वैकल्पिक)</label>
@@ -3313,7 +3318,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216am"></script>
+  <script src="portal.js?v=20261216an"></script>
 </body>
 
 </html>
