@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ao" />
+  <link rel="stylesheet" href="styles.css?v=20261216ap" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -150,6 +150,7 @@
           <button class="sub-side-btn" data-view="m-developer" type="button">डेवलपर मास्टर</button>
           <button class="sub-side-btn" data-view="m-partner" type="button">मैनेजर मास्टर</button>
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
+          <button class="sub-side-btn" data-view="m-datasource" type="button">डेटा सोर्स मास्टर</button>
           <button class="sub-side-btn" data-view="m-member" type="button">पार्टी मास्टर (Party Master)</button>
           <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
@@ -1807,6 +1808,36 @@
         </div>
       </section>
 
+      <!-- 8G-1B: DATA SOURCE MASTER -->
+      <section id="view-m-datasource" class="view-section">
+        <div class="view-header-bar">
+          <h2 class="section-red-heading left-align">डेटा सोर्स मास्टर (Data Source Master)</h2>
+          <button class="btn btn-outline-blue btn-sm" data-jump="m-member" type="button">पार्टी मास्टर खोलें →</button>
+        </div>
+        <div class="admin-split-grid">
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3 id="dataSourceFormHeading">नया डेटा सोर्स जोड़ें</h3>
+              <button id="resetDataSourceBtn" class="btn-link hidden" type="button">नया जोड़ें</button>
+            </div>
+            <form id="adminDataSourceForm" class="lookup-inline-form">
+              <input type="hidden" id="editDataSourceOldName" />
+              <input id="newDataSourceName" type="text" required
+                placeholder="नया डेटा सोर्स नाम लिखें..." />
+              <button id="dataSourceSubmitBtn" type="submit" class="btn btn-primary">💾 सेव करें</button>
+            </form>
+            <div id="adminDataSourcesList" class="heads-chip-list"></div>
+            <div id="dataSourceDeleteBlockedBox" class="blocked-delete-panel hidden"></div>
+          </div>
+          <div class="theme-card">
+            <div class="card-header-bar">
+              <h3>डेटा सोर्स-वाइज़ पार्टी सारांश</h3>
+            </div>
+            <div id="adminDataSourceSummaryWrap" class="table-responsive"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- 8G-2: PARTY MASTER (UNIFIED PARTY / CLIENT MASTER) -->
       <section id="view-m-member" class="view-section">
         <div class="view-header-bar">
@@ -1900,10 +1931,14 @@
               </div>
               <div class="form-row-p4">
                 <div class="form-group">
-                  <label for="memDataSource">डेटा सोर्स (टाइप करें या चुनें) *</label>
-                  <input id="memDataSource" type="text" list="partySourceDatalist" required
-                    placeholder="जैसे: बिलासपुर फोटोग्राफर संघ" />
-                  <datalist id="partySourceDatalist"></datalist>
+                  <label for="memDataSource" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span>डेटा सोर्स (मास्टर से चुनें) *</span>
+                    <button type="button" class="btn-link" data-jump="m-datasource" style="font-size:11px;padding:0;"
+                      title="मास्टर सेटअप → डेटा सोर्स मास्टर में नया जोड़ें">+ मास्टर</button>
+                  </label>
+                  <select id="memDataSource" required>
+                    <option value="">-- डेटा सोर्स चुनें --</option>
+                  </select>
                 </div>
                 <div class="form-group">
                   <label for="memSourceDetail">सोर्स विवरण / बैच ID</label>
@@ -1975,11 +2010,6 @@
               </select>
               <select id="memberFilterSource">
                 <option value="all">डेटा सोर्स (सभी)</option>
-                <option value="Registration">📝 रजिस्ट्रेशन</option>
-                <option value="WhatsApp Registration">💬 WhatsApp रजिस्ट्रेशन</option>
-                <option value="Photographer Sangh">🤝 फोटोग्राफर संघ</option>
-                <option value="WhatsApp Group">👥 WhatsApp ग्रुप</option>
-                <option value="Manual Entry">✍️ मैन्युअल एंट्री</option>
               </select>
               <select id="memberFilterState">
                 <option value="all">राज्य (सभी)</option>
@@ -3296,9 +3326,13 @@
       </div>
       <div class="modal-body">
         <div class="form-group">
-          <label for="partyImpSourceType">डेटा सोर्स चुनें या नया नाम लिखें *</label>
-          <input id="partyImpSourceType" type="text" list="partySourceDatalist" value="बिलासपुर फोटोग्राफर संघ"
-            placeholder="जैसे: रायपुर फोटोग्राफर संघ / CG Album WhatsApp Group" />
+          <label for="partyImpSourceType" style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+            <span>डेटा सोर्स चुनें (डेटा सोर्स मास्टर से) *</span>
+            <button type="button" class="btn-link" data-close-modal="partyImportModal" data-jump="m-datasource" style="font-size:11px;padding:0;">+ मास्टर जोड़ें</button>
+          </label>
+          <select id="partyImpSourceType" required>
+            <option value="">-- डेटा सोर्स चुनें --</option>
+          </select>
         </div>
         <div class="form-group">
           <label for="partyImpSourceDetail">सोर्स विवरण / बैच (वैकल्पिक)</label>
@@ -3318,7 +3352,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ao"></script>
+  <script src="portal.js?v=20261216ap"></script>
 </body>
 
 </html>

@@ -36,6 +36,7 @@
     'm-developer': 'view_m_developer',
     'm-partner': 'view_m_partner',
     'm-staff': 'view_m_staff',
+    'm-datasource': 'view_m_datasource',
     'm-admin': 'view_m_admin',
     'm-member': 'view_m_member',
     'm-permissions': 'view_m_permissions',
@@ -103,6 +104,7 @@
     { group: 'master', key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
     { group: 'master', key: 'view_m_partner', label: 'मास्टर: मैनेजर मास्टर' },
     { group: 'master', key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
+    { group: 'master', key: 'view_m_datasource', label: 'मास्टर: डेटा सोर्स मास्टर (Data Source Master)' },
     { group: 'master', key: 'view_m_member', label: 'मास्टर: पार्टी मास्टर (Party Master)' },
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
@@ -156,6 +158,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -203,6 +206,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -250,6 +254,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -297,6 +302,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -344,6 +350,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -391,6 +398,7 @@
         view_m_developer: false,
         view_m_partner: false,
         view_m_staff: false,
+        view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
         view_m_permissions: false,
@@ -438,6 +446,7 @@
         view_m_developer: true,
         view_m_partner: true,
         view_m_staff: true,
+        view_m_datasource: true,
         view_m_admin: true,
         view_m_member: true,
         view_m_permissions: true,
@@ -485,6 +494,7 @@
         view_m_developer: true,
         view_m_partner: true,
         view_m_staff: true,
+        view_m_datasource: true,
         view_m_admin: true,
         view_m_member: true,
         view_m_permissions: true,
@@ -1334,7 +1344,7 @@
       tokenBookings: [],
       followups: [],
       members: [],
-      partySources: ['Registration', 'WhatsApp Registration', 'फोटोग्राफर संघ', 'WhatsApp ग्रुप', 'Manual Entry']
+      partySources: []
     };
   }
 
@@ -1680,7 +1690,28 @@
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
     recoverFollowupsFromTinyBackup(out);
     out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
+    const LEGACY_SEEDED_SOURCES = new Set([
+      'registration', 'reg', 'whatsapp registration', 'wa reg',
+      'फोटोग्राफर संघ', 'photographer sangh', 'whatsapp ग्रुप',
+      'whatsapp group', 'manual entry', 'manual'
+    ]);
     out.partySources = Array.isArray(out.partySources) ? out.partySources.filter(Boolean) : [];
+    if (!out.settings.dataSourceMasterV1) {
+      const usedMemberSrcs = new Set(
+        out.members.map(m => String((m && m.dataSource) || '').trim().toLowerCase()).filter(Boolean)
+      );
+      out.partySources = out.partySources.filter(s => {
+        const low = String(s || '').trim().toLowerCase();
+        return low && (!LEGACY_SEEDED_SOURCES.has(low) || usedMemberSrcs.has(low));
+      });
+      out.members.forEach(m => {
+        const ms = String((m && m.dataSource) || '').trim();
+        if (ms && !out.partySources.some(s => String(s || '').trim().toLowerCase() === ms.toLowerCase())) {
+          out.partySources.push(ms);
+        }
+      });
+      out.settings.dataSourceMasterV1 = true;
+    }
     syncMembersFromRegistrations(out, true);
     deduplicateMembersList(out);
 
@@ -2116,6 +2147,18 @@
         }
       });
     }
+    if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
     ensureRolesInitialized(db);
   }
 
@@ -2155,7 +2198,8 @@
               workshopPricing: db.workshopPricing || {},
               items: db.items || [],
               roles: db.roles || [],
-              rolePermissions: db.rolePermissions || {}
+              rolePermissions: db.rolePermissions || {},
+              partySources: db.partySources || []
             });
           }
         } catch (stateErr) {
@@ -2228,6 +2272,7 @@
                 items: db.items || [],
                 roles: db.roles || [],
                 rolePermissions: db.rolePermissions || {},
+                partySources: db.partySources || [],
                 updatedAt: new Date().toISOString()
               };
               await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
@@ -2237,7 +2282,8 @@
                 workshopPricing: stPayload.workshopPricing,
                 items: stPayload.items,
                 roles: stPayload.roles,
-                rolePermissions: stPayload.rolePermissions
+                rolePermissions: stPayload.rolePermissions,
+                partySources: stPayload.partySources
               });
             } catch (vPushErr) { }
           }
@@ -2307,6 +2353,7 @@
       if (isFbAdmin) {
         db.settings = db.settings || {};
         db.settings.wsPublicCounts = computeWsPublicCountsMap();
+        db.settings.partySourcesPendingSync = false;
         db.roles = (db.roles || []).map(r => (r && r._localPendingSync ? Object.assign({}, r, { _localPendingSync: false }) : r));
         db.admins = (db.admins || []).map(a => (a && a._localPendingSync ? Object.assign({}, a, { _localPendingSync: false }) : a));
         refreshLocalAdminVerifiers();
@@ -2321,7 +2368,8 @@
           workshopPricing: db.workshopPricing || {},
           items: db.items || [],
           roles: cleanRoles,
-          rolePermissions: db.rolePermissions || {}
+          rolePermissions: db.rolePermissions || {},
+          partySources: db.partySources || []
         };
         const pubSig = docSig(pubObj);
         if (forceAll || !_cloudInitialPullOk || pubSig !== _lastPubStateSig) {
@@ -3845,6 +3893,9 @@
       case 'm-staff':
         renderAdminStaffView();
         break;
+      case 'm-datasource':
+        renderAdminDataSourceView();
+        break;
       case 'm-admin':
         renderAdminUsersView();
         break;
@@ -4861,29 +4912,23 @@
     return STATE_SHORT_CODES[s] || s;
   }
 
-  const DEFAULT_PARTY_SOURCES = ['Registration', 'WhatsApp Registration', 'फोटोग्राफर संघ', 'WhatsApp ग्रुप', 'Manual Entry'];
+  const DEFAULT_PARTY_SOURCES = [];
 
   const PARTY_SOURCE_DEFS = {
-    'Registration': { label: 'Registration', short: 'Reg', style: 'background:#dbeafe;color:#1e40af;' },
-    'WhatsApp Registration': { label: 'WhatsApp Registration', short: 'WA Reg', style: 'background:#dcfce7;color:#166534;' },
-    'Manual Entry': { label: 'Manual Entry', short: 'Manual', style: 'background:#f1f5f9;color:#475569;' }
+    'Registration': { label: 'Registration', short: 'Reg', style: 'background:#dbeafe;color:#1e40af;' }
   };
 
   /** Normalize party data source while preserving user-defined source names verbatim. */
   function normalizePartyDataSource(raw) {
     const s = String(raw || '').trim();
-    if (!s) return 'Registration';
+    if (!s) return '';
     if (PARTY_SOURCE_DEFS[s]) return s;
     const low = s.toLowerCase();
     if (low === 'reg' || low === 'registration') return 'Registration';
-    if (low === 'wa reg' || low === 'whatsapp registration') return 'WhatsApp Registration';
-    if (low === 'manual' || low === 'manual entry') return 'Manual Entry';
-    if (low === 'photographer sangh') return 'फोटोग्राफर संघ';
-    if (low === 'whatsapp group') return 'WhatsApp ग्रुप';
     return s;
   }
 
-  /** Return all distinct Data Source master entries (defaults + saved + used on parties). */
+  /** Return all distinct Data Source master entries (saved in Data Source Master + used on parties). */
   function getPartySourcesMasterList(targetDb) {
     const src = targetDb || db || {};
     const out = [];
@@ -4895,7 +4940,6 @@
       seen.add(low);
       out.push(val);
     };
-    DEFAULT_PARTY_SOURCES.forEach(pushUniq);
     (Array.isArray(src.partySources) ? src.partySources : []).forEach(pushUniq);
     (Array.isArray(src.members) ? src.members : []).forEach(m => {
       if (m && m.dataSource) pushUniq(m.dataSource);
@@ -4903,14 +4947,17 @@
     return out;
   }
 
-  /** Save any user-typed Data Source into db.partySources so it becomes a reusable master option. */
+  /** Save a Data Source into db.partySources master list and mark pending cloud sync. */
   function registerPartySourceMaster(raw, targetDb) {
     const t = targetDb || db;
     const clean = normalizePartyDataSource(raw);
+    if (!clean) return '';
     if (!t) return clean;
-    if (!Array.isArray(t.partySources)) t.partySources = DEFAULT_PARTY_SOURCES.slice();
+    if (!Array.isArray(t.partySources)) t.partySources = [];
     if (!t.partySources.some(s => String(s || '').trim().toLowerCase() === clean.toLowerCase())) {
       t.partySources.push(clean);
+      t.settings = t.settings || {};
+      t.settings.partySourcesPendingSync = true;
     }
     return clean;
   }
@@ -4918,6 +4965,7 @@
   /** Return badge label and inline style for a party data source. */
   function getPartySourceMeta(raw) {
     const key = normalizePartyDataSource(raw);
+    if (!key) return { key: '', label: '-', short: '-', style: 'background:#f1f5f9;color:#64748b;' };
     if (PARTY_SOURCE_DEFS[key]) return Object.assign({ key }, PARTY_SOURCE_DEFS[key]);
     const low = key.toLowerCase();
     if (/whatsapp|wa|ग्रुप|group/i.test(low)) {
@@ -4929,18 +4977,34 @@
     return { key, label: key, short: key, style: 'background:#e0f2fe;color:#0369a1;' };
   }
 
-  /** Sync Data Source datalist and filter dropdown from dynamic master list. */
+  /** Populate Party Master, Excel Import, and Party Filter Data Source selects from Data Source Master. */
   function syncPartySourceDatalists() {
     const list = getPartySourcesMasterList(db);
-    const dl = $('partySourceDatalist');
-    if (dl) {
-      dl.innerHTML = list.map(s => `<option value="${esc(s)}"></option>`).join('');
-    }
+    const fillSourceSelect = (sel, emptyPlaceholder) => {
+      if (!sel) return;
+      const prev = sel.value || '';
+      const hasPrev = prev && list.some(s => s.toLowerCase() === prev.toLowerCase());
+      const firstLabel = list.length ? emptyPlaceholder : '-- पहले डेटा सोर्स मास्टर में जोड़ें --';
+      sel.innerHTML = `<option value="">${firstLabel}</option>` +
+        list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (hasPrev) {
+        const matched = list.find(s => s.toLowerCase() === prev.toLowerCase());
+        sel.value = matched || '';
+      }
+    };
+    fillSourceSelect($('memDataSource'), '-- डेटा सोर्स चुनें --');
+    fillSourceSelect($('partyImpSourceType'), '-- डेटा सोर्स चुनें --');
+
     const fSel = $('memberFilterSource');
     if (fSel) {
       const prev = fSel.value || 'all';
+      const cntBySrc = {};
+      (Array.isArray(db.members) ? db.members : []).forEach(m => {
+        const k = normalizePartyDataSource(m && m.dataSource).toLowerCase();
+        if (k) cntBySrc[k] = (cntBySrc[k] || 0) + 1;
+      });
       fSel.innerHTML = '<option value="all">डेटा सोर्स (सभी)</option>' +
-        list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+        list.map(s => `<option value="${esc(s)}">${esc(s)} (${cntBySrc[s.toLowerCase()] || 0})</option>`).join('');
       if (Array.from(fSel.options).some(o => o.value === prev)) fSel.value = prev;
     }
   }
@@ -5023,7 +5087,7 @@
       if (!key) return;
       const ws = (src.workshops || []).find(w => w.id === r.workshopId);
       const stGuess = r.state ? String(r.state).trim().toUpperCase() : extractStateFromRecord(r, ws);
-      const regSrc = normalizePartyDataSource(r.dataSource || (/whatsapp/i.test(String(r.note || '') + ' ' + String(r.sourceDetail || '')) ? 'WhatsApp Registration' : 'Registration'));
+      const regSrc = normalizePartyDataSource(r.dataSource || 'Registration');
       const regSrcDet = String(r.sourceDetail || r.workshopId || 'Direct').trim();
       const existing = byMob[key];
       if (!existing) {
@@ -8159,6 +8223,83 @@
     }
   }
 
+  /** Populate the Data Source Master form for editing an existing source name. */
+  function loadDataSourceIntoForm(sourceName) {
+    const clean = String(sourceName || '').trim();
+    if (!clean) return;
+    if ($('editDataSourceOldName')) $('editDataSourceOldName').value = clean;
+    if ($('newDataSourceName')) $('newDataSourceName').value = clean;
+    if ($('dataSourceFormHeading')) $('dataSourceFormHeading').textContent = 'डेटा सोर्स एडिट करें';
+    $('resetDataSourceBtn')?.classList.remove('hidden');
+    $('newDataSourceName')?.focus();
+  }
+
+  /** Render Master Setup -> Data Source Master list, linked-member guard, and party counts. */
+  function renderAdminDataSourceView(blockedSourceName) {
+    const list = getPartySourcesMasterList(db);
+    const countMap = {};
+    const membersBySrc = {};
+    (Array.isArray(db.members) ? db.members : []).forEach(m => {
+      const k = normalizePartyDataSource(m && m.dataSource).toLowerCase();
+      if (!k) return;
+      countMap[k] = (countMap[k] || 0) + 1;
+      if (!membersBySrc[k]) membersBySrc[k] = [];
+      membersBySrc[k].push(m);
+    });
+
+    if ($('adminDataSourcesList')) {
+      $('adminDataSourcesList').innerHTML = list.length
+        ? list.map(s => `
+            <div class="chip-row">
+              <span>${esc(s)} <strong style="color:#1e40af;">(${countMap[s.toLowerCase()] || 0})</strong></span>
+              <span class="table-actions">
+                <button type="button" class="btn btn-sm btn-outline-blue" data-edit-datasource="${esc(s)}" title="नाम बदलें">✎</button>
+                <button type="button" class="btn btn-sm btn-red" data-del-datasource="${esc(s)}" title="डिलीट करें">✖</button>
+              </span>
+            </div>
+          `).join('')
+        : '<p class="muted-note">अभी कोई डेटा सोर्स दर्ज नहीं है — ऊपर बॉक्स से नया डेटा सोर्स जोड़ें।</p>';
+    }
+
+    const blockedBox = $('dataSourceDeleteBlockedBox');
+    if (blockedBox) {
+      const bKey = String(blockedSourceName || '').trim().toLowerCase();
+      const linked = bKey ? (membersBySrc[bKey] || []) : [];
+      if (blockedSourceName && linked.length > 0) {
+        blockedBox.classList.remove('hidden');
+        blockedBox.innerHTML = `
+          <h4>⛔ "${esc(blockedSourceName)}" डिलीट नहीं किया जा सकता!</h4>
+          <p class="muted-note" style="color:#7f1d1d;">इस डेटा सोर्स से अभी <strong>${linked.length} पार्टीज़</strong> जुड़ी हुई हैं। पार्टी मास्टर में उनका डेटा सोर्स बदलने या नाम एडिट करने के बाद ही इसे हटाया जा सकता है।</p>
+        `;
+      } else {
+        blockedBox.classList.add('hidden');
+        blockedBox.innerHTML = '';
+      }
+    }
+
+    if ($('adminDataSourceSummaryWrap')) {
+      $('adminDataSourceSummaryWrap').innerHTML = list.length
+        ? `<table class="data-table">
+            <thead><tr><th>डेटा सोर्स नाम</th><th>पार्टी संख्या</th><th>एक्शन</th></tr></thead>
+            <tbody>
+              ${list.map(s => {
+                const cnt = countMap[s.toLowerCase()] || 0;
+                return `<tr>
+                  <td><strong>${esc(s)}</strong></td>
+                  <td><strong>${cnt}</strong></td>
+                  <td class="table-actions">
+                    <button type="button" class="btn btn-sm btn-outline-blue" data-edit-datasource="${esc(s)}">✎ एडिट</button>
+                    <button type="button" class="btn btn-sm btn-red" data-del-datasource="${esc(s)}">🗑️ डिलीट</button>
+                  </td>
+                </tr>`;
+              }).join('')}
+            </tbody>
+          </table>`
+        : '<p class="muted-note" style="padding:10px;">कोई डेटा सोर्स उपलब्ध नहीं है।</p>';
+    }
+    syncPartySourceDatalists();
+  }
+
   function syncPriceModeTabsUI() {
     document.querySelectorAll('#priceModeTabs [data-pricetab]').forEach(btn => {
       btn.classList.toggle('active', btn.getAttribute('data-pricetab') === activePriceModeTab);
@@ -8871,7 +9012,7 @@
       const cityNorm = String(mem.clientCity || '').trim().toUpperCase();
       const stateRaw = String(mem.state || extractStateFromRecord(mem, null)).trim().toUpperCase();
       const stateNorm = formatPartyStateShort(stateRaw);
-      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : 'Manual Entry'));
+      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : ''));
       const srcMeta = getPartySourceMeta(srcNorm);
       const isRegularClient = !!(mem.isRegularClient || regs.some(r => !!r.isRegularClient));
       return Object.assign({}, mem, {
@@ -8940,7 +9081,14 @@
     if ($('memDealerId')) $('memDealerId').value = m.dealerId || '';
     if ($('memStatus')) $('memStatus').value = m.status || 'Active';
     syncPartySourceDatalists();
-    if ($('memDataSource')) $('memDataSource').value = normalizePartyDataSource(m.dataSource || 'Registration');
+    const curMemSrc = normalizePartyDataSource(m.dataSource || '');
+    const memSrcSel = $('memDataSource');
+    if (memSrcSel) {
+      if (curMemSrc && !Array.from(memSrcSel.options).some(o => o.value.toLowerCase() === curMemSrc.toLowerCase())) {
+        memSrcSel.insertAdjacentHTML('beforeend', `<option value="${esc(curMemSrc)}">${esc(curMemSrc)}</option>`);
+      }
+      memSrcSel.value = curMemSrc;
+    }
     if ($('memSourceDetail')) $('memSourceDetail').value = m.sourceDetail || '';
     if ($('memIsRegularClient')) $('memIsRegularClient').checked = !!m.isRegularClient;
     if ($('memNote')) $('memNote').value = m.note || '';
@@ -9139,7 +9287,7 @@
       ? rawState.toUpperCase()
       : extractStateFromRecord({ address: rawAddress, clientCity: rawCity, city: rawCity }, null));
     const meta = defaultMeta || {};
-    const finalSource = normalizePartyDataSource(rawSource || meta.dataSource || 'फोटोग्राफर संघ');
+    const finalSource = normalizePartyDataSource(rawSource || meta.dataSource || '');
     const finalSourceDetail = rawSourceDetail || String(meta.sourceDetail || '').trim();
 
     return {
@@ -9175,7 +9323,7 @@
         name: 'Party_Master',
         headers: ['Name', 'Mobile', 'Studio', 'Address', 'City', 'State', 'Email', 'PIN', 'BusinessType', 'DataSource', 'SourceDetail', 'Status', 'Note'],
         rows: [
-          ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CHHATTISGARH', 'rahul@example.com', '1234', 'Studio', 'Photographer Sangh', 'बिलासपुर फोटोग्राफर संघ', 'Active', 'सैंपल पार्टी एंट्री']
+          ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CG', 'rahul@example.com', '1234', 'Studio', '', '', 'Active', 'सैंपल पार्टी एंट्री']
         ]
       }
     ]);
@@ -9205,7 +9353,7 @@
       return;
     }
 
-    const srcMeta = Object.assign({ dataSource: 'फोटोग्राफर संघ', sourceDetail: '' }, importMeta || {});
+    const srcMeta = Object.assign({ dataSource: '', sourceDetail: '' }, importMeta || {});
     srcMeta.dataSource = normalizePartyDataSource(srcMeta.dataSource);
 
     let totalRows = 0;
@@ -9240,7 +9388,7 @@
       else addCnt++;
     });
     const skippedCnt = Math.max(0, totalRows - validList.length);
-    const srcShow = getPartySourceMeta(srcMeta.dataSource).label + (srcMeta.sourceDetail ? ` (${srcMeta.sourceDetail})` : '');
+    const srcShow = (srcMeta.dataSource ? getPartySourceMeta(srcMeta.dataSource).label : '-') + (srcMeta.sourceDetail ? ` (${srcMeta.sourceDetail})` : '');
 
     askConfirm(
       `पार्टी मास्टर Excel इम्पोर्ट कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• डेटा सोर्स: ${srcShow}\n• कुल पंक्तियाँ पढ़ीं: ${totalRows}\n• नई पार्टी जुड़ेंगी: ${addCnt}\n• मौजूदा पार्टी अपडेट होंगी: ${updCnt}${skippedCnt ? `\n• छोड़ी गईं / डुप्लीकेट / अधूरी: ${skippedCnt}` : ''}`,
@@ -10072,7 +10220,7 @@
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
-        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : 'Manual Entry');
+        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : '');
         const srcMeta = getPartySourceMeta(rawSrc);
         const sourceDetail = String((mem && mem.sourceDetail) || firstReg.sourceDetail || firstWsReg.workshopId || (g.regs.length ? 'Direct' : '')).trim();
         const workshopIds = Array.from(new Set(g.regs.map(r => (r.workshopId && String(r.workshopId).toLowerCase() !== 'direct') ? String(r.workshopId) : 'Direct')));
@@ -11413,6 +11561,7 @@
     view_m_developer: 'Master: Developer',
     view_m_partner: 'Master: Manager Master',
     view_m_staff: 'Master: Staff',
+    view_m_datasource: 'Master: Data Source Master',
     view_m_admin: 'Master: Admin Users',
     view_m_member: 'Master: Member Master',
     view_m_permissions: 'Master: Role Permissions',
@@ -11861,6 +12010,33 @@
       }
     },
     {
+      key: 'partySources',
+      group: 'master',
+      sheetName: 'Data_Sources',
+      aliases: ['data_sources', 'partysources', 'datasources', 'm_datasource'],
+      enLabel: 'Data Source Master',
+      label: '🗂️ डेटा सोर्स मास्टर',
+      dated: false,
+      getRows() {
+        const list = getPartySourcesMasterList(db);
+        return {
+          headers: ['Name'],
+          rows: list.map(s => [s])
+        };
+      },
+      importRows(records) {
+        let count = 0;
+        records.forEach(rec => {
+          const nm = String(rec.Name || rec.DataSource || '').trim();
+          if (nm) {
+            registerPartySourceMaster(nm, db);
+            count++;
+          }
+        });
+        return count;
+      }
+    },
+    {
       key: 'pricing',
       group: 'master',
       sheetName: 'Pricing_And_Offers',
@@ -12174,7 +12350,19 @@
           });
           count++;
         });
-        ensureRolesInitialized(db);
+        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
+    ensureRolesInitialized(db);
         return count;
       }
     },
@@ -14033,6 +14221,69 @@
       }
     });
 
+    // Admin Data Source Master Form (New & Edit)
+    $('resetDataSourceBtn')?.addEventListener('click', () => {
+      $('adminDataSourceForm')?.reset();
+      if ($('editDataSourceOldName')) $('editDataSourceOldName').value = '';
+      if ($('dataSourceFormHeading')) $('dataSourceFormHeading').textContent = 'नया डेटा सोर्स जोड़ें';
+      $('resetDataSourceBtn')?.classList.add('hidden');
+    });
+    $('adminDataSourceForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const oldName = ($('editDataSourceOldName')?.value || '').trim();
+      const newName = ($('newDataSourceName')?.value || '').trim();
+      if (!newName) return;
+      const masterList = getPartySourcesMasterList(db);
+      const dupOther = masterList.find(
+        s => s.toLowerCase() === newName.toLowerCase() && (!oldName || s.toLowerCase() !== oldName.toLowerCase())
+      );
+      if (dupOther) {
+        showToast('⚠️ यह डेटा सोर्स पहले से मौजूद है: ' + dupOther);
+        return;
+      }
+      const doSaveSource = () => {
+        if (!Array.isArray(db.partySources)) db.partySources = [];
+        db.settings = db.settings || {};
+        db.settings.partySourcesPendingSync = true;
+        if (oldName) {
+          const nowIso = new Date().toISOString();
+          let replaced = false;
+          db.partySources = db.partySources.map(s => {
+            if (String(s || '').trim().toLowerCase() === oldName.toLowerCase()) {
+              replaced = true;
+              return newName;
+            }
+            return s;
+          });
+          if (!replaced) db.partySources.push(newName);
+          (db.members || []).forEach(m => {
+            if (m && String(m.dataSource || '').trim().toLowerCase() === oldName.toLowerCase()) {
+              m.dataSource = newName;
+              m.updatedAt = nowIso;
+            }
+          });
+          (db.registrations || []).forEach(r => {
+            if (r && String(r.dataSource || '').trim().toLowerCase() === oldName.toLowerCase()) {
+              r.dataSource = newName;
+              r.updatedAt = nowIso;
+            }
+          });
+        } else {
+          registerPartySourceMaster(newName, db);
+        }
+        saveDB();
+        $('resetDataSourceBtn')?.click();
+        renderAdminDataSourceView();
+        flashScreen(oldName ? 'edit' : 'save');
+        showToast(oldName ? `✔ डेटा सोर्स नाम बदलकर "${newName}" किया गया।` : `✔ नया डेटा सोर्स "${newName}" जुड़ गया।`);
+      };
+      if (oldName) {
+        askConfirm(`क्या आप डेटा सोर्स "${oldName}" का नाम बदलकर "${newName}" करना चाहते हैं?`, doSaveSource);
+      } else {
+        doSaveSource();
+      }
+    });
+
     // Admin Pricing Form (Multi-Item + End User + Dealer)
     [
       'priceMrp',
@@ -14526,7 +14777,19 @@
           target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
         }
         target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
-        ensureRolesInitialized(db);
+        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
+    ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
         renderAdminUsersView();
@@ -14556,7 +14819,19 @@
         });
         if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
         db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
-        ensureRolesInitialized(db);
+        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
+    ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
         renderAdminUsersView();
@@ -14586,7 +14861,19 @@
         askConfirm(`⚠️ क्या आप वाकई रोल "${rDef.label}" को हटाना चाहते हैं? (परमिशन कॉलम भी हट जाएगा)`, () => {
           db.roles = (db.roles || []).filter(x => x.key !== key);
           if (db.rolePermissions) delete db.rolePermissions[key];
-          ensureRolesInitialized(db);
+          if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
+    ensureRolesInitialized(db);
           saveDB();
           resetRoleManageForm();
           renderAdminUsersView();
@@ -14692,16 +14979,24 @@
     $('partyImpSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
     $('partyExcelImportBtn')?.addEventListener('click', () => {
       syncPartySourceDatalists();
+      if ($('partyImpSourceType')) $('partyImpSourceType').value = '';
+      if ($('partyImpSourceDetail')) $('partyImpSourceDetail').value = '';
       if ($('partyExcelImportInput')) $('partyExcelImportInput').value = '';
       $('partyImportModal')?.classList.remove('hidden');
     });
     $('partyImpConfirmBtn')?.addEventListener('click', async () => {
+      const chosenImpSrc = ($('partyImpSourceType')?.value || '').trim();
+      if (!chosenImpSrc) {
+        showToast('कृपया पहले डेटा सोर्स मास्टर से डेटा सोर्स चुनें!');
+        $('partyImpSourceType')?.focus();
+        return;
+      }
       const file = $('partyExcelImportInput')?.files?.[0];
       if (!file) {
         showToast('कृपया पहले .xlsx या .csv फ़ाइल चुनें।');
         return;
       }
-      const dataSource = registerPartySourceMaster($('partyImpSourceType')?.value || 'फोटोग्राफर संघ');
+      const dataSource = normalizePartyDataSource(chosenImpSrc);
       const sourceDetail = ($('partyImpSourceDetail')?.value || '').trim();
       $('partyImportModal')?.classList.add('hidden');
       await handlePartyMasterExcelImport(file, { dataSource, sourceDetail });
@@ -14718,7 +15013,7 @@
       if ($('memPin')) $('memPin').value = gen4DigitPin();
       if ($('memState')) $('memState').value = 'CG';
       syncPartySourceDatalists();
-      if ($('memDataSource')) $('memDataSource').value = 'Manual Entry';
+      if ($('memDataSource')) $('memDataSource').value = '';
       if ($('memSourceDetail')) $('memSourceDetail').value = '';
       if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
     });
@@ -14734,7 +15029,13 @@
       const email = ($('memEmail')?.value || '').trim();
       const pin = ($('memPin')?.value || '').replace(/\D/g, '');
       const dealerId = ($('memDealerId')?.value || '').trim();
-      const dataSource = registerPartySourceMaster($('memDataSource')?.value || 'Manual Entry');
+      const rawMemSrc = ($('memDataSource')?.value || '').trim();
+      if (!rawMemSrc) {
+        showToast('कृपया डेटा सोर्स मास्टर से डेटा सोर्स चुनें!');
+        $('memDataSource')?.focus();
+        return;
+      }
+      const dataSource = normalizePartyDataSource(rawMemSrc);
       const sourceDetail = ($('memSourceDetail')?.value || '').trim();
       const isRegularClient = !!$('memIsRegularClient')?.checked;
       const status = $('memStatus')?.value || 'Active';
@@ -14913,7 +15214,19 @@
             roleDef._localPendingSync = true;
           }
         });
-        ensureRolesInitialized(db);
+        if (Array.isArray(d.partySources) && !(db.settings && db.settings.partySourcesPendingSync)) {
+      const uniqSrc = [];
+      const seenSrc = new Set();
+      d.partySources.forEach(s => {
+        const val = String(s || '').trim();
+        const low = val.toLowerCase();
+        if (!val || seenSrc.has(low)) return;
+        seenSrc.add(low);
+        uniqSrc.push(val);
+      });
+      db.partySources = uniqSrc;
+    }
+    ensureRolesInitialized(db);
         saveDB();
         applyThemeAndPermissions();
         if (currentView === 'dashboard') renderDashboardView();
@@ -16156,6 +16469,36 @@
           renderAdminExpHeadView();
           flashScreen('delete');
           showToast('एक्सपेंस हेड डिलीट हो गया।');
+        });
+        return;
+      }
+
+      const editDsBtn = target.closest('[data-edit-datasource]');
+      if (editDsBtn) {
+        const srcName = editDsBtn.getAttribute('data-edit-datasource');
+        askConfirm(`क्या आप डेटा सोर्स "${srcName}" को एडिट करना चाहते हैं?`, () => {
+          loadDataSourceIntoForm(srcName);
+        });
+        return;
+      }
+
+      const delDsBtn = target.closest('[data-del-datasource]');
+      if (delDsBtn) {
+        const srcName = delDsBtn.getAttribute('data-del-datasource') || '';
+        const linkedCnt = (db.members || []).filter(m => m && String(m.dataSource || '').trim().toLowerCase() === srcName.toLowerCase()).length;
+        if (linkedCnt > 0) {
+          renderAdminDataSourceView(srcName);
+          showToast(`⛔ इस डेटा सोर्स से ${linkedCnt} पार्टीज़ जुड़ी हैं! पहले उन्हें बदलें।`, 4500);
+          return;
+        }
+        askConfirm(`⚠️ क्या आप वाकई डेटा सोर्स "${srcName}" को डिलीट करना चाहते हैं?`, () => {
+          db.partySources = (db.partySources || []).filter(s => String(s || '').trim().toLowerCase() !== srcName.toLowerCase());
+          db.settings = db.settings || {};
+          db.settings.partySourcesPendingSync = true;
+          saveDB();
+          renderAdminDataSourceView();
+          flashScreen('delete');
+          showToast('डेटा सोर्स डिलीट हो गया।');
         });
         return;
       }
