@@ -1357,6 +1357,8 @@
   let lastSavedWsId = '';
   let selectedFollowupMemberKey = '';
   let selectedWorkshopRepRegId = '';
+  let workshopRepPage = 1;
+  let followupRepPage = 1;
 
   function loadDB() {
     let raw = null;
@@ -9444,6 +9446,65 @@
     return !!(m && m.isRegularClient);
   }
 
+  /** Slice report rows for the chosen page size ('10', '20', '25', '50', 'all') and page. */
+  function paginateReportRows(items, limitRaw, reqPage) {
+    const total = items.length;
+    const isAll = String(limitRaw) === 'all';
+    const perPage = isAll ? Math.max(1, total) : Math.max(1, Number(limitRaw) || 10);
+    const totalPages = isAll || total === 0 ? 1 : Math.ceil(total / perPage);
+    const page = Math.min(Math.max(1, Number(reqPage) || 1), totalPages);
+    const startIdx = isAll ? 0 : (page - 1) * perPage;
+    const endIdx = isAll ? total : Math.min(total, startIdx + perPage);
+    return {
+      page,
+      totalPages,
+      perPage,
+      startIdx,
+      total,
+      shown: items.slice(startIdx, endIdx)
+    };
+  }
+
+  /** Render compact clickable page buttons (at least 4 visible + ellipsis + last page). */
+  function renderListPagerBar(containerEl, pagerKey, pager) {
+    if (!containerEl) return;
+    const { page, totalPages, total } = pager;
+    if (!total) {
+      containerEl.innerHTML = '';
+      return;
+    }
+    let tokens = [];
+    if (totalPages <= 6) {
+      for (let i = 1; i <= totalPages; i++) tokens.push(i);
+    } else if (page <= 3) {
+      tokens = [1, 2, 3, 4, '...', totalPages];
+    } else if (page === 4) {
+      tokens = [1, 2, 3, 4, 5, '...', totalPages];
+    } else if (page >= totalPages - 2) {
+      tokens = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    } else if (page === totalPages - 3) {
+      tokens = [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
+    } else {
+      tokens = [1, '...', page - 1, page, page + 1, '...', totalPages];
+    }
+    const btnsHtml = tokens.map(t => (t === '...'
+      ? '<span class="list-pager-dots">…</span>'
+      : `<button type="button" class="list-pager-btn${t === page ? ' active' : ''}" data-pager-key="${esc(pagerKey)}" data-pager-page="${t}" title="पेज ${t}">${t}</button>`
+    )).join('');
+    containerEl.innerHTML = `
+      <button type="button" class="list-pager-btn" data-pager-key="${esc(pagerKey)}" data-pager-page="${Math.max(1, page - 1)}" ${page <= 1 ? 'disabled' : ''} title="पिछला पेज">◀</button>
+      ${btnsHtml}
+      <button type="button" class="list-pager-btn" data-pager-key="${esc(pagerKey)}" data-pager-page="${Math.min(totalPages, page + 1)}" ${page >= totalPages ? 'disabled' : ''} title="अगला पेज">▶</button>
+    `;
+  }
+
+  /** Format compact range/total count label for paginated directory badges. */
+  function formatPagedCountLabel(pager) {
+    if (!pager.total) return '0';
+    if (pager.shown.length === pager.total) return String(pager.total);
+    return `${pager.startIdx + 1}–${pager.startIdx + pager.shown.length} / ${pager.total}`;
+  }
+
   /** Render the fixed Details & Log History strip above the Registration & Sales list. */
   function renderWorkshopReportDetailStrip(selectedReg, membersByKey) {
     const strip = $('wsRepDetailStrip');
@@ -9452,7 +9513,7 @@
       strip.innerHTML = `
         <div class="ws-rep-detail-col"><div class="ws-rep-detail-head-red">Details &amp; Log History</div><div class="muted-note">-</div></div>
         <div class="ws-rep-detail-col"><div class="muted-note">DATA SOURCE : -</div></div>
-        <div class="ws-rep-detail-col"><div class="ws-rep-detail-head-blue"><span>LAST 2 CALL HISTORY / FOLLOW-UP</span></div><div class="muted-note">-</div></div>
+        <div class="ws-rep-detail-col"><div class="ws-rep-detail-head-blue"><span>LAST 5 CALL HISTORY / FOLLOW-UP</span></div><div class="muted-note">-</div></div>
       `;
       return;
     }
@@ -9487,10 +9548,10 @@
       .filter(f => String(f.memberKey || String(f.mobile || '').replace(/\D/g, '').slice(-10) || '') === mk)
       .slice()
       .sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')))
-      .slice(0, 2);
+      .slice(0, 5);
 
     const logsHtml = logs.length
-      ? logs.map(l => `<div><strong>${esc(fmtDateIN(l.date))}</strong> · <span style="color:#1e40af;">${esc(l.outcome || l.type || 'Call')}</span> — ${esc(l.note || '')}</div>`).join('')
+      ? logs.map(l => `<div><strong>${esc(fmtDateIN(l.date))}${l.time ? ' ' + esc(l.time) : ''}</strong> · <span style="color:#1e40af;">${esc(l.outcome || l.type || 'Call')}</span> — ${esc(l.note || '')}</div>`).join('')
       : '<div class="muted-note">कोई कॉल / फॉलोअप लॉग दर्ज नहीं है।</div>';
 
     strip.innerHTML = `
@@ -9505,10 +9566,10 @@
       </div>
       <div class="ws-rep-detail-col">
         <div class="ws-rep-detail-head-blue">
-          <span>LAST 2 CALL HISTORY / FOLLOW-UP</span>
+          <span>LAST 5 CALL HISTORY / FOLLOW-UP</span>
           <button type="button" class="pg-act-btn" data-open-followup="${esc(mk)}" title="नया कॉल/फॉलोअप जोड़ें">+ Follow-up</button>
         </div>
-        ${logsHtml}
+        <div class="ws-rep-logs-scroll">${logsHtml}</div>
       </div>
     `;
   }
@@ -9538,6 +9599,7 @@
   /** Reset all Registration & Sales Report filters to default (all records). */
   function resetWorkshopReportFilters() {
     wrSubTab = 'all';
+    workshopRepPage = 1;
     if ($('repWorkshopFilter')) $('repWorkshopFilter').value = 'all';
     if ($('repCityFilter')) $('repCityFilter').value = 'all';
     if ($('repStateFilter')) $('repStateFilter').value = 'all';
@@ -9550,6 +9612,7 @@
   function openWorkshopReportFiltered(wsId, visitMode, subTab) {
     if (!hasPermission(VIEW_PERM_MAP['r-workshop'])) return;
     wrSubTab = subTab || 'all';
+    workshopRepPage = 1;
     _skipNextWorkshopFilterReset = true;
     navigateTo('r-workshop');
     if ($('repWorkshopFilter') && wsId) {
@@ -9681,7 +9744,14 @@
     });
 
     const rows = getFilteredWorkshopReportRows(membersByKey);
-    let activeRow = rows.find(r => r.id === selectedWorkshopRepRegId) || rows[0] || null;
+    const wsLimitRaw = $('wsRepLimitSelect')?.value || '10';
+    const wsPager = paginateReportRows(rows, wsLimitRaw, workshopRepPage);
+    workshopRepPage = wsPager.page;
+    const shownRows = wsPager.shown;
+    if ($('wsRepCountBadge')) $('wsRepCountBadge').textContent = formatPagedCountLabel(wsPager);
+    renderListPagerBar($('wsRepPagerBar'), 'wsrep', wsPager);
+
+    let activeRow = shownRows.find(r => r.id === selectedWorkshopRepRegId) || shownRows[0] || rows[0] || null;
     selectedWorkshopRepRegId = activeRow ? activeRow.id : '';
     renderWorkshopReportDetailStrip(activeRow, membersByKey);
 
@@ -9748,7 +9818,7 @@
             </tr>
           </thead>
           <tbody>
-            ${rows
+            ${shownRows
         .map((r, idx) => {
           const ws = getWorkshopById(r.workshopId);
           const stateShort = formatPartyStateShort(extractStateFromRecord(r, ws));
@@ -9786,7 +9856,7 @@
 
           const isSelected = r.id === selectedWorkshopRepRegId;
           return `<tr data-wsrep-select="${esc(r.id)}" class="${isSelected ? 'is-selected-row' : ''}" style="cursor:pointer;">
-                  <td class="pg-sr">${idx + 1}</td>
+                  <td class="pg-sr">${wsPager.startIdx + idx + 1}</td>
                   <td class="pg-clip" title="${esc(firmTitle)} · ${esc(cityRaw)} (${esc(stateShort)})"><strong>${esc(firmTitle)}</strong> <span class="muted-note" style="font-size:10px;">${esc(cityShort)}${stateShort ? ' (' + esc(stateShort) + ')' : ''}</span></td>
                   <td class="pg-clip" title="${esc(r.name || '')} · ${esc(r.workshopId || 'Direct')}"><strong>${esc(String(r.name || '-').toUpperCase())}</strong> <span class="muted-note" style="font-size:10px;">${esc(r.workshopId || 'Direct')}${visitTot > 1 ? ` 🔁${visitNo}/${visitTot}` : ''}</span></td>
                   <td><strong>${esc(r.mobile || '-')}</strong></td>
@@ -10077,13 +10147,13 @@
 
     const navList = filtered.length ? filtered : groups;
     const rawLim = $('followupLimitSelect')?.value || '10';
-    const limitNum = rawLim === 'all' ? filtered.length : Math.max(1, Number(rawLim) || 10);
-    const shownRows = filtered.slice(0, limitNum);
+    const fuPager = paginateReportRows(filtered, rawLim, followupRepPage);
+    followupRepPage = fuPager.page;
+    const shownRows = fuPager.shown;
     if ($('followupDirCountBadge')) {
-      $('followupDirCountBadge').textContent = shownRows.length === filtered.length
-        ? String(filtered.length)
-        : `${shownRows.length} / ${filtered.length}`;
+      $('followupDirCountBadge').textContent = formatPagedCountLabel(fuPager);
     }
+    renderListPagerBar($('followupPagerBar'), 'followup', fuPager);
 
     let activeGroup = navList.find(g => g.memberKey === selectedFollowupMemberKey)
       || groups.find(g => g.memberKey === selectedFollowupMemberKey)
@@ -10245,7 +10315,7 @@
         const isActive = activeGroup && activeGroup.memberKey === g.memberKey;
         const showDet = g.sourceDetail && g.sourceDetail.toLowerCase() !== g.sourceLabel.toLowerCase();
         return `<tr data-select-fu-member="${esc(g.memberKey)}" class="${isActive ? 'is-selected-row' : ''}" style="cursor:pointer;">
-                      <td class="pg-sr">${idx + 1}</td>
+                      <td class="pg-sr">${fuPager.startIdx + idx + 1}</td>
                       <td class="pg-clip" title="${esc(g.name)}${g.studio ? ' — ' + esc(g.studio) : ''}"><strong>${esc(g.name)}</strong>${g.studio ? ` <span class="muted-note" style="font-size:10.5px;">(${esc(g.studio)})</span>` : ''}</td>
                       <td><strong>${esc(g.mobile || '-')}</strong> <span style="font-size:10.5px;color:#dc2626;">${esc(g.city)}</span></td>
                       <td title="${esc(g.sourceLabel)}${showDet ? ' — ' + esc(g.sourceDetail) : ''}"><span class="pg-src-pill" style="${g.sourceStyle}">${esc(g.sourceShort)}</span>${showDet ? ` <strong>${esc(g.sourceDetail)}</strong>` : ''}</td>
@@ -14758,18 +14828,19 @@
         showToast('✔ फिल्टर रीसेट व रिपोर्ट रिफ्रेश हो गई।');
       }
     });
-    $('repSearchInput')?.addEventListener('input', renderWorkshopReportView);
-    $('repWorkshopFilter')?.addEventListener('change', renderWorkshopReportView);
-    $('repCityFilter')?.addEventListener('change', renderWorkshopReportView);
-    $('repStateFilter')?.addEventListener('change', renderWorkshopReportView);
-    $('repModeFilter')?.addEventListener('change', renderWorkshopReportView);
-    $('repVisitFilter')?.addEventListener('change', renderWorkshopReportView);
+    $('repSearchInput')?.addEventListener('input', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('repWorkshopFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('repCityFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('repStateFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('repModeFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('repVisitFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('wsRepLimitSelect')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
     $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
 
-    $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
-    $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
-    $('followupSourceFilter')?.addEventListener('change', renderFollowupReportView);
-    $('followupLimitSelect')?.addEventListener('change', renderFollowupReportView);
+    $('followupSearchInput')?.addEventListener('input', () => { followupRepPage = 1; renderFollowupReportView(); });
+    $('followupListFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
+    $('followupSourceFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
+    $('followupLimitSelect')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
 
     document.addEventListener('submit', e => {
       if (e.target && e.target.id === 'followupAddForm') {
@@ -16298,13 +16369,29 @@
       const kpiWrBtn = target.closest('[data-kpi-wrtab]');
       if (kpiWrBtn) {
         wrSubTab = kpiWrBtn.getAttribute('data-kpi-wrtab') || 'all';
+        workshopRepPage = 1;
         renderWorkshopReportView();
         return;
       }
 
       if (target.closest('#wsReportUnpurchasedBanner')) {
         wrSubTab = wrSubTab === 'present_not_bought' ? 'all' : 'present_not_bought';
+        workshopRepPage = 1;
         renderWorkshopReportView();
+        return;
+      }
+
+      const pagerBtn = target.closest('[data-pager-key][data-pager-page]');
+      if (pagerBtn) {
+        const pKey = pagerBtn.getAttribute('data-pager-key');
+        const pNum = Math.max(1, Number(pagerBtn.getAttribute('data-pager-page')) || 1);
+        if (pKey === 'wsrep') {
+          workshopRepPage = pNum;
+          renderWorkshopReportView();
+        } else if (pKey === 'followup') {
+          followupRepPage = pNum;
+          renderFollowupReportView();
+        }
         return;
       }
 
