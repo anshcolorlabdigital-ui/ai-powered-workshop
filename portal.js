@@ -1322,7 +1322,7 @@
       tokenBookings: [],
       followups: [],
       members: [],
-      partySources: ['Registration', 'WhatsApp Registration', 'फोटोग्राफर संघ', 'WhatsApp ग्रुप', 'Manual Entry']
+      partySources: []
     };
   }
 
@@ -1653,7 +1653,16 @@
     out.followups = Array.isArray(out.followups) ? out.followups.filter(Boolean) : [];
     recoverFollowupsFromTinyBackup(out);
     out.members = Array.isArray(out.members) ? out.members.filter(Boolean) : [];
+    const LEGACY_SEEDED_SOURCES = new Set([
+      'registration', 'reg', 'whatsapp registration', 'wa reg',
+      'फोटोग्राफर संघ', 'photographer sangh', 'whatsapp ग्रुप',
+      'whatsapp group', 'manual entry', 'manual'
+    ]);
     out.partySources = Array.isArray(out.partySources) ? out.partySources.filter(Boolean) : [];
+    if (!out.settings.partySourcesSeedClearedV1) {
+      out.partySources = out.partySources.filter(s => !LEGACY_SEEDED_SOURCES.has(String(s).trim().toLowerCase()));
+      out.settings.partySourcesSeedClearedV1 = true;
+    }
     syncMembersFromRegistrations(out, true);
     deduplicateMembersList(out);
 
@@ -4834,30 +4843,24 @@
     return STATE_SHORT_CODES[s] || s;
   }
 
-  const DEFAULT_PARTY_SOURCES = ['Registration', 'WhatsApp Registration', 'फोटोग्राफर संघ', 'WhatsApp ग्रुप', 'Manual Entry'];
+  const DEFAULT_PARTY_SOURCES = [];
 
   const PARTY_SOURCE_DEFS = {
-    'Registration': { label: 'Registration', short: 'Reg', style: 'background:#dbeafe;color:#1e40af;' },
-    'WhatsApp Registration': { label: 'WhatsApp Registration', short: 'WA Reg', style: 'background:#dcfce7;color:#166534;' },
-    'Manual Entry': { label: 'Manual Entry', short: 'Manual', style: 'background:#f1f5f9;color:#475569;' }
+    'Registration': { label: 'Registration', short: 'Reg', style: 'background:#dbeafe;color:#1e40af;' }
   };
 
   /** Normalize party data source while preserving user-defined source names verbatim. */
   function normalizePartyDataSource(raw) {
     const s = String(raw || '').trim();
-    if (!s) return 'Registration';
+    if (!s) return '';
     if (PARTY_SOURCE_DEFS[s]) return s;
     const low = s.toLowerCase();
     if (low === 'reg' || low === 'registration') return 'Registration';
-    if (low === 'wa reg' || low === 'whatsapp registration') return 'WhatsApp Registration';
-    if (low === 'manual' || low === 'manual entry') return 'Manual Entry';
-    if (low === 'photographer sangh') return 'फोटोग्राफर संघ';
-    if (low === 'whatsapp group') return 'WhatsApp ग्रुप';
     return s;
   }
 
-  /** Return all distinct Data Source master entries (defaults + saved + used on parties). */
-  function getPartySourcesMasterList(targetDb) {
+  /** Return ONLY user-typed custom Data Sources stored in db.partySources (no seeded defaults). */
+  function getTypedPartySourcesList(targetDb) {
     const src = targetDb || db || {};
     const out = [];
     const seen = new Set();
@@ -4868,20 +4871,17 @@
       seen.add(low);
       out.push(val);
     };
-    DEFAULT_PARTY_SOURCES.forEach(pushUniq);
     (Array.isArray(src.partySources) ? src.partySources : []).forEach(pushUniq);
-    (Array.isArray(src.members) ? src.members : []).forEach(m => {
-      if (m && m.dataSource) pushUniq(m.dataSource);
-    });
     return out;
   }
 
-  /** Save any user-typed Data Source into db.partySources so it becomes a reusable master option. */
+  /** Save any user-typed Data Source into db.partySources so previously typed values remain selectable. */
   function registerPartySourceMaster(raw, targetDb) {
     const t = targetDb || db;
     const clean = normalizePartyDataSource(raw);
+    if (!clean) return '';
     if (!t) return clean;
-    if (!Array.isArray(t.partySources)) t.partySources = DEFAULT_PARTY_SOURCES.slice();
+    if (!Array.isArray(t.partySources)) t.partySources = [];
     if (!t.partySources.some(s => String(s || '').trim().toLowerCase() === clean.toLowerCase())) {
       t.partySources.push(clean);
     }
@@ -4891,6 +4891,7 @@
   /** Return badge label and inline style for a party data source. */
   function getPartySourceMeta(raw) {
     const key = normalizePartyDataSource(raw);
+    if (!key) return { key: '', label: '-', short: '-', style: 'background:#f1f5f9;color:#64748b;' };
     if (PARTY_SOURCE_DEFS[key]) return Object.assign({ key }, PARTY_SOURCE_DEFS[key]);
     const low = key.toLowerCase();
     if (/whatsapp|wa|ग्रुप|group/i.test(low)) {
@@ -4902,18 +4903,34 @@
     return { key, label: key, short: key, style: 'background:#e0f2fe;color:#0369a1;' };
   }
 
-  /** Sync Data Source datalist and filter dropdown from dynamic master list. */
+  /** Sync Data Source datalist (typed values only) and member filter (non-zero sources only). */
   function syncPartySourceDatalists() {
-    const list = getPartySourcesMasterList(db);
+    const typedList = getTypedPartySourcesList(db);
     const dl = $('partySourceDatalist');
     if (dl) {
-      dl.innerHTML = list.map(s => `<option value="${esc(s)}"></option>`).join('');
+      dl.innerHTML = typedList.map(s => `<option value="${esc(s)}"></option>`).join('');
     }
+    ['memDataSource', 'partyImpSourceType'].forEach(inpId => {
+      const inp = $(inpId);
+      if (!inp) return;
+      if (typedList.length > 0) inp.setAttribute('list', 'partySourceDatalist');
+      else inp.removeAttribute('list');
+    });
     const fSel = $('memberFilterSource');
     if (fSel) {
       const prev = fSel.value || 'all';
-      fSel.innerHTML = '<option value="all">डेटा सोर्स (सभी)</option>' +
-        list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      const srcCounts = {};
+      (Array.isArray(db.members) ? db.members : []).forEach(m => {
+        const s = normalizePartyDataSource(m && m.dataSource);
+        if (!s) return;
+        const low = s.toLowerCase();
+        if (!srcCounts[low]) srcCounts[low] = { label: s, cnt: 0 };
+        srcCounts[low].cnt += 1;
+      });
+      const nonZeroOpts = Object.values(srcCounts)
+        .filter(x => x.cnt > 0)
+        .map(x => `<option value="${esc(x.label)}">${esc(x.label)} (${x.cnt})</option>`);
+      fSel.innerHTML = '<option value="all">डेटा सोर्स (सभी)</option>' + nonZeroOpts.join('');
       if (Array.from(fSel.options).some(o => o.value === prev)) fSel.value = prev;
     }
   }
@@ -4996,7 +5013,7 @@
       if (!key) return;
       const ws = (src.workshops || []).find(w => w.id === r.workshopId);
       const stGuess = r.state ? String(r.state).trim().toUpperCase() : extractStateFromRecord(r, ws);
-      const regSrc = normalizePartyDataSource(r.dataSource || (/whatsapp/i.test(String(r.note || '') + ' ' + String(r.sourceDetail || '')) ? 'WhatsApp Registration' : 'Registration'));
+      const regSrc = normalizePartyDataSource(r.dataSource || 'Registration');
       const regSrcDet = String(r.sourceDetail || r.workshopId || 'Direct').trim();
       const existing = byMob[key];
       if (!existing) {
@@ -8844,7 +8861,7 @@
       const cityNorm = String(mem.clientCity || '').trim().toUpperCase();
       const stateRaw = String(mem.state || extractStateFromRecord(mem, null)).trim().toUpperCase();
       const stateNorm = formatPartyStateShort(stateRaw);
-      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : 'Manual Entry'));
+      const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'Registration' : ''));
       const srcMeta = getPartySourceMeta(srcNorm);
       const isRegularClient = !!(mem.isRegularClient || regs.some(r => !!r.isRegularClient));
       return Object.assign({}, mem, {
@@ -8913,7 +8930,7 @@
     if ($('memDealerId')) $('memDealerId').value = m.dealerId || '';
     if ($('memStatus')) $('memStatus').value = m.status || 'Active';
     syncPartySourceDatalists();
-    if ($('memDataSource')) $('memDataSource').value = normalizePartyDataSource(m.dataSource || 'Registration');
+    if ($('memDataSource')) $('memDataSource').value = m.dataSource ? normalizePartyDataSource(m.dataSource) : '';
     if ($('memSourceDetail')) $('memSourceDetail').value = m.sourceDetail || '';
     if ($('memIsRegularClient')) $('memIsRegularClient').checked = !!m.isRegularClient;
     if ($('memNote')) $('memNote').value = m.note || '';
@@ -9112,7 +9129,7 @@
       ? rawState.toUpperCase()
       : extractStateFromRecord({ address: rawAddress, clientCity: rawCity, city: rawCity }, null));
     const meta = defaultMeta || {};
-    const finalSource = normalizePartyDataSource(rawSource || meta.dataSource || 'फोटोग्राफर संघ');
+    const finalSource = normalizePartyDataSource(rawSource || meta.dataSource || '');
     const finalSourceDetail = rawSourceDetail || String(meta.sourceDetail || '').trim();
 
     return {
@@ -9148,7 +9165,7 @@
         name: 'Party_Master',
         headers: ['Name', 'Mobile', 'Studio', 'Address', 'City', 'State', 'Email', 'PIN', 'BusinessType', 'DataSource', 'SourceDetail', 'Status', 'Note'],
         rows: [
-          ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CHHATTISGARH', 'rahul@example.com', '1234', 'Studio', 'Photographer Sangh', 'बिलासपुर फोटोग्राफर संघ', 'Active', 'सैंपल पार्टी एंट्री']
+          ['राहुल शर्मा', '9876543210', 'श्री गणेश डिजिटल स्टूडियो', 'सदर बाजार', 'बिलासपुर', 'CG', 'rahul@example.com', '1234', 'Studio', '', '', 'Active', 'सैंपल पार्टी एंट्री']
         ]
       }
     ]);
@@ -9178,7 +9195,7 @@
       return;
     }
 
-    const srcMeta = Object.assign({ dataSource: 'फोटोग्राफर संघ', sourceDetail: '' }, importMeta || {});
+    const srcMeta = Object.assign({ dataSource: '', sourceDetail: '' }, importMeta || {});
     srcMeta.dataSource = normalizePartyDataSource(srcMeta.dataSource);
 
     let totalRows = 0;
@@ -9213,7 +9230,7 @@
       else addCnt++;
     });
     const skippedCnt = Math.max(0, totalRows - validList.length);
-    const srcShow = getPartySourceMeta(srcMeta.dataSource).label + (srcMeta.sourceDetail ? ` (${srcMeta.sourceDetail})` : '');
+    const srcShow = (srcMeta.dataSource ? getPartySourceMeta(srcMeta.dataSource).label : '-') + (srcMeta.sourceDetail ? ` (${srcMeta.sourceDetail})` : '');
 
     askConfirm(
       `पार्टी मास्टर Excel इम्पोर्ट कन्फर्मेशन:\n• फ़ाइल: ${file.name}\n• डेटा सोर्स: ${srcShow}\n• कुल पंक्तियाँ पढ़ीं: ${totalRows}\n• नई पार्टी जुड़ेंगी: ${addCnt}\n• मौजूदा पार्टी अपडेट होंगी: ${updCnt}${skippedCnt ? `\n• छोड़ी गईं / डुप्लीकेट / अधूरी: ${skippedCnt}` : ''}`,
@@ -9543,15 +9560,6 @@
     const { page, totalPages, total } = pager;
     if (!total) {
       containerEl.innerHTML = '';
-      return;
-    }
-    let tokens = [];
-    if (totalPages <= 6) {
-      for (let i = 1; i <= totalPages; i++) tokens.push(i);
-    } else if (page <= 3) {
-      tokens = [1, 2, 3, 4, '...', totalPages];
-    } else if (page === 4) {
-      tokens = [1, 2, 3, 4, 5, '...', totalPages];
     } else if (page >= totalPages - 2) {
       tokens = [1, '...', totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
     } else if (page === totalPages - 3) {
@@ -10045,7 +10053,7 @@
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
-        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : 'Manual Entry');
+        const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'Registration' : '');
         const srcMeta = getPartySourceMeta(rawSrc);
         const sourceDetail = String((mem && mem.sourceDetail) || firstReg.sourceDetail || firstWsReg.workshopId || (g.regs.length ? 'Direct' : '')).trim();
         const workshopIds = Array.from(new Set(g.regs.map(r => (r.workshopId && String(r.workshopId).toLowerCase() !== 'direct') ? String(r.workshopId) : 'Direct')));
@@ -10181,21 +10189,29 @@
     const srcSel = $('followupSourceFilter');
     if (srcSel) {
       const prevSrc = srcSel.value || 'all';
-      const srcMaster = getPartySourcesMasterList(db);
-      const wsOpts = sortedWorkshops(db.workshops).map(w => {
-        const cnt = groups.filter(g => g.workshopIds.includes(w.id)).length;
-        return `<option value="ws:${esc(w.id)}">${esc(w.id)} · ${esc(w.city || '')} (${cnt})</option>`;
-      });
+      const wsOpts = sortedWorkshops(db.workshops)
+        .map(w => {
+          const cnt = groups.filter(g => g.workshopIds.includes(w.id)).length;
+          return cnt > 0 ? `<option value="ws:${esc(w.id)}">${esc(w.id)} · ${esc(w.city || '')} (${cnt})</option>` : '';
+        })
+        .filter(Boolean);
       const directCnt = groups.filter(g => g.workshopIds.includes('Direct')).length;
       if (directCnt > 0) wsOpts.push(`<option value="ws:Direct">Direct रजिस्ट्रेशन (${directCnt})</option>`);
-      const srcOpts = srcMaster.map(s => {
-        const cnt = groups.filter(g => String(g.dataSource || '').toLowerCase() === String(s).toLowerCase()).length;
-        return `<option value="src:${esc(s)}">${esc(s)} (${cnt})</option>`;
+      const customSrcCounts = {};
+      groups.forEach(g => {
+        const s = String(g.dataSource || '').trim();
+        const low = s.toLowerCase();
+        if (!s || low === 'registration') return;
+        if (!customSrcCounts[low]) customSrcCounts[low] = { label: s, cnt: 0 };
+        customSrcCounts[low].cnt += 1;
       });
+      const srcOpts = Object.values(customSrcCounts)
+        .filter(x => x.cnt > 0)
+        .map(x => `<option value="src:${esc(x.label)}">${esc(x.label)} (${x.cnt})</option>`);
       srcSel.innerHTML =
-        `<option value="all">डेटा सोर्स (सभी · ${groups.length})</option>` +
+        `<option value="all">ऑल डाटा (${groups.length})</option>` +
         (wsOpts.length ? `<optgroup label="वर्कशॉप बैच (WS)">${wsOpts.join('')}</optgroup>` : '') +
-        `<optgroup label="पार्टी डेटा सोर्स (संघ / WhatsApp / अन्य)">${srcOpts.join('')}</optgroup>`;
+        (srcOpts.length ? `<optgroup label="डेटा सोर्स">${srcOpts.join('')}</optgroup>` : '');
       if (Array.from(srcSel.options).some(o => o.value === prevSrc)) srcSel.value = prevSrc;
     }
 
@@ -14665,16 +14681,24 @@
     $('partyImpSampleBtn')?.addEventListener('click', downloadPartyMasterSampleXlsx);
     $('partyExcelImportBtn')?.addEventListener('click', () => {
       syncPartySourceDatalists();
+      if ($('partyImpSourceType')) $('partyImpSourceType').value = '';
+      if ($('partyImpSourceDetail')) $('partyImpSourceDetail').value = '';
       if ($('partyExcelImportInput')) $('partyExcelImportInput').value = '';
       $('partyImportModal')?.classList.remove('hidden');
     });
     $('partyImpConfirmBtn')?.addEventListener('click', async () => {
+      const rawImpSrc = ($('partyImpSourceType')?.value || '').trim();
+      if (!rawImpSrc) {
+        showToast('कृपया डेटा सोर्स टाइप करें।');
+        $('partyImpSourceType')?.focus();
+        return;
+      }
       const file = $('partyExcelImportInput')?.files?.[0];
       if (!file) {
         showToast('कृपया पहले .xlsx या .csv फ़ाइल चुनें।');
         return;
       }
-      const dataSource = registerPartySourceMaster($('partyImpSourceType')?.value || 'फोटोग्राफर संघ');
+      const dataSource = registerPartySourceMaster(rawImpSrc);
       const sourceDetail = ($('partyImpSourceDetail')?.value || '').trim();
       $('partyImportModal')?.classList.add('hidden');
       await handlePartyMasterExcelImport(file, { dataSource, sourceDetail });
@@ -14691,7 +14715,7 @@
       if ($('memPin')) $('memPin').value = gen4DigitPin();
       if ($('memState')) $('memState').value = 'CG';
       syncPartySourceDatalists();
-      if ($('memDataSource')) $('memDataSource').value = 'Manual Entry';
+      if ($('memDataSource')) $('memDataSource').value = '';
       if ($('memSourceDetail')) $('memSourceDetail').value = '';
       if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
     });
@@ -14707,7 +14731,13 @@
       const email = ($('memEmail')?.value || '').trim();
       const pin = ($('memPin')?.value || '').replace(/\D/g, '');
       const dealerId = ($('memDealerId')?.value || '').trim();
-      const dataSource = registerPartySourceMaster($('memDataSource')?.value || 'Manual Entry');
+      const rawMemSrc = ($('memDataSource')?.value || '').trim();
+      if (!rawMemSrc) {
+        showToast('कृपया डेटा सोर्स टाइप करें।');
+        $('memDataSource')?.focus();
+        return;
+      }
+      const dataSource = registerPartySourceMaster(rawMemSrc);
       const sourceDetail = ($('memSourceDetail')?.value || '').trim();
       const isRegularClient = !!$('memIsRegularClient')?.checked;
       const status = $('memStatus')?.value || 'Active';
