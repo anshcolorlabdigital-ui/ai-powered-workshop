@@ -9939,81 +9939,97 @@
 
   let _fuSpeechRec = null;
   let _fuVoiceLangPref = 'hi-IN';
+  let _fuVoiceManualStop = true;
+  let _fuVoiceRestartTimer = null;
 
-  /** Toggle live Hindi/English voice dictation into the follow-up note input via browser SpeechRecognition. */
+  /** Stop active continuous voice dictation cleanly without auto-restart. */
+  function stopFollowupVoiceDictation() {
+    _fuVoiceManualStop = true;
+    clearTimeout(_fuVoiceRestartTimer);
+    if (_fuSpeechRec) {
+      try { _fuSpeechRec.stop(); } catch (e) { }
+      _fuSpeechRec = null;
+    }
+    const btn = $('fuVoiceMicBtn');
+    if (btn) {
+      btn.classList.remove('is-listening');
+      btn.textContent = '🎤 बोलें';
+    }
+  }
+
+  /** Toggle continuous Hindi/English voice dictation into #fuNoteInput until manually stopped. */
   function toggleFollowupVoiceDictation() {
     const btn = $('fuVoiceMicBtn');
-    const noteInp = $('fuNoteInput');
     const langSel = $('fuVoiceLang');
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       showToast('⚠️ आपका ब्राउज़र वॉइस टाइपिंग सपोर्ट नहीं करता — कृपया Google Chrome या Microsoft Edge उपयोग करें।', 5000);
       return;
     }
-    if (_fuSpeechRec) {
-      try { _fuSpeechRec.stop(); } catch (e) { }
-      _fuSpeechRec = null;
-      if (btn) {
-        btn.classList.remove('is-listening');
-        btn.textContent = '🎤 बोलें';
-      }
+    if (!_fuVoiceManualStop || _fuSpeechRec) {
+      stopFollowupVoiceDictation();
       return;
     }
+
     if (langSel && langSel.value) _fuVoiceLangPref = langSel.value;
-    const rec = new SR();
-    rec.lang = _fuVoiceLangPref || 'hi-IN';
-    rec.interimResults = true;
-    rec.continuous = false;
-    const baseText = (noteInp && noteInp.value ? noteInp.value.trim() : '');
-    _fuSpeechRec = rec;
-    if (btn) {
-      btn.classList.add('is-listening');
-      btn.textContent = '🔴 रुकें (सुन रहा है...)';
-    }
-    rec.onresult = ev => {
-      let transcript = '';
-      for (let i = 0; i < ev.results.length; i++) {
-        transcript += ev.results[i][0].transcript + ' ';
+    _fuVoiceManualStop = false;
+
+    const noteStartVal = ($('fuNoteInput')?.value || '').trim();
+    let committedText = noteStartVal;
+
+    const startRecSession = () => {
+      if (_fuVoiceManualStop) return;
+      const rec = new SR();
+      rec.lang = _fuVoiceLangPref || 'hi-IN';
+      rec.interimResults = true;
+      rec.continuous = true;
+      _fuSpeechRec = rec;
+      if (btn) {
+        btn.classList.add('is-listening');
+        btn.textContent = '🔴 रोकें (चालू...)';
       }
-      transcript = transcript.trim();
-      if (noteInp) {
-        noteInp.value = baseText ? (baseText + ' ' + transcript) : transcript;
+      rec.onresult = ev => {
+        let sessionFinal = '';
+        let sessionInterim = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const t = ev.results[i][0].transcript;
+          if (ev.results[i].isFinal) sessionFinal += t + ' ';
+          else sessionInterim += t + ' ';
+        }
+        const combined = [committedText, sessionFinal.trim(), sessionInterim.trim()].filter(Boolean).join(' ');
+        if ($('fuNoteInput')) $('fuNoteInput').value = combined;
+      };
+      rec.onerror = err => {
+        const code = err && err.error;
+        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
+          stopFollowupVoiceDictation();
+          showToast('⚠️ माइक्रोफोन की अनुमति दें (ब्राउज़र में Allow Mic चुनें)।', 4000);
+        }
+      };
+      rec.onend = () => {
+        _fuSpeechRec = null;
+        if (_fuVoiceManualStop) {
+          stopFollowupVoiceDictation();
+          return;
+        }
+        committedText = ($('fuNoteInput')?.value || '').trim();
+        clearTimeout(_fuVoiceRestartTimer);
+        _fuVoiceRestartTimer = setTimeout(() => {
+          if (!_fuVoiceManualStop && $('fuNoteInput')) startRecSession();
+        }, 120);
+      };
+      try {
+        rec.start();
+      } catch (e) {
+        stopFollowupVoiceDictation();
       }
     };
-    rec.onerror = err => {
-      _fuSpeechRec = null;
-      if (btn) {
-        btn.classList.remove('is-listening');
-        btn.textContent = '🎤 बोलें';
-      }
-      const msg = (err && err.error === 'not-allowed')
-        ? '⚠️ माइक्रोफोन की अनुमति दें (ब्राउज़र में Allow Mic चुनें)।'
-        : '⚠️ वॉइस रिकॉर्डिंग बंद हुई — पुनः प्रयास करें।';
-      showToast(msg, 4000);
-    };
-    rec.onend = () => {
-      _fuSpeechRec = null;
-      if (btn) {
-        btn.classList.remove('is-listening');
-        btn.textContent = '🎤 बोलें';
-      }
-    };
-    try {
-      rec.start();
-    } catch (e) {
-      _fuSpeechRec = null;
-      if (btn) {
-        btn.classList.remove('is-listening');
-        btn.textContent = '🎤 बोलें';
-      }
-    }
+
+    startRecSession();
   }
 
   function renderFollowupReportView() {
-    if (_fuSpeechRec) {
-      try { _fuSpeechRec.stop(); } catch (e) { }
-      _fuSpeechRec = null;
-    }
+    stopFollowupVoiceDictation();
     const groups = getMemberActivityGroups();
 
     const srcSel = $('followupSourceFilter');
@@ -10060,7 +10076,14 @@
     });
 
     const navList = filtered.length ? filtered : groups;
-    if ($('followupDirCountBadge')) $('followupDirCountBadge').textContent = String(filtered.length);
+    const rawLim = $('followupLimitSelect')?.value || '10';
+    const limitNum = rawLim === 'all' ? filtered.length : Math.max(1, Number(rawLim) || 10);
+    const shownRows = filtered.slice(0, limitNum);
+    if ($('followupDirCountBadge')) {
+      $('followupDirCountBadge').textContent = shownRows.length === filtered.length
+        ? String(filtered.length)
+        : `${shownRows.length} / ${filtered.length}`;
+    }
 
     let activeGroup = navList.find(g => g.memberKey === selectedFollowupMemberKey)
       || groups.find(g => g.memberKey === selectedFollowupMemberKey)
@@ -10135,6 +10158,7 @@
                 <div class="fu-panel-box">
                   <h4 class="fu-panel-title">📞 नया फॉलोअप दर्ज करें व कॉल हिस्ट्री</h4>
                   <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;margin-bottom:6px;">
+                    <input type="hidden" id="fuEditLogId" value="" />
                     <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
                     <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
                     <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
@@ -10166,21 +10190,25 @@
                         <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
                       </select>
                       <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="माइक से हिंदी या English में बोलकर लिखें">🎤 बोलें</button>
-                      <button type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
+                      <button id="fuSubmitBtn" type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
+                      <button id="fuEditCancelBtn" type="button" class="btn btn-outline-dark btn-sm hidden" data-cancel-edit-followup="1">✕ रद्द</button>
                     </div>
                   </form>
 
                   <div class="fu-inner-scroll">
                     ${g.logs.length
-            ? `<table class="ws-mockup-table">
-                          <thead><tr><th>दिनांक</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th>हटाएं</th></tr></thead>
+            ? `<table class="party-grid-table fu-call-log-table">
+                          <thead><tr><th>दिनांक व समय</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th style="text-align:center;">एक्शन</th></tr></thead>
                           <tbody>
                             ${g.logs.map(log => `<tr>
-                              <td><strong>${esc(fmtDateIN(log.date))}</strong><br><span style="font-size:10px;color:#64748b;">${esc(log.time || '')}</span></td>
-                              <td><span class="badge badge-blue">${esc(log.type || 'Call')}</span></td>
-                              <td style="font-weight:700;font-size:11.5px;">${esc(log.outcome || '-')}</td>
-                              <td class="td-left" style="font-size:12px;">${esc(log.note || '-')}</td>
-                              <td><button type="button" class="btn btn-sm btn-red" style="padding:2px 6px;" data-del-followup="${esc(log.id)}">🗑</button></td>
+                              <td><strong>${esc(fmtDateIN(log.date))}</strong>${log.time ? ` <span style="color:#64748b;">${esc(log.time)}</span>` : ''}</td>
+                              <td><span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(log.type || 'Call')}</span></td>
+                              <td style="font-weight:700;">${esc(log.outcome || '-')}</td>
+                              <td class="fu-log-note">${esc(log.note || '-')}</td>
+                              <td class="pg-center">
+                                <button type="button" class="pg-act-btn" data-edit-followup="${esc(log.id)}" title="एडिट करें">✎</button>
+                                <button type="button" class="pg-act-btn" data-del-followup="${esc(log.id)}" title="हटाएं" style="color:#dc2626;">🗑</button>
+                              </td>
                             </tr>`).join('')}
                           </tbody>
                         </table>`
@@ -10213,7 +10241,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  ${filtered.map((g, idx) => {
+                  ${shownRows.map((g, idx) => {
         const isActive = activeGroup && activeGroup.memberKey === g.memberKey;
         const showDet = g.sourceDetail && g.sourceDetail.toLowerCase() !== g.sourceLabel.toLowerCase();
         return `<tr data-select-fu-member="${esc(g.memberKey)}" class="${isActive ? 'is-selected-row' : ''}" style="cursor:pointer;">
@@ -14741,10 +14769,13 @@
     $('followupSearchInput')?.addEventListener('input', renderFollowupReportView);
     $('followupListFilter')?.addEventListener('change', renderFollowupReportView);
     $('followupSourceFilter')?.addEventListener('change', renderFollowupReportView);
+    $('followupLimitSelect')?.addEventListener('change', renderFollowupReportView);
 
     document.addEventListener('submit', e => {
       if (e.target && e.target.id === 'followupAddForm') {
         e.preventDefault();
+        stopFollowupVoiceDictation();
+        const editLogId = ($('fuEditLogId')?.value || '').trim();
         const memberKey = ($('fuTargetKey')?.value || '').trim();
         const mobile = ($('fuTargetMobile')?.value || '').trim();
         const memberName = ($('fuTargetName')?.value || '').trim();
@@ -14755,27 +14786,37 @@
         if (!memberKey || !note) return;
         if (!Array.isArray(db.followups)) db.followups = [];
         const now = new Date();
-        const nowDate = getTodayIsoLocal();
-        const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-        db.followups.push({
-          id: nextId('FU', db.followups),
-          memberKey,
-          mobile,
-          memberName,
-          date: nowDate,
-          time: nowTime,
-          type,
-          outcome,
-          nextDate,
-          note,
-          createdBy: (session && (session.name || session.userId)) || 'Admin',
-          createdAt: now.toISOString()
-        });
+        if (editLogId) {
+          const existingLog = db.followups.find(f => f.id === editLogId);
+          if (existingLog) {
+            existingLog.type = type;
+            existingLog.outcome = outcome;
+            existingLog.note = note;
+            existingLog.updatedAt = now.toISOString();
+          }
+        } else {
+          const nowDate = getTodayIsoLocal();
+          const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+          db.followups.push({
+            id: nextId('FU', db.followups),
+            memberKey,
+            mobile,
+            memberName,
+            date: nowDate,
+            time: nowTime,
+            type,
+            outcome,
+            nextDate,
+            note,
+            createdBy: (session && (session.name || session.userId)) || 'Admin',
+            createdAt: now.toISOString()
+          });
+        }
         selectedFollowupMemberKey = memberKey;
         saveDB();
         renderFollowupReportView();
-        flashScreen('save');
-        showToast('✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
+        flashScreen(editLogId ? 'edit' : 'save');
+        showToast(editLogId ? '✔ फॉलोअप कॉल रिकॉर्ड अपडेट हो गया!' : '✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
       }
     });
 
@@ -16375,6 +16416,33 @@
 
       if (target.closest('[data-fu-voice-btn]')) {
         toggleFollowupVoiceDictation();
+        return;
+      }
+
+      const editFuBtn = target.closest('[data-edit-followup]');
+      if (editFuBtn) {
+        const fid = editFuBtn.getAttribute('data-edit-followup');
+        const log = (db.followups || []).find(f => f.id === fid);
+        if (log) {
+          if ($('fuEditLogId')) $('fuEditLogId').value = log.id;
+          if ($('fuTypeSelect')) $('fuTypeSelect').value = log.type || 'Call';
+          if ($('fuOutcomeInput')) $('fuOutcomeInput').value = log.outcome || '';
+          if ($('fuNoteInput')) {
+            $('fuNoteInput').value = log.note || '';
+            $('fuNoteInput').focus();
+          }
+          if ($('fuSubmitBtn')) $('fuSubmitBtn').textContent = '💾 अपडेट करें';
+          $('fuEditCancelBtn')?.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (target.closest('[data-cancel-edit-followup]')) {
+        if ($('fuEditLogId')) $('fuEditLogId').value = '';
+        if ($('fuOutcomeInput')) $('fuOutcomeInput').value = '';
+        if ($('fuNoteInput')) $('fuNoteInput').value = '';
+        if ($('fuSubmitBtn')) $('fuSubmitBtn').textContent = '💾 सेव करें';
+        $('fuEditCancelBtn')?.classList.add('hidden');
         return;
       }
 

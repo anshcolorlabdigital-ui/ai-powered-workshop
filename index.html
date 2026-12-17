@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216ai" />
+  <link rel="stylesheet" href="styles.css?v=20261216aj" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -2166,6 +2166,13 @@
                 <option value="pending_install">खरीदा (इंस्टॉल बाकी)</option>
                 <option value="has_logs">कॉल / फॉलोअप लॉग वाले</option>
               </select>
+              <select id="followupLimitSelect" aria-label="पंक्तियों की संख्या">
+                <option value="10" selected>10 लाइन</option>
+                <option value="20">20 लाइन</option>
+                <option value="25">25 लाइन</option>
+                <option value="50">50 लाइन</option>
+                <option value="all">सभी लाइन</option>
+              </select>
             </div>
           </div>
           <div id="followupDirectoryWrap" class="party-sheet-scroll fu-dir-scroll"></div>
@@ -3297,7 +3304,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216ai"></script>
+  <script src="portal.js?v=20261216aj"></script>
 </body>
 
 </html>
