@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261216aq" />
+  <link rel="stylesheet" href="styles.css?v=20261216ar" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -152,6 +152,7 @@
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
           <button class="sub-side-btn" data-view="m-datasource" type="button">डेटा सोर्स मास्टर</button>
           <button class="sub-side-btn" data-view="m-member" type="button">पार्टी मास्टर (Party Master)</button>
+          <button class="sub-side-btn" data-view="m-customer" type="button">कस्टमर मास्टर (Customer Master)</button>
           <button class="sub-side-btn" data-view="m-admin" type="button">यूज़र मास्टर</button>
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
@@ -2023,6 +2024,132 @@
         </div>
       </section>
 
+      <!-- 8G-2: CUSTOMER MASTER (REGULAR / IRREGULAR / UNKNOWN SUB-TITLES) -->
+      <section id="view-m-customer" class="view-section">
+        <div class="card-header-bar" style="margin-bottom:8px;">
+          <div>
+            <h2 class="section-red-heading left-align" style="margin:0;">कस्टमर मास्टर (Customer Master)</h2>
+            <p class="muted-note" style="margin:2px 0 0;">सब टाइटल के अनुसार सभी कस्टमर का वर्गीकरण — ⭐ रेगुलर कस्टमर | 🔄 इन रेगुलर कस्टमर | ❓ अनजान कस्टमर</p>
+          </div>
+          <div class="card-header-actions">
+            <button type="button" class="btn btn-green btn-sm" id="toggleCustMasterAddBtn">➕ कस्टमर जोड़ें</button>
+            <button type="button" class="btn btn-outline-dark btn-sm" data-export-csv="customer_master">📥 Excel / CSV</button>
+          </div>
+        </div>
+
+        <div class="cm-subtabs-grid" id="custMasterSubTabs">
+          <button type="button" class="cm-subtab-card is-regular active" data-cmtab="regular">
+            <div class="cm-subtab-top">
+              <span class="cm-subtab-icon">⭐</span>
+              <span class="cm-subtab-count" id="cmCountRegular">0</span>
+            </div>
+            <div class="cm-subtab-title">रेगुलर कस्टमर</div>
+            <div class="cm-subtab-en">सब टाइटल · Regular Customer</div>
+          </button>
+          <button type="button" class="cm-subtab-card is-irregular" data-cmtab="irregular">
+            <div class="cm-subtab-top">
+              <span class="cm-subtab-icon">🔄</span>
+              <span class="cm-subtab-count" id="cmCountIrregular">0</span>
+            </div>
+            <div class="cm-subtab-title">इन रेगुलर कस्टमर</div>
+            <div class="cm-subtab-en">सब टाइटल · Irregular Customer</div>
+          </button>
+          <button type="button" class="cm-subtab-card is-unknown" data-cmtab="unknown">
+            <div class="cm-subtab-top">
+              <span class="cm-subtab-icon">❓</span>
+              <span class="cm-subtab-count" id="cmCountUnknown">0</span>
+            </div>
+            <div class="cm-subtab-title">अनजान कस्टमर</div>
+            <div class="cm-subtab-en">सब टाइटल · Unknown Customer</div>
+          </button>
+        </div>
+
+        <div id="custMasterAddCard" class="theme-card mb-10 hidden" style="padding:10px 14px;border:1.5px solid #22c55e;">
+          <div class="card-header-bar" style="margin-bottom:8px;">
+            <h3 style="margin:0;">नया कस्टमर जोड़ें / श्रेणी सेट करें</h3>
+            <button type="button" class="btn btn-outline-dark btn-sm" id="closeCustMasterAddBtn">✕ बंद करें</button>
+          </div>
+          <form id="custMasterAddForm">
+            <div class="party-form-row1">
+              <div class="form-group">
+                <label>मोबाइल नं. / ID *</label>
+                <input id="cmMobile" type="tel" maxlength="10" inputmode="numeric" required placeholder="10 अंक" />
+              </div>
+              <div class="form-group">
+                <label>पूरा नाम *</label>
+                <input id="cmName" type="text" required placeholder="कस्टमर का नाम" />
+              </div>
+              <div class="form-group">
+                <label>स्टूडियो / फर्म नाम</label>
+                <input id="cmStudio" type="text" placeholder="स्टूडियो या शॉप नाम" />
+              </div>
+              <div class="form-group">
+                <label>शहर *</label>
+                <input id="cmCity" type="text" maxlength="24" required placeholder="जैसे: बिलासपुर" />
+              </div>
+            </div>
+            <div class="party-form-row2">
+              <div class="form-group">
+                <label>सब टाइटल / श्रेणी *</label>
+                <select id="cmCategory" required>
+                  <option value="regular">⭐ रेगुलर कस्टमर (Regular)</option>
+                  <option value="irregular">🔄 इन रेगुलर कस्टमर (Irregular)</option>
+                  <option value="unknown">❓ अनजान कस्टमर (Unknown)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>डेटा सोर्स (ऐच्छिक)</label>
+                <select id="cmDataSource">
+                  <option value="">-- डेटा सोर्स चुनें --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>पता / नोट</label>
+                <input id="cmAddress" type="text" placeholder="पूरा पता या संक्षिप्त नोट" />
+              </div>
+              <div class="form-group" style="display:flex;align-items:flex-end;">
+                <button type="submit" class="btn btn-primary" style="width:100%;">💾 कस्टमर सेव करें</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="theme-card" style="padding:10px 12px;">
+          <div class="cm-subtitle-bar">
+            <div>
+              <span class="cm-subtitle-kicker">सब टाइटल:</span>
+              <strong id="custMasterSubTitleLabel">⭐ रेगुलर कस्टमर (Regular Customer)</strong>
+            </div>
+            <span class="muted-note" style="font-size:11.5px;">रो के बटन से 1 क्लिक में श्रेणी बदलें — पार्टी मास्टर व फॉलोअप में तुरंत सिंक होगा</span>
+          </div>
+          <div class="ws-rep-filter-bar" style="grid-template-columns:1.5fr 1fr 1fr;margin-bottom:8px;">
+            <input id="custMasterSearchInput" type="search" placeholder="नाम, मोबाइल, स्टूडियो, शहर खोजें..." />
+            <select id="custMasterCityFilter">
+              <option value="all">शहर (सभी)</option>
+            </select>
+            <select id="custMasterSourceFilter">
+              <option value="all">डेटा सोर्स (सभी)</option>
+            </select>
+          </div>
+          <div class="ws-rep-list-toolbar">
+            <div class="ws-rep-list-title">📋 कस्टमर लिस्ट <span id="custMasterCountBadge">(0)</span></div>
+            <div class="ws-rep-list-controls">
+              <label style="font-size:11.5px;font-weight:700;color:#475569;">लाइन:
+                <select id="custMasterLimitSelect">
+                  <option value="10" selected>10</option>
+                  <option value="20">20</option>
+                  <option value="25">25</option>
+                  <option value="50">50</option>
+                  <option value="all">सभी (All)</option>
+                </select>
+              </label>
+              <div id="custMasterPagerBar" class="list-pager-bar"></div>
+            </div>
+          </div>
+          <div id="custMasterTableWrap" class="party-sheet-scroll"></div>
+        </div>
+      </section>
+
       <!-- 8H: USER MANAGEMENT (USER MASTER + GRANULAR ROLE PERMISSIONS) -->
       <section id="view-m-permissions" class="view-section">
         <h2 class="section-red-heading left-align">यूज़र मैनेजमेंट (यूज़र मास्टर एवं रोल परमिशन)</h2>
@@ -3364,7 +3491,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261216aq"></script>
+  <script src="portal.js?v=20261216ar"></script>
 </body>
 
 </html>

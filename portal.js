@@ -39,6 +39,7 @@
     'm-datasource': 'view_m_datasource',
     'm-admin': 'view_m_admin',
     'm-member': 'view_m_member',
+    'm-customer': 'view_m_customer',
     'm-permissions': 'view_m_permissions',
     'r-workshop': 'view_r_workshop',
     'r-followup': 'view_r_followup',
@@ -106,6 +107,7 @@
     { group: 'master', key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
     { group: 'master', key: 'view_m_datasource', label: 'मास्टर: डेटा सोर्स मास्टर (Data Source Master)' },
     { group: 'master', key: 'view_m_member', label: 'मास्टर: पार्टी मास्टर (Party Master)' },
+    { group: 'master', key: 'view_m_customer', label: 'मास्टर: कस्टमर मास्टर (रेगुलर / इन रेगुलर / अनजान)' },
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
     // 10. रिपोर्ट
@@ -161,6 +163,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -209,6 +212,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: false,
         view_r_followup: false,
@@ -257,6 +261,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -305,6 +310,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -353,6 +359,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -401,6 +408,7 @@
         view_m_datasource: false,
         view_m_admin: false,
         view_m_member: false,
+        view_m_customer: false,
         view_m_permissions: false,
         view_r_workshop: true,
         view_r_followup: true,
@@ -449,6 +457,7 @@
         view_m_datasource: true,
         view_m_admin: true,
         view_m_member: true,
+        view_m_customer: true,
         view_m_permissions: true,
         view_r_workshop: true,
         view_r_followup: true,
@@ -497,6 +506,7 @@
         view_m_datasource: true,
         view_m_admin: true,
         view_m_member: true,
+        view_m_customer: true,
         view_m_permissions: true,
         view_r_workshop: true,
         view_r_followup: true,
@@ -1383,6 +1393,8 @@
   let selectedWorkshopRepRegId = '';
   let workshopRepPage = 1;
   let followupRepPage = 1;
+  let activeCustomerMasterTab = 'regular';
+  let customerMasterPage = 1;
 
   function loadDB() {
     let raw = null;
@@ -3927,6 +3939,9 @@
       case 'm-member':
         renderAdminMembersView();
         break;
+      case 'm-customer':
+        renderAdminCustomerMasterView();
+        break;
       case 'm-permissions':
         renderPermissionsMatrix();
         renderAdminUsersView();
@@ -5021,6 +5036,7 @@
     };
     fillSourceSelect($('memDataSource'), '-- डेटा सोर्स चुनें --');
     fillSourceSelect($('partyImpSourceType'), '-- डेटा सोर्स चुनें --');
+    fillSourceSelect($('cmDataSource'), '-- डेटा सोर्स चुनें (ऐच्छिक) --');
 
     const fSel = $('memberFilterSource');
     if (fSel) {
@@ -5043,6 +5059,18 @@
     const byKey = {};
     const order = [];
     const pickStr = (a, b) => (String(a || '').trim() ? a : (b || ''));
+    const resolveCatMerge = (pri, base) => {
+      const priCat = normalizeCustomerCategory(pri.customerCategory, !!pri.isRegularClient);
+      const baseCat = normalizeCustomerCategory(base.customerCategory, !!base.isRegularClient);
+      const priHasExplicit = !!String(pri.customerCategory || '').trim();
+      const baseHasExplicit = !!String(base.customerCategory || '').trim();
+      if (priHasExplicit && baseHasExplicit) {
+        return String(pri.updatedAt || '') >= String(base.updatedAt || '') ? priCat : baseCat;
+      }
+      if (priCat !== 'unknown') return priCat;
+      if (baseCat !== 'unknown') return baseCat;
+      return 'unknown';
+    };
 
     src.members.forEach(raw => {
       if (!raw) return;
@@ -5082,7 +5110,8 @@
           note: pickStr(pri.note, base.note),
           dataSource: pickStr(pri.dataSource ? normalizePartyDataSource(pri.dataSource) : '', base.dataSource ? normalizePartyDataSource(base.dataSource) : ''),
           sourceDetail: pickStr(pri.sourceDetail, base.sourceDetail),
-          isRegularClient: !!(pri.isRegularClient || base.isRegularClient),
+          customerCategory: resolveCatMerge(pri, base),
+          isRegularClient: resolveCatMerge(pri, base) === 'regular',
           status: pri.status || base.status || 'Active',
           joinedDate: (existing.joinedDate && raw.joinedDate) ? (existing.joinedDate <= raw.joinedDate ? existing.joinedDate : raw.joinedDate) : pickStr(existing.joinedDate, raw.joinedDate),
           createdAt: (existing.createdAt && raw.createdAt) ? (existing.createdAt <= raw.createdAt ? existing.createdAt : raw.createdAt) : pickStr(existing.createdAt, raw.createdAt),
@@ -5139,7 +5168,8 @@
           dealerId: String(r.dealerId || '').trim(),
           dataSource: regSrc,
           sourceDetail: regSrcDet,
-          isRegularClient: !!r.isRegularClient,
+          customerCategory: normalizeCustomerCategory(r.customerCategory, !!r.isRegularClient),
+          isRegularClient: normalizeCustomerCategory(r.customerCategory, !!r.isRegularClient) === 'regular',
           status: 'Active',
           note: String(r.note || '').trim(),
           joinedDate: normalizeExcelDate(r.regDate || r.createdAt || r.date) || getTodayIsoLocal(),
@@ -5157,7 +5187,13 @@
         if (!existing.dealerId && r.dealerId) existing.dealerId = String(r.dealerId).trim();
         if (!existing.pin && r.pin) existing.pin = String(r.pin);
         if (!existing.dataSource || /^reg(istration)?$/i.test(String(existing.dataSource || '').trim())) existing.dataSource = regSrc;
-        if (r.isRegularClient && !existing.isRegularClient) existing.isRegularClient = true;
+        if (r.customerCategory && !existing.customerCategory) {
+          existing.customerCategory = normalizeCustomerCategory(r.customerCategory, !!r.isRegularClient);
+        }
+        if (r.isRegularClient && !existing.isRegularClient && existing.customerCategory !== 'irregular') {
+          existing.isRegularClient = true;
+          existing.customerCategory = 'regular';
+        }
         if (!existing.sourceDetail || existing.sourceDetail === 'Direct / Online' || /\(\d{2}\/\d{2}\/\d{4}\)$/.test(existing.sourceDetail)) {
           existing.sourceDetail = regSrcDet;
         }
@@ -9020,6 +9056,86 @@
     `;
   }
 
+  const CUSTOMER_CATEGORY_META = {
+    regular: {
+      key: 'regular',
+      title: '⭐ रेगुलर कस्टमर (Regular Customer)',
+      short: '⭐ रेगुलर',
+      subTitle: 'रेगुलर कस्टमर'
+    },
+    irregular: {
+      key: 'irregular',
+      title: '🔄 इन रेगुलर कस्टमर (Irregular Customer)',
+      short: '🔄 इन रेगुलर',
+      subTitle: 'इन रेगुलर कस्टमर'
+    },
+    unknown: {
+      key: 'unknown',
+      title: '❓ अनजान कस्टमर (Unknown Customer)',
+      short: '❓ अनजान',
+      subTitle: 'अनजान कस्टमर'
+    }
+  };
+
+  /** Normalize customer classification into 'regular', 'irregular', or 'unknown'. */
+  function normalizeCustomerCategory(rawCat, fallbackRegular) {
+    const s = String(rawCat || '').trim().toLowerCase();
+    if (s === 'regular' || /^(रेगुलर|yes|true|1)$/i.test(s)) return 'regular';
+    if (s === 'irregular' || /^(inregular|in-regular|इन\s*रेगुलर)$/i.test(s)) return 'irregular';
+    if (s === 'unknown' || /^(अनजान)$/i.test(s)) return 'unknown';
+    return fallbackRegular ? 'regular' : 'unknown';
+  }
+
+  /** Resolve a customer's category ('regular' | 'irregular' | 'unknown') across member & reg rows. */
+  function getMemberCustomerCategory(mem, regs) {
+    const list = Array.isArray(regs) ? regs : [];
+    if (mem && String(mem.customerCategory || '').trim()) {
+      return normalizeCustomerCategory(mem.customerCategory, !!mem.isRegularClient);
+    }
+    const regWithCat = list.find(r => r && String(r.customerCategory || '').trim());
+    if (regWithCat) {
+      return normalizeCustomerCategory(regWithCat.customerCategory, !!regWithCat.isRegularClient);
+    }
+    const anyReg = !!((mem && mem.isRegularClient) || list.some(r => r && r.isRegularClient));
+    return anyReg ? 'regular' : 'unknown';
+  }
+
+  /** Update a customer's category across registrations + Party Master and refresh active views. */
+  function setMemberCustomerCategoryByKey(mk, nextCatRaw, customToast) {
+    const cleanKey = String(mk || '').trim();
+    if (!cleanKey) return 'unknown';
+    const nextCat = normalizeCustomerCategory(nextCatRaw, false);
+    const isReg = nextCat === 'regular';
+    const nowIso = new Date().toISOString();
+
+    (db.registrations || []).forEach(r => {
+      if (getMemberKeyForReg(r) === cleanKey) {
+        r.customerCategory = nextCat;
+        r.isRegularClient = isReg;
+        r.updatedAt = nowIso;
+      }
+    });
+    (db.members || []).forEach(m => {
+      const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
+      if (mmk === cleanKey) {
+        m.customerCategory = nextCat;
+        m.isRegularClient = isReg;
+        m.updatedAt = nowIso;
+      }
+    });
+
+    saveDB();
+    if (currentView === 'r-workshop') renderWorkshopReportView();
+    if (currentView === 'm-member') renderAdminMembersView();
+    if (currentView === 'm-customer') renderAdminCustomerMasterView();
+    if (currentView === 'r-followup') renderFollowupReportView();
+    flashScreen('edit');
+
+    const meta = CUSTOMER_CATEGORY_META[nextCat] || CUSTOMER_CATEGORY_META.unknown;
+    showToast(customToast || `✔ कस्टमर श्रेणी अपडेट हुई: ${meta.title}`);
+    return nextCat;
+  }
+
   function getMemberMasterRowsWithStats() {
     syncMembersFromRegistrations(db, true);
     const regsByMob = {};
@@ -9041,13 +9157,15 @@
       const stateNorm = formatPartyStateShort(stateRaw);
       const srcNorm = normalizePartyDataSource(mem.dataSource || (wsCount > 0 ? 'WORKSHOP REGISTRATION' : ''));
       const srcMeta = getPartySourceMeta(srcNorm);
-      const isRegularClient = !!(mem.isRegularClient || regs.some(r => !!r.isRegularClient));
+      const customerCategory = getMemberCustomerCategory(mem, regs);
+      const isRegularClient = customerCategory === 'regular';
       return Object.assign({}, mem, {
         regs,
         wsCount,
         attendedCount,
         purchased,
         installed,
+        customerCategory,
         isRegularClient,
         cityNorm,
         stateNorm,
@@ -9248,8 +9366,8 @@
               <td class="pg-center">${m.wsCount > 0 ? m.wsCount : '0'}</td>
               <td class="pg-center">${m.purchased ? '<span style="color:#16a34a;font-weight:800;">✔</span>' : '<span style="color:#94a3b8;">-</span>'}</td>
               <td class="pg-center">
-                <button type="button" class="${m.isRegularClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-member-regular="${esc(m.id)}" title="${m.isRegularClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">
-                  ${m.isRegularClient ? '✔' : 'Mark Regular'}
+                <button type="button" class="${m.isRegularClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-member-regular="${esc(m.id)}" title="${m.isRegularClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : (m.customerCategory === 'irregular' ? 'इन रेगुलर कस्टमर (Regular बनाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें')}">
+                  ${m.isRegularClient ? '✔' : (m.customerCategory === 'irregular' ? 'In-Reg' : 'Mark Regular')}
                 </button>
               </td>
               <td class="pg-center">${m.status === 'Inactive' ? '<span style="color:#dc2626;font-weight:800;">OFF</span>' : '<span style="color:#16a34a;font-weight:800;">✔</span>'}</td>
@@ -9258,6 +9376,128 @@
                 <button type="button" class="pg-act-btn" data-open-followup="${esc(m.mobile || ('ID:' + m.id))}" title="पार्टी हिस्ट्री व फॉलोअप">👁️</button>
                 ${m.mobile ? `<a class="pg-act-btn" target="_blank" rel="noopener" href="https://wa.me/91${esc(m.mobile)}?text=${waText}" title="WhatsApp पर ID/PIN भेजें" style="background:#dcfce7;color:#166534;">WA</a>` : ''}
                 <button type="button" class="pg-act-btn" data-del-member="${esc(m.id)}" title="पार्टी हटाएं" style="color:#dc2626;">🗑</button>
+              </td>
+            </tr>`;
+    }).join('')}
+        </tbody>
+      </table>
+    `;
+  }
+
+  /** Filter Customer Master rows by active sub-title tab and search/city/source filters. */
+  function getFilteredCustomerMasterRows(allRows, catKey) {
+    const q = ($('custMasterSearchInput')?.value || '').trim().toLowerCase();
+    const cityF = $('custMasterCityFilter')?.value || 'all';
+    const srcF = $('custMasterSourceFilter')?.value || 'all';
+    const activeCat = normalizeCustomerCategory(catKey || activeCustomerMasterTab, false);
+
+    return (allRows || []).filter(m => {
+      if (m.customerCategory !== activeCat) return false;
+      if (cityF !== 'all' && m.cityNorm !== cityF) return false;
+      if (srcF !== 'all' && String(m.dataSource || '') !== srcF) return false;
+      if (q) {
+        const hay = [m.name, m.mobile, m.studio, m.clientCity, m.stateNorm, m.address, m.sourceLabel, m.sourceDetail, m.note].join(' ').toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }
+
+  /** Render Master Setup -> Customer Master with 3 Sub-Titles (Regular, Irregular, Unknown). */
+  function renderAdminCustomerMasterView() {
+    syncPartySourceDatalists();
+    const allRows = getMemberMasterRowsWithStats();
+
+    const regCount = allRows.filter(m => m.customerCategory === 'regular').length;
+    const irrCount = allRows.filter(m => m.customerCategory === 'irregular').length;
+    const unkCount = allRows.filter(m => m.customerCategory === 'unknown').length;
+    if ($('cmCountRegular')) $('cmCountRegular').textContent = String(regCount);
+    if ($('cmCountIrregular')) $('cmCountIrregular').textContent = String(irrCount);
+    if ($('cmCountUnknown')) $('cmCountUnknown').textContent = String(unkCount);
+
+    document.querySelectorAll('#custMasterSubTabs [data-cmtab]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-cmtab') === activeCustomerMasterTab);
+    });
+    const activeMeta = CUSTOMER_CATEGORY_META[activeCustomerMasterTab] || CUSTOMER_CATEGORY_META.regular;
+    if ($('custMasterSubTitleLabel')) $('custMasterSubTitleLabel').textContent = activeMeta.title;
+    if ($('cmCategory') && $('custMasterAddCard')?.classList.contains('hidden')) {
+      $('cmCategory').value = activeCustomerMasterTab;
+    }
+
+    const cSel = $('custMasterCityFilter');
+    if (cSel) {
+      const prevC = cSel.value || 'all';
+      const cities = Array.from(new Set(allRows.map(m => m.cityNorm).filter(Boolean))).sort();
+      cSel.innerHTML = '<option value="all">शहर (सभी)</option>' + cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+      if (Array.from(cSel.options).some(o => o.value === prevC)) cSel.value = prevC;
+    }
+
+    const sSel = $('custMasterSourceFilter');
+    if (sSel) {
+      const prevS = sSel.value || 'all';
+      const srcList = getPartySourcesMasterList(db);
+      sSel.innerHTML = '<option value="all">डेटा सोर्स (सभी)</option>' + srcList.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+      if (Array.from(sSel.options).some(o => o.value === prevS)) sSel.value = prevS;
+    }
+
+    const filtered = getFilteredCustomerMasterRows(allRows, activeCustomerMasterTab);
+    const limitRaw = $('custMasterLimitSelect')?.value || '10';
+    const pager = paginateReportRows(filtered, limitRaw, customerMasterPage);
+    customerMasterPage = pager.page;
+    const shownRows = pager.shown;
+    if ($('custMasterCountBadge')) {
+      $('custMasterCountBadge').textContent = formatPagedCountLabel(pager);
+    }
+    renderListPagerBar($('custMasterPagerBar'), 'custmaster', pager);
+
+    const wrap = $('custMasterTableWrap');
+    if (!wrap) return;
+    if (!shownRows.length) {
+      wrap.innerHTML = `<p class="muted-note" style="padding:12px;">सब टाइटल <strong>${esc(activeMeta.title)}</strong> में अभी कोई कस्टमर नहीं है। अन्य सब टाइटल या "➕ कस्टमर जोड़ें" से कस्टमर सेट करें।</p>`;
+      return;
+    }
+
+    wrap.innerHTML = `
+      <table class="party-grid-table">
+        <thead>
+          <tr>
+            <th class="pg-sr">#</th>
+            <th>Studio / Firm</th>
+            <th>Name</th>
+            <th>Mobile / ID</th>
+            <th>City</th>
+            <th>Address</th>
+            <th>Data Source</th>
+            <th>सब टाइटल / श्रेणी चुनें</th>
+            <th>Follow-up</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${shownRows.map((m, idx) => {
+      const mk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
+      const studioShow = m.studio ? String(m.studio).trim() : (m.name || '-');
+      const cityFull = String(m.clientCity || '-').trim();
+      const cityShort = cityFull.length > 20 ? (cityFull.slice(0, 19) + '…') : cityFull;
+      const addrShow = String(m.address || '-').trim();
+      const showSrcDet = m.sourceDetail && m.sourceDetail.toLowerCase() !== m.sourceLabel.toLowerCase();
+      const cat = m.customerCategory;
+      return `<tr>
+              <td class="pg-sr">${pager.startIdx + idx + 1}</td>
+              <td class="pg-clip" title="${esc(studioShow)}"><strong>${esc(studioShow)}</strong></td>
+              <td class="pg-clip" title="${esc(m.name || '')}">${esc(m.name || '-')}</td>
+              <td><strong>${esc(m.mobile || '-')}</strong></td>
+              <td class="pg-city" title="${esc(cityFull)}">${esc(cityShort)}${m.stateNorm ? ` (${esc(m.stateNorm)})` : ''}</td>
+              <td class="pg-addr" title="${esc(addrShow)}">${esc(addrShow || '-')}</td>
+              <td><span class="pg-src-pill" style="${m.sourceStyle}">${esc(m.sourceShort)}</span>${showSrcDet ? ` <strong>${esc(m.sourceDetail)}</strong>` : ''}</td>
+              <td>
+                <div class="cm-cat-switch">
+                  <button type="button" class="cm-cat-btn is-reg${cat === 'regular' ? ' active' : ''}" data-set-cust-cat="${esc(mk)}:regular">⭐ रेगुलर</button>
+                  <button type="button" class="cm-cat-btn is-irr${cat === 'irregular' ? ' active' : ''}" data-set-cust-cat="${esc(mk)}:irregular">🔄 इन रेगुलर</button>
+                  <button type="button" class="cm-cat-btn is-unk${cat === 'unknown' ? ' active' : ''}" data-set-cust-cat="${esc(mk)}:unknown">❓ अनजान</button>
+                </div>
+              </td>
+              <td class="pg-center">
+                <button type="button" class="pg-act-btn" data-open-followup="${esc(mk)}" title="फॉलोअप व कॉल हिस्ट्री खोलें">👁️ फॉलोअप</button>
               </td>
             </tr>`;
     }).join('')}
@@ -9302,6 +9542,7 @@
     const rawSource = pickExcelRowField(rec, ['DataSource', 'Source', 'सोर्स', 'डेटासोर्स']);
     const rawSourceDetail = pickExcelRowField(rec, ['SourceDetail', 'SourceName', 'GroupName', 'Sangh', 'Association', 'सोर्सनाम', 'ग्रुप']);
     const rawRegular = pickExcelRowField(rec, ['RegularClient', 'IsRegularClient', 'Regular', 'रेगुलर']);
+    const rawCustCat = pickExcelRowField(rec, ['CustomerCategory', 'CustomerType', 'Category', 'श्रेणी']);
     const rawStatus = pickExcelRowField(rec, ['Status', 'स्थिति']);
     const rawJoined = pickExcelRowField(rec, ['JoinedDate', 'RegisteredDate', 'Date', 'Timestamp', 'दिनांक']);
     const rawNote = pickExcelRowField(rec, ['Note', 'Remark', 'Remarks', 'नोट']);
@@ -9334,7 +9575,8 @@
       dealerId: rawDealerId,
       dataSource: finalSource,
       sourceDetail: finalSourceDetail,
-      isRegularClient: /^(yes|true|1|regular|हाँ)$/i.test(rawRegular),
+      customerCategory: normalizeCustomerCategory(rawCustCat, /^(yes|true|1|regular|हाँ)$/i.test(rawRegular)),
+      isRegularClient: normalizeCustomerCategory(rawCustCat, /^(yes|true|1|regular|हाँ)$/i.test(rawRegular)) === 'regular',
       status: /^inactive|बंद$/i.test(rawStatus) ? 'Inactive' : 'Active',
       joinedDate: normalizeExcelDate(rawJoined) || getTodayIsoLocal(),
       note: rawNote,
@@ -9714,10 +9956,9 @@
   /** True if this registration or its linked Party Master record is marked as Regular Client. */
   function isRegularClientRecord(r, membersByKey) {
     if (!r) return false;
-    if (r.isRegularClient) return true;
     const mk = getMemberKeyForReg(r);
     const m = membersByKey ? membersByKey[mk] : null;
-    return !!(m && m.isRegularClient);
+    return getMemberCustomerCategory(m, [r]) === 'regular';
   }
 
   /** Slice report rows for the chosen page size ('10', '20', '25', '50', 'all') and page. */
@@ -10247,7 +10488,8 @@
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
-        const isRegularClient = !!((mem && mem.isRegularClient) || g.regs.some(x => !!x.isRegularClient));
+        const customerCategory = getMemberCustomerCategory(mem, g.regs);
+        const isRegularClient = customerCategory === 'regular';
         const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'WORKSHOP REGISTRATION' : '');
         const srcMeta = getPartySourceMeta(rawSrc);
         const sourceDetail = String((mem && mem.sourceDetail) || firstReg.sourceDetail || firstWsReg.workshopId || (g.regs.length ? 'Direct' : '')).trim();
@@ -10262,6 +10504,7 @@
           attendedCount,
           isPurchased,
           isInstalled,
+          customerCategory,
           isRegularClient,
           primaryPurch,
           totalPaid,
@@ -10502,9 +10745,14 @@
                     📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
                   </div>
                 </div>
-                <div class="fu-wa-call-stack">
-                  ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
-                  ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
+                <div class="fu-wa-call-wrap">
+                  <div class="fu-wa-call-stack">
+                    ${waNum ? `<a class="btn btn-sm btn-green" href="https://wa.me/${esc(waNum)}" target="_blank" rel="noopener">💬 WhatsApp</a>` : ''}
+                    ${g.mobile ? `<a class="btn btn-sm btn-primary" href="tel:${esc(g.mobile)}">📞 कॉल करें</a>` : ''}
+                  </div>
+                  <button type="button" class="fu-reg-toggle-btn${g.isRegularClient ? ' is-regular' : ''}" data-fu-toggle-regular="${esc(g.memberKey)}" title="${g.isRegularClient ? 'रेगुलर कस्टमर सक्रिय (हटाने हेतु क्लिक करें)' : 'इसे रेगुलर कस्टमर मार्क करें'}">
+                    ${g.isRegularClient ? '✔ रेगुलर<br>कस्टमर' : '⭐ रेगुलर<br>कस्टमर मार्क'}
+                  </button>
                 </div>
                 <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
               </div>
@@ -11623,6 +11871,7 @@
     view_m_datasource: 'Master: Data Source Master',
     view_m_admin: 'Master: Admin Users',
     view_m_member: 'Master: Member Master',
+    view_m_customer: 'Master: Customer Master (Regular / Irregular / Unknown)',
     view_m_permissions: 'Master: Role Permissions',
     view_r_workshop: 'Report: Registration & Sales Report',
     view_r_followup: 'Report: Follow-up & Member Activity History',
@@ -12300,11 +12549,11 @@
       getRows() {
         syncMembersFromRegistrations(db, true);
         return {
-          headers: ['ID', 'Name', 'Mobile', 'UserID', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DealerID', 'DataSource', 'SourceDetail', 'RegularClient', 'Status', 'JoinedDate', 'Note'],
+          headers: ['ID', 'Name', 'Mobile', 'UserID', 'PIN', 'Studio', 'Address', 'City', 'State', 'Email', 'BusinessType', 'DealerID', 'DataSource', 'SourceDetail', 'RegularClient', 'CustomerCategory', 'Status', 'JoinedDate', 'Note'],
           rows: (db.members || []).map(m => [
             m.id || '', m.name || '', m.mobile || '', m.userId || m.mobile || '', m.pin || '',
             m.studio || '', m.address || '', m.clientCity || '', m.state || '', m.email || '',
-            m.businessType || '', m.dealerId || '', m.dataSource || 'WORKSHOP REGISTRATION', m.sourceDetail || '', m.isRegularClient ? 'Yes' : 'NO', m.status || 'Active', m.joinedDate || '', m.note || ''
+            m.businessType || '', m.dealerId || '', m.dataSource || 'WORKSHOP REGISTRATION', m.sourceDetail || '', m.isRegularClient ? 'Yes' : 'NO', m.customerCategory || (m.isRegularClient ? 'regular' : 'unknown'), m.status || 'Active', m.joinedDate || '', m.note || ''
           ])
         };
       },
@@ -13311,6 +13560,16 @@
         m.businessType || '', m.sourceLabel || m.dataSource || '', m.sourceDetail || '', m.isRegularClient ? 'Yes' : 'NO', m.wsCount, m.purchased ? 'Yes' : 'NO', m.status || 'Active', m.note || ''
       ]);
       filename = 'party-master.csv';
+    } else if (kind === 'customer_master') {
+      const allRows = getMemberMasterRowsWithStats();
+      const filtered = getFilteredCustomerMasterRows(allRows, activeCustomerMasterTab);
+      const activeMeta = CUSTOMER_CATEGORY_META[activeCustomerMasterTab] || CUSTOMER_CATEGORY_META.regular;
+      headers = ['MemberID', 'SubTitle', 'Name', 'Mobile', 'Studio', 'City', 'State', 'Address', 'DataSource', 'SourceDetail', 'Workshops', 'Purchased', 'Note'];
+      rows = filtered.map(m => [
+        m.id, activeMeta.subTitle, m.name, m.mobile, m.studio || '', m.clientCity || '', m.stateNorm || '', m.address || '',
+        m.sourceLabel || m.dataSource || '', m.sourceDetail || '', m.wsCount, m.purchased ? 'Yes' : 'NO', m.note || ''
+      ]);
+      filename = `customer-master-${activeCustomerMasterTab}.csv`;
     } else if (kind === 'workshop') {
       headers = ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
       rows = getFilteredWorkshopReportRows().map(r => {
@@ -15015,6 +15274,90 @@
     ['memberSearchInput', 'memberFilterStatus', 'memberFilterSource', 'memberFilterState', 'memberFilterCity'].forEach(id => {
       $(id)?.addEventListener(id === 'memberSearchInput' ? 'input' : 'change', renderAdminMembersView);
     });
+    $('toggleCustMasterAddBtn')?.addEventListener('click', () => {
+      const card = $('custMasterAddCard');
+      if (!card) return;
+      const opening = card.classList.contains('hidden');
+      card.classList.toggle('hidden');
+      if ($('cmCategory') && opening) $('cmCategory').value = activeCustomerMasterTab;
+    });
+    $('closeCustMasterAddBtn')?.addEventListener('click', () => {
+      $('custMasterAddCard')?.classList.add('hidden');
+    });
+    ['custMasterSearchInput', 'custMasterCityFilter', 'custMasterSourceFilter', 'custMasterLimitSelect'].forEach(id => {
+      $(id)?.addEventListener(id === 'custMasterSearchInput' ? 'input' : 'change', () => {
+        customerMasterPage = 1;
+        renderAdminCustomerMasterView();
+      });
+    });
+    $('custMasterAddForm')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const mob = ($('cmMobile')?.value || '').replace(/\D/g, '').slice(-10);
+      const name = ($('cmName')?.value || '').trim();
+      const studio = ($('cmStudio')?.value || '').trim();
+      const city = ($('cmCity')?.value || '').trim();
+      const cat = normalizeCustomerCategory($('cmCategory')?.value || activeCustomerMasterTab, false);
+      const src = normalizePartyDataSource($('cmDataSource')?.value || '');
+      const addr = ($('cmAddress')?.value || '').trim();
+      if (mob.length !== 10 || !name || !city) {
+        showToast('कृपया 10 अंकों का मोबाइल, पूरा नाम और शहर भरें।');
+        return;
+      }
+      if (!Array.isArray(db.members)) db.members = [];
+      const existing = db.members.find(m => String(m.mobile || '').replace(/\D/g, '').slice(-10) === mob);
+      const nowIso = new Date().toISOString();
+      if (existing) {
+        if (!existing.studio && studio) existing.studio = studio;
+        if (!existing.address && addr) existing.address = addr;
+        if (!existing.clientCity && city) existing.clientCity = city;
+        if (src && !existing.dataSource) existing.dataSource = src;
+        existing.customerCategory = cat;
+        existing.isRegularClient = (cat === 'regular');
+        existing.updatedAt = nowIso;
+      } else {
+        db.members.push({
+          id: 'MBR-' + mob,
+          name,
+          mobile: mob,
+          userId: mob,
+          pin: gen4DigitPin(),
+          studio,
+          address: addr || city,
+          clientCity: city,
+          state: 'CG',
+          email: '',
+          businessType: 'Studio',
+          businessTypes: ['Studio'],
+          businessOther: '',
+          dealerId: '',
+          dataSource: src,
+          sourceDetail: 'Customer Master',
+          customerCategory: cat,
+          isRegularClient: (cat === 'regular'),
+          status: 'Active',
+          note: '',
+          joinedDate: getTodayIsoLocal(),
+          createdAt: nowIso,
+          updatedAt: nowIso
+        });
+      }
+      (db.registrations || []).forEach(r => {
+        if (getMemberKeyForReg(r) === mob) {
+          r.customerCategory = cat;
+          r.isRegularClient = (cat === 'regular');
+          r.updatedAt = nowIso;
+        }
+      });
+      activeCustomerMasterTab = cat;
+      customerMasterPage = 1;
+      saveDB();
+      $('custMasterAddForm')?.reset();
+      $('custMasterAddCard')?.classList.add('hidden');
+      renderAdminCustomerMasterView();
+      if (currentView === 'm-member') renderAdminMembersView();
+      flashScreen('save');
+      showToast(`✔ "${name}" को ${(CUSTOMER_CATEGORY_META[cat] || CUSTOMER_CATEGORY_META.unknown).title} में सेव किया गया!`);
+    });
     $('resetMemberFormBtn')?.addEventListener('click', () => {
       $('adminMemberForm')?.reset();
       if ($('editMemberId')) $('editMemberId').value = '';
@@ -15082,6 +15425,7 @@
       const doSaveMember = () => {
         const existing = editId ? db.members.find(m => m.id === editId) : null;
         const prevMob = existing ? String(existing.mobile || '').trim() : mobile;
+        const nextCustCat = isRegularClient ? 'regular' : ((existing && existing.customerCategory === 'irregular') ? 'irregular' : 'unknown');
         const rec = Object.assign({}, existing || {}, {
           id: editId || nextId('MBR', db.members),
           name,
@@ -15099,6 +15443,7 @@
           dealerId,
           dataSource,
           sourceDetail,
+          customerCategory: nextCustCat,
           isRegularClient,
           status,
           note,
@@ -15128,6 +15473,7 @@
             r.businessType = businessType;
             r.businessTypes = businessTypes.slice();
             r.businessOther = bizOtherTxt;
+            r.customerCategory = nextCustCat;
             r.isRegularClient = isRegularClient;
             if (dealerId) r.dealerId = dealerId;
           }
@@ -16854,24 +17200,59 @@
         } else if (pKey === 'followup') {
           followupRepPage = pNum;
           renderFollowupReportView();
+        } else if (pKey === 'custmaster') {
+          customerMasterPage = pNum;
+          renderAdminCustomerMasterView();
+        }
+        return;
+      }
+
+      const cmTabBtn = target.closest('[data-cmtab]');
+      if (cmTabBtn) {
+        activeCustomerMasterTab = normalizeCustomerCategory(cmTabBtn.getAttribute('data-cmtab'), false);
+        customerMasterPage = 1;
+        renderAdminCustomerMasterView();
+        return;
+      }
+
+      const setCustCatBtn = target.closest('[data-set-cust-cat]');
+      if (setCustCatBtn) {
+        const rawSpec = setCustCatBtn.getAttribute('data-set-cust-cat') || '';
+        const sepIdx = rawSpec.lastIndexOf(':');
+        if (sepIdx > 0) {
+          const mk = rawSpec.slice(0, sepIdx);
+          const nextCat = rawSpec.slice(sepIdx + 1);
+          setMemberCustomerCategoryByKey(mk, nextCat);
+        }
+        return;
+      }
+
+      const fuRegBtn = target.closest('[data-fu-toggle-regular]');
+      if (fuRegBtn) {
+        const mk = fuRegBtn.getAttribute('data-fu-toggle-regular') || '';
+        if (mk) {
+          const mem = getMembersByMobMap()[mk] || null;
+          const regs = (db.registrations || []).filter(r => getMemberKeyForReg(r) === mk);
+          const curCat = getMemberCustomerCategory(mem, regs);
+          const nextCat = curCat === 'regular' ? 'unknown' : 'regular';
+          setMemberCustomerCategoryByKey(
+            mk,
+            nextCat,
+            nextCat === 'regular'
+              ? '⭐ रेगुलर कस्टमर मार्क किया गया! (कस्टमर मास्टर सिंक)'
+              : 'रेगुलर कस्टमर मार्क हटाया गया (अनजान कस्टमर में)।'
+          );
         }
         return;
       }
 
       const toggleRegularByMemberKey = (mk, curVal) => {
-        const nextVal = !curVal;
-        (db.registrations || []).forEach(r => {
-          if (getMemberKeyForReg(r) === mk) r.isRegularClient = nextVal;
-        });
-        (db.members || []).forEach(m => {
-          const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
-          if (mmk === mk) m.isRegularClient = nextVal;
-        });
-        saveDB();
-        if (currentView === 'r-workshop') renderWorkshopReportView();
-        if (currentView === 'm-member') renderAdminMembersView();
-        flashScreen('edit');
-        showToast(nextVal ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।');
+        const nextCat = curVal ? 'unknown' : 'regular';
+        setMemberCustomerCategoryByKey(
+          mk,
+          nextCat,
+          nextCat === 'regular' ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।'
+        );
       };
 
       const memRegClientBtn = target.closest('[data-toggle-member-regular]');
