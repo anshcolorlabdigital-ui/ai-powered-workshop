@@ -8464,8 +8464,8 @@
             <thead><tr><th>डेटा सोर्स नाम</th><th>पार्टी संख्या</th><th>एक्शन</th></tr></thead>
             <tbody>
               ${list.map(s => {
-                const cnt = countMap[s.toLowerCase()] || 0;
-                return `<tr>
+          const cnt = countMap[s.toLowerCase()] || 0;
+          return `<tr>
                   <td><strong>${esc(s)}</strong></td>
                   <td><strong>${cnt}</strong></td>
                   <td class="table-actions">
@@ -8473,7 +8473,7 @@
                     <button type="button" class="btn btn-sm btn-red" data-del-datasource="${esc(s)}">🗑️ डिलीट</button>
                   </td>
                 </tr>`;
-              }).join('')}
+        }).join('')}
             </tbody>
           </table>`
         : '<p class="muted-note" style="padding:10px;">कोई डेटा सोर्स उपलब्ध नहीं है।</p>';
@@ -10559,7 +10559,7 @@
       .slice(0, 5);
 
     const logsHtml = logs.length
-      ? logs.map(l => `<div><strong>${esc(fmtDateIN(l.date))}${l.time ? ' ' + esc(l.time) : ''}</strong> · <span style="color:#1e40af;">${esc(l.outcome || l.type || 'Call')}</span> — ${esc(l.note || '')}</div>`).join('')
+      ? logs.map(l => `<button type="button" class="ws-rep-log-link" data-view-fu-recording="${esc(l.id)}" title="क्लिक करके पूरी बातचीत व रिकॉर्डिंग देखें"><strong>${esc(fmtDateIN(l.date))}${l.time ? ' ' + esc(l.time) : ''}</strong> · <span style="color:#1e40af;">${esc(l.outcome || l.type || 'Call')}</span> — ${esc(l.note || '')}</button>`).join('')
       : '<div class="muted-note">कोई कॉल / फॉलोअप लॉग दर्ज नहीं है।</div>';
 
     strip.innerHTML = `
@@ -11023,15 +11023,307 @@
       });
   }
 
+  const CALL_AUDIO_IDB_NAME = 'ai_power_album_call_audio_v1';
+  const CALL_AUDIO_STORE = 'recordings';
   let _fuSpeechRec = null;
   let _fuVoiceLangPref = 'hi-IN';
   let _fuVoiceManualStop = true;
   let _fuVoiceRestartTimer = null;
+  let _fuCallMediaStream = null;
+  let _fuCallMediaRecorder = null;
+  let _fuCallAudioChunks = [];
+  let _fuPendingAudioBlob = null;
+  let _fuCallStartMs = 0;
+  let _fuCallDurationSec = 0;
+  let _fuCallTimerInterval = null;
+  let _fuWasCallCaptured = false;
+  let _fuAudioStopWaiters = [];
+  let _fuActiveModalLogId = '';
+  let _fuActiveAudioObjectUrl = '';
+  let _fuResumeSpeechFn = null;
 
-  /** Stop active continuous voice dictation cleanly without auto-restart. */
-  function stopFollowupVoiceDictation() {
+  const CALL_ANALYSIS_RULES = [
+    { key: 'not_interested', tag: 'मना / अभी नहीं', outcome: 'Not Interested / मना', score: 4, re: /(नहीं\s*चाहिए|नही\s*चाहिए|नहीं\s*लेना|नही\s*लेना|अभी\s*नहीं|बजट\s*नहीं|मना\s*कर|नॉट\s*इंटरेस्टेड|not\s*interested|no\s*need|don'?t\s*want|पहले\s*से\s*(?:है|चला|use))/i },
+    { key: 'no_answer', tag: 'रिस्पॉन्स नहीं', outcome: 'No Answer / बंद', score: 4, re: /(नहीं\s*उठा|उठाया\s*नहीं|रिंग\s*जा|स्विच\s*ऑफ|switched\s*off|not\s*reachable|कवरेज|गलत\s*नंबर|wrong\s*number|कॉल\s*काट|रिजेक्ट)/i },
+    { key: 'payment', tag: 'पेमेंट / कीमत', outcome: 'Payment / कीमत', score: 4, re: /(पेमेंट|पैसे|पैसा|रुपए|रुपये|₹|हजार|टोकन|token|किश्त|ईएमआई|emi|रेट|प्राइस|कीमत|price|डिस्काउंट|ऑफर|बकाया|due|बैलेंस|अमाउंट|ट्रांसफर|upi|phonepe|gpay)/i },
+    { key: 'install', tag: 'इंस्टॉल / सपोर्ट', outcome: 'Install / सपोर्ट', score: 4, re: /(इंस्टॉल|install|सेटअप|setup|लाइसेंस|license|फॉर्मेट|format|एनीडेस्क|anydesk|टिमव्यूअर|teamviewer|दिक्कत|प्रॉब्लम|problem|एरर|error|अपडेट|update|सपोर्ट|support|चालू\s*कर)/i },
+    { key: 'demo', tag: 'डेमो / ट्रेनिंग', outcome: 'Demo / ट्रेनिंग', score: 3, re: /(डेमो|demo|ट्रायल|trial|ट्रेनिंग|training|दिखा|सीख|सैंपल|sample|चेक\s*कर)/i },
+    { key: 'interest', tag: 'खरीद / रुचि', outcome: 'Positive / रुचि', score: 3, re: /(?:चाहिए|लेना\s*है|खरीद|बुक|ऑर्डर|\bbook\b|\border\b|इंटरेस्ट|interested|पसंद|फाइनल|लेंगे|ले\s*लें|confirm|कन्फर्म|तैयार|पॉजिटिव|positive)|(?:^|\s)(?:हाँ|हां|\bready\b)(?=\s|[।.,!?]|$)/i },
+    { key: 'callback', tag: 'कॉल बैक / समय', outcome: 'Callback / बाद में', score: 3, re: /(?:^|\s)(?:बाद\s*में|कल|परसों|अगले|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|हफ्ते|सप्ताह|महीने|व्यस्त|बिजी|\bbusy\b|मीटिंग|कस्टमर\s*हैं|कॉल\s*बैक|\bcallback\b|\blater\b|\btomorrow\b|शाम|सुबह|दोपहर)(?=\s|[।.,!?]|$)|(?:\d{1,2}\s*(?:तारीख|बजे))/i },
+    { key: 'workshop', tag: 'वर्कशॉप चर्चा', outcome: 'Workshop / मीटिंग', score: 2, re: /(वर्कशॉप|workshop|प्रोग्राम|हॉल|रजिस्ट्रेशन|अटेंड|attend|बिलासपुर|रायपुर|मुंगेली|चंपा)/i }
+  ];
+
+  /** Open local IndexedDB store for call audio recordings without bloating localStorage. */
+  function openCallAudioDb() {
+    return new Promise((resolve, reject) => {
+      if (typeof indexedDB === 'undefined') {
+        reject(new Error('IndexedDB unavailable'));
+        return;
+      }
+      const req = indexedDB.open(CALL_AUDIO_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const idb = req.result;
+        if (!idb.objectStoreNames.contains(CALL_AUDIO_STORE)) {
+          idb.createObjectStore(CALL_AUDIO_STORE, { keyPath: 'id' });
+        }
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+    });
+  }
+
+  /** Save a recorded or attached call audio Blob into IndexedDB keyed by followup ID. */
+  async function saveCallAudioBlob(logId, blob, meta) {
+    if (!logId || !blob || !blob.size) return false;
+    try {
+      const idb = await openCallAudioDb();
+      return await new Promise(resolve => {
+        const tx = idb.transaction(CALL_AUDIO_STORE, 'readwrite');
+        tx.objectStore(CALL_AUDIO_STORE).put({
+          id: String(logId),
+          blob,
+          mimeType: blob.type || 'audio/webm',
+          durationSec: Number(meta && meta.durationSec) || 0,
+          size: blob.size || 0,
+          savedAt: new Date().toISOString()
+        });
+        tx.oncomplete = () => { idb.close(); resolve(true); };
+        tx.onerror = () => { idb.close(); resolve(false); };
+      });
+    } catch (e) {
+      return false;
+    }
+  }
+
+  /** Fetch saved audio Blob record for a followup log from IndexedDB. */
+  async function getCallAudioRecord(logId) {
+    if (!logId) return null;
+    try {
+      const idb = await openCallAudioDb();
+      return await new Promise(resolve => {
+        const tx = idb.transaction(CALL_AUDIO_STORE, 'readonly');
+        const req = tx.objectStore(CALL_AUDIO_STORE).get(String(logId));
+        req.onsuccess = () => { idb.close(); resolve(req.result || null); };
+        req.onerror = () => { idb.close(); resolve(null); };
+      });
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** Delete local IndexedDB audio record when a followup entry is removed. */
+  async function deleteCallAudioRecord(logId) {
+    if (!logId) return;
+    try {
+      const idb = await openCallAudioDb();
+      await new Promise(resolve => {
+        const tx = idb.transaction(CALL_AUDIO_STORE, 'readwrite');
+        tx.objectStore(CALL_AUDIO_STORE).delete(String(logId));
+        tx.oncomplete = () => { idb.close(); resolve(); };
+        tx.onerror = () => { idb.close(); resolve(); };
+      });
+    } catch (e) { }
+  }
+
+  /** Format call/recording seconds as MM:SS. */
+  function formatCallDuration(sec) {
+    const total = Math.max(0, Math.round(Number(sec) || 0));
+    const mins = Math.floor(total / 60);
+    const rem = total % 60;
+    return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+  }
+
+  /** Launch the device phone dialer via tel: without navigating away from the portal. */
+  function triggerPartyMobileCall(rawMobile, partyName) {
+    const raw = String(rawMobile || '').trim();
+    const digits = raw.replace(/\D/g, '');
+    const telNum = digits.length >= 10
+      ? (digits.length === 10 ? `+91${digits}` : `+${digits}`)
+      : raw.replace(/[^\d+]/g, '');
+    if (!telNum) {
+      showToast('⚠️ इस पार्टी का मोबाइल नंबर दर्ज नहीं है — केवल वॉइस रिकॉर्डिंग चालू है।', 4000);
+      return false;
+    }
+    const a = document.createElement('a');
+    a.href = `tel:${telNum}`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast(`📞 ${partyName || telNum} (${telNum}) पर कॉल शुरू — आपकी बातचीत लाइव रिकॉर्ड हो रही है!`, 4200);
+    return true;
+  }
+
+  /** Trim text cleanly on word boundary up to maxLen characters. */
+  function trimSummaryAtWord(text, maxLen) {
+    const clean = String(text || '').replace(/\s+/g, ' ').trim();
+    if (clean.length <= maxLen) return clean;
+    const slice = clean.slice(0, maxLen - 1);
+    const lastSpace = slice.lastIndexOf(' ');
+    let cut = lastSpace > Math.floor(maxLen * 0.55) ? slice.slice(0, lastSpace) : slice;
+    cut = cut.replace(/[,;:\-।.]+$/, '').trim();
+    cut = cut.replace(/\s+(?:और|व|तथा|या|कि|तो|लेकिन|पर|से|में|को|का|की|के)$/i, '').trim();
+    return cut + '…';
+  }
+
+  /** Analyze a spoken/typed call transcript into a concise 1-line summary, tags, and status. */
+  function analyzeCallTranscript(rawText) {
+    const clean = String(rawText || '').replace(/\s+/g, ' ').trim();
+    if (!clean) return { summary: '', outcome: '', tags: [], isCondensed: false };
+
+    const matchedRules = CALL_ANALYSIS_RULES.filter(r => r.re.test(clean));
+    const hasNotInterested = matchedRules.some(r => r.key === 'not_interested');
+    const filteredRules = hasNotInterested
+      ? matchedRules.filter(r => r.key !== 'interest')
+      : matchedRules;
+
+    const tags = filteredRules.slice(0, 2).map(r => r.tag);
+    let outcome = '';
+    if (filteredRules.some(r => r.key === 'interest') && filteredRules.some(r => r.key === 'payment')) {
+      outcome = 'Positive / पेमेंट चर्चा';
+    } else if (filteredRules.length) {
+      outcome = filteredRules[0].outcome;
+    } else if (clean.length > 60) {
+      outcome = 'Call Done';
+    }
+
+    const moneyMatch = clean.match(/(?:^|\s)((?:₹\s*)?\d[\d,]*(?:\s*(?:हजार|लाख|रुपए|रुपये|rs\.?|\/-))|\d{3,6}(?=\s+(?:दे|देंगे|भेज|टोकन|एडवांस|advance|paid|due)))(?=\s|[।.,]|$)/i);
+    const timeMatch = clean.match(/(?:^|\s)((?:आज|कल|परसों|अगले\s*(?:हफ्ते|सप्ताह|महीने)|सोमवार|मंगलवार|बुधवार|गुरुवार|शुक्रवार|शनिवार|रविवार|\d{1,2}\s*(?:तारीख|बजे))(?:\s*(?:सुबह|दोपहर|शाम|रात|\d{1,2}\s*बजे))?)(?=\s|[।.,]|$)/i);
+    const moneyStr = moneyMatch ? moneyMatch[1].trim() : '';
+    const timeStr = timeMatch ? timeMatch[1].trim() : '';
+
+    if (clean.length <= 75) {
+      return { summary: clean, outcome, tags, isCondensed: false };
+    }
+
+    // Strip common opening greetings from unpunctuated speech before scoring clauses.
+    let body = clean;
+    const greetingPrefixRe = /^(?:नमस्ते(?:\s*(?:सर|जी))?|नमस्कार(?:\s*(?:सर|जी))?|हेलो(?:\s*(?:सर|जी))?|हैलो(?:\s*(?:सर|जी))?|प्रणाम|गुड\s*(?:मॉर्निंग|आफ्टरनून|इवनिंग)|हाय|जी(?:\s*(?:सर|हां|हाँ))?|हां\s*जी|हाँ\s*जी|अच्छा\s*जी|कैसे\s*हैं(?:\s*आप)?(?:\s*सर)?|मैं\s+[^।.\n]{2,38}?(?:से|लैब\s*से)\s*बोल\s*(?:रहा|रही)\s*(?:हूं|हूँ))[,\s।.-]*/i;
+    for (let i = 0; i < 4; i++) {
+      const nextBody = body.replace(greetingPrefixRe, '').trim();
+      if (nextBody === body || nextBody.length < 25) break;
+      body = nextBody;
+    }
+
+    const rawChunks = body
+      .split(/[।.!?\n]+|,\s+|\s+(?=(?:लेकिन|परंतु|मगर|बोले\s*कि|कहा\s*कि|बताया\s*कि|तो\s+बोले|इसलिए|because|but|so)\s+)/i)
+      .map(s => s.replace(/^(?:कि|और|तो|बोले\s*कि|कहा\s*कि|बताया\s*कि|बोले|बोला)\s+/i, '').trim())
+      .filter(s => s.length >= 12);
+
+    const fillerOnlyRe = /^(?:नमस्ते|नमस्कार|हेलो|ठीक\s*है|अच्छा|जी\s*सर|हां\s*जी|धन्यवाद|ओके|ok|thank\s*you)[\sसरजी]*$/i;
+    const scored = (rawChunks.length ? rawChunks : [body]).map((chunk, idx) => {
+      let score = idx === 0 ? 1 : 0;
+      filteredRules.forEach(r => { if (r.re.test(chunk)) score += r.score; });
+      if (moneyStr && chunk.includes(moneyStr)) score += 3;
+      if (timeStr && chunk.includes(timeStr)) score += 3;
+      if (chunk.length >= 20 && chunk.length <= 95) score += 2;
+      if (fillerOnlyRe.test(chunk)) score -= 5;
+      return { chunk, score, idx };
+    }).sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+
+    let core = scored[0] ? scored[0].chunk : body;
+    if (scored.length > 1 && core.length < 48 && scored[1].score > 0 && !core.includes(scored[1].chunk)) {
+      const combined = `${core}, ${scored[1].chunk}`;
+      if (combined.length <= 96) core = combined;
+    }
+
+    const prefixParts = [];
+    if (tags.length) prefixParts.push(tags[0]);
+    if (moneyStr && !core.includes(moneyStr)) prefixParts.push(moneyStr);
+    if (timeStr && !core.includes(timeStr) && prefixParts.length < 2) prefixParts.push(timeStr);
+
+    const lead = prefixParts.length ? `${prefixParts.join(' · ')}: ` : '';
+    const summary = trimSummaryAtWord(`${lead}${core}`, 110);
+    return { summary, outcome, tags, isCondensed: summary !== clean };
+  }
+
+  /** Update the compact live-call / recording readiness bar under #fuNoteInput. */
+  function updateFuCallStatusBanner() {
+    const bar = $('fuCallCaptureStatus');
+    if (!bar) return;
+    const textVal = ($('fuNoteInput')?.value || '').trim();
+    const wordCnt = textVal ? textVal.split(/\s+/).filter(Boolean).length : 0;
+    const isLive = !_fuVoiceManualStop || Boolean(_fuSpeechRec) || (_fuCallMediaRecorder && _fuCallMediaRecorder.state === 'recording');
+
+    if (isLive) {
+      const sec = _fuCallStartMs ? Math.floor((Date.now() - _fuCallStartMs) / 1000) : 0;
+      const audioTag = (_fuCallMediaRecorder && _fuCallMediaRecorder.state === 'recording') ? ' · 🎙️ ऑडियो ऑन' : '';
+      bar.classList.remove('hidden');
+      bar.classList.add('is-live');
+      bar.innerHTML = `<span>🔴 कॉल व वन-वे रिकॉर्डिंग चालू — <strong>${formatCallDuration(sec)}</strong> · ${wordCnt} शब्द${audioTag}</span><span>बात पूरी होने पर <strong>🔴 कॉल बंद करें</strong> या <strong>💾 सेव करें</strong> दबाएं</span>`;
+      return;
+    }
+
+    bar.classList.remove('is-live');
+    if (_fuWasCallCaptured && (textVal || _fuPendingAudioBlob)) {
+      const durLbl = _fuCallDurationSec > 0 ? `${formatCallDuration(_fuCallDurationSec)} · ` : '';
+      const audioLbl = _fuPendingAudioBlob ? ' · 🎙️ ऑडियो तैयार' : '';
+      bar.classList.remove('hidden');
+      bar.innerHTML = `<span>✅ कॉल रिकॉर्डिंग तैयार (${durLbl}${wordCnt} शब्द${audioLbl})</span><span><strong>💾 सेव करें</strong> पर क्लिक करते ही सारांश व पूरी बात सेव हो जाएगी</span>`;
+      return;
+    }
+
+    bar.classList.add('hidden');
+    bar.innerHTML = '';
+  }
+
+  /** Start best-effort local mic MediaRecorder alongside SpeechRecognition; ignores OS mic locks gracefully. */
+  async function startFollowupAudioRecorder() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+      return false;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      });
+      if (_fuVoiceManualStop) {
+        stream.getTracks().forEach(t => t.stop());
+        return false;
+      }
+      _fuCallMediaStream = stream;
+      _fuCallAudioChunks = [];
+      const mimeOpts = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'];
+      const chosenMime = mimeOpts.find(m => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || '';
+      const recOpts = chosenMime ? { mimeType: chosenMime, audioBitsPerSecond: 16000 } : { audioBitsPerSecond: 16000 };
+      const mr = new MediaRecorder(stream, recOpts);
+      mr.ondataavailable = ev => {
+        if (ev.data && ev.data.size > 0) _fuCallAudioChunks.push(ev.data);
+      };
+      mr.onstop = () => {
+        const type = mr.mimeType || chosenMime || 'audio/webm';
+        if (_fuCallAudioChunks.length) {
+          _fuPendingAudioBlob = new Blob(_fuCallAudioChunks, { type });
+        }
+        _fuCallAudioChunks = [];
+        if (_fuCallMediaStream) {
+          _fuCallMediaStream.getTracks().forEach(t => t.stop());
+          _fuCallMediaStream = null;
+        }
+        _fuCallMediaRecorder = null;
+        const waiters = _fuAudioStopWaiters.splice(0);
+        waiters.forEach(fn => { try { fn(); } catch (e) { } });
+        updateFuCallStatusBanner();
+      };
+      _fuCallMediaRecorder = mr;
+      mr.start(1000);
+      updateFuCallStatusBanner();
+      return true;
+    } catch (e) {
+      // Do not fail call or speech-to-text if mobile OS reserves mic for cellular call.
+      return false;
+    }
+  }
+
+  /** Stop speech recognition and await finalization of any active audio recording cleanly. */
+  function finalizeFollowupCallCapture() {
     _fuVoiceManualStop = true;
     clearTimeout(_fuVoiceRestartTimer);
+    clearInterval(_fuCallTimerInterval);
+    _fuCallTimerInterval = null;
+    if (_fuCallStartMs) {
+      _fuCallDurationSec = Math.max(_fuCallDurationSec, Math.round((Date.now() - _fuCallStartMs) / 1000));
+      _fuCallStartMs = 0;
+    }
     if (_fuSpeechRec) {
       try { _fuSpeechRec.stop(); } catch (e) { }
       _fuSpeechRec = null;
@@ -11039,32 +11331,77 @@
     const btn = $('fuVoiceMicBtn');
     if (btn) {
       btn.classList.remove('is-listening');
-      btn.textContent = '🎤 बोलें';
+      btn.textContent = '📞 कॉल';
     }
+
+    const mr = _fuCallMediaRecorder;
+    if (mr && mr.state !== 'inactive') {
+      return new Promise(resolve => {
+        let done = false;
+        const finish = () => {
+          if (done) return;
+          done = true;
+          updateFuCallStatusBanner();
+          resolve();
+        };
+        _fuAudioStopWaiters.push(finish);
+        setTimeout(finish, 750);
+        try { mr.stop(); } catch (e) { finish(); }
+      });
+    }
+    if (_fuCallMediaStream) {
+      _fuCallMediaStream.getTracks().forEach(t => t.stop());
+      _fuCallMediaStream = null;
+    }
+    updateFuCallStatusBanner();
+    return Promise.resolve();
   }
 
-  /** Toggle continuous Hindi/English voice dictation into #fuNoteInput until manually stopped. */
-  function toggleFollowupVoiceDictation() {
+  /** Stop active continuous call capture cleanly without auto-restart. */
+  function stopFollowupVoiceDictation(resetPending) {
+    _fuResumeSpeechFn = null;
+    if (resetPending) {
+      _fuPendingAudioBlob = null;
+      _fuCallDurationSec = 0;
+      _fuWasCallCaptured = false;
+    }
+    finalizeFollowupCallCapture();
+  }
+
+  /** Toggle party mobile call + one-way speech transcription & local mic audio capture. */
+  async function toggleFollowupVoiceDictation() {
     const btn = $('fuVoiceMicBtn');
     const langSel = $('fuVoiceLang');
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) {
-      showToast('⚠️ आपका ब्राउज़र वॉइस टाइपिंग सपोर्ट नहीं करता — कृपया Google Chrome या Microsoft Edge उपयोग करें।', 5000);
-      return;
-    }
-    if (!_fuVoiceManualStop || _fuSpeechRec) {
-      stopFollowupVoiceDictation();
+
+    if (!_fuVoiceManualStop || _fuSpeechRec || (_fuCallMediaRecorder && _fuCallMediaRecorder.state === 'recording')) {
+      _fuResumeSpeechFn = null;
+      await finalizeFollowupCallCapture();
+      showToast('✔ कॉल व रिकॉर्डिंग रोक दी गई — अब "💾 सेव करें" दबाएं।');
       return;
     }
 
     if (langSel && langSel.value) _fuVoiceLangPref = langSel.value;
+    if ($('fuTypeSelect') && !($('fuEditLogId')?.value || '').trim()) {
+      $('fuTypeSelect').value = 'Call';
+    }
     _fuVoiceManualStop = false;
+    _fuWasCallCaptured = true;
+    _fuPendingAudioBlob = null;
+    _fuCallDurationSec = 0;
+    _fuCallStartMs = Date.now();
 
-    const noteStartVal = ($('fuNoteInput')?.value || '').trim();
-    let committedText = noteStartVal;
+    if (btn) {
+      btn.classList.add('is-listening');
+      btn.textContent = '🔴 कॉल बंद करें';
+    }
+    clearInterval(_fuCallTimerInterval);
+    _fuCallTimerInterval = setInterval(updateFuCallStatusBanner, 1000);
+    updateFuCallStatusBanner();
 
     const startRecSession = () => {
-      if (_fuVoiceManualStop) return;
+      if (_fuVoiceManualStop || !SR || _fuSpeechRec) return;
+      const committedText = ($('fuNoteInput')?.value || '').trim();
       const rec = new SR();
       rec.lang = _fuVoiceLangPref || 'hi-IN';
       rec.interimResults = true;
@@ -11072,7 +11409,7 @@
       _fuSpeechRec = rec;
       if (btn) {
         btn.classList.add('is-listening');
-        btn.textContent = '🔴 रोकें (चालू...)';
+        btn.textContent = '🔴 कॉल बंद करें';
       }
       rec.onresult = ev => {
         let sessionFinal = '';
@@ -11084,38 +11421,175 @@
         }
         const combined = [committedText, sessionFinal.trim(), sessionInterim.trim()].filter(Boolean).join(' ');
         if ($('fuNoteInput')) $('fuNoteInput').value = combined;
+        updateFuCallStatusBanner();
       };
       rec.onerror = err => {
         const code = err && err.error;
-        if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'audio-capture') {
-          stopFollowupVoiceDictation();
+        if (code === 'not-allowed' || code === 'service-not-allowed') {
+          _fuResumeSpeechFn = null;
+          finalizeFollowupCallCapture();
           showToast('⚠️ माइक्रोफोन की अनुमति दें (ब्राउज़र में Allow Mic चुनें)।', 4000);
         }
       };
       rec.onend = () => {
         _fuSpeechRec = null;
-        if (_fuVoiceManualStop) {
-          stopFollowupVoiceDictation();
-          return;
-        }
-        committedText = ($('fuNoteInput')?.value || '').trim();
+        if (_fuVoiceManualStop) return;
         clearTimeout(_fuVoiceRestartTimer);
+        if (document.hidden) return;
         _fuVoiceRestartTimer = setTimeout(() => {
           if (!_fuVoiceManualStop && $('fuNoteInput')) startRecSession();
-        }, 120);
+        }, 150);
       };
       try {
         rec.start();
       } catch (e) {
-        stopFollowupVoiceDictation();
+        _fuSpeechRec = null;
       }
     };
 
-    startRecSession();
+    _fuResumeSpeechFn = startRecSession;
+
+    if (SR) {
+      startRecSession();
+    } else {
+      showToast('⚠️ यह ब्राउज़र लाइव टेक्स्ट टाइपिंग सपोर्ट नहीं करता — Chrome या Edge उपयोग करें।', 4500);
+    }
+
+    startFollowupAudioRecorder();
+    const partyMob = ($('fuTargetMobile')?.value || '').trim();
+    const partyName = ($('fuTargetName')?.value || '').trim();
+    triggerPartyMobileCall(partyMob, partyName);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !_fuVoiceManualStop && !_fuSpeechRec && typeof _fuResumeSpeechFn === 'function' && $('fuNoteInput')) {
+      _fuResumeSpeechFn();
+    }
+  });
+
+  /** Close recording detail modal and revoke any temporary object URL. */
+  function closeFuRecordingModal() {
+    if (_fuActiveAudioObjectUrl) {
+      try { URL.revokeObjectURL(_fuActiveAudioObjectUrl); } catch (e) { }
+      _fuActiveAudioObjectUrl = '';
+    }
+    _fuActiveModalLogId = '';
+    $('fuRecordingModal')?.classList.add('hidden');
+  }
+
+  /** Render audio player section inside the recording detail modal from IndexedDB. */
+  async function hydrateFuRecordingModalAudio(log) {
+    const slot = $('fuRecAudioSlot');
+    if (!slot || !log) return;
+    const rec = await getCallAudioRecord(log.id);
+    if (_fuActiveModalLogId !== log.id) return;
+    if (rec && rec.blob) {
+      if (_fuActiveAudioObjectUrl) {
+        try { URL.revokeObjectURL(_fuActiveAudioObjectUrl); } catch (e) { }
+      }
+      _fuActiveAudioObjectUrl = URL.createObjectURL(rec.blob);
+      const kb = Math.max(1, Math.round((rec.size || rec.blob.size || 0) / 1024));
+      slot.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+          <strong style="color:#166534;font-size:12.5px;">🎙️ कॉल ऑडियो रिकॉर्डिंग (${kb} KB${rec.durationSec ? ' · ' + esc(formatCallDuration(rec.durationSec)) : ''})</strong>
+          <a class="btn btn-outline-dark btn-sm" href="${_fuActiveAudioObjectUrl}" download="call-${esc(log.mobile || log.id)}.webm" style="font-size:11px;padding:3px 8px;">📥 डाउनलोड</a>
+        </div>
+        <audio controls src="${_fuActiveAudioObjectUrl}"></audio>
+      `;
+      return;
+    }
+    slot.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <span class="muted-note" style="font-size:11.5px;">🎙️ इस कॉल का ऑडियो इस डिवाइस में सेव नहीं मिला — नीचे पूरी बातचीत का टेक्स्ट सुरक्षित है।</span>
+        <label class="fu-wa-file-label" style="font-size:11px;padding:3px 8px;">
+          <span>📎 फोन की ऑडियो फ़ाइल जोड़ें</span>
+          <input type="file" id="fuRecAttachAudioInput" accept="audio/*" data-rec-attach-id="${esc(log.id)}" hidden />
+        </label>
+      </div>
+    `;
+  }
+
+  /** Open the Call Recording & Full Long Conversation modal when clicking नोट / विवरण. */
+  function openFollowupRecordingModal(logId) {
+    const log = (db.followups || []).find(f => String(f.id) === String(logId));
+    if (!log) {
+      showToast('कॉल रिकॉर्ड नहीं मिला।');
+      return;
+    }
+    if (_fuActiveAudioObjectUrl) {
+      try { URL.revokeObjectURL(_fuActiveAudioObjectUrl); } catch (e) { }
+      _fuActiveAudioObjectUrl = '';
+    }
+    _fuActiveModalLogId = log.id;
+    const body = $('fuRecordingModalBody');
+    const modal = $('fuRecordingModal');
+    if (!body || !modal) return;
+
+    const fullText = String(log.fullTranscript || log.note || '-').trim();
+    const wordCnt = fullText && fullText !== '-' ? fullText.split(/\s+/).filter(Boolean).length : 0;
+    const tags = Array.isArray(log.analysisTags) && log.analysisTags.length
+      ? log.analysisTags
+      : analyzeCallTranscript(fullText).tags;
+    const durBadge = log.callDurationSec > 0 ? `<span><strong>अवधि:</strong> ${esc(formatCallDuration(log.callDurationSec))}</span>` : '';
+
+    body.innerHTML = `
+      <div class="fu-rec-meta-bar">
+        <span><strong>पार्टी:</strong> ${esc(log.memberName || '-')}</span>
+        <span><strong>मोबाइल:</strong> ${esc(log.mobile || '-')}</span>
+        <span><strong>दिनांक/समय:</strong> ${esc(fmtDateIN(log.date))}${log.time ? ' ' + esc(log.time) : ''}</span>
+        <span><strong>प्रकार:</strong> ${esc(log.type || 'Call')}</span>
+        ${log.outcome ? `<span><strong>स्टेटस:</strong> ${esc(log.outcome)}</span>` : ''}
+        ${durBadge}
+        ${log.createdBy ? `<span><strong>द्वारा:</strong> ${esc(log.createdBy)}</span>` : ''}
+      </div>
+
+      <div class="fu-rec-summary-card">
+        <div class="fu-rec-summary-title">
+          <span>✨ एनालिसिस सारांश (1-लाइन नोट)</span>
+          ${tags.map(t => `<span class="fu-rec-tag">${esc(t)}</span>`).join('')}
+        </div>
+        <div style="font-size:13px;font-weight:700;color:#0f172a;">${esc(log.note || '-')}</div>
+      </div>
+
+      <div id="fuRecAudioSlot" class="fu-rec-audio-card">
+        <span class="muted-note" style="font-size:12px;">🎙️ ऑडियो रिकॉर्डिंग जांची जा रही है...</span>
+      </div>
+
+      <div class="fu-rec-transcript-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <strong style="font-size:12.5px;color:#1e3a8a;">📝 पूरी लंबी बातचीत / कॉल रिकॉर्डिंग टेक्स्ट</strong>
+          <span class="muted-note" style="font-size:11px;">${wordCnt} शब्द · ${fullText.length} अक्षर</span>
+        </div>
+        <div id="fuRecFullTextBox" class="fu-rec-transcript-box">${esc(fullText)}</div>
+      </div>
+    `;
+
+    modal.classList.remove('hidden');
+    hydrateFuRecordingModalAudio(log);
+  }
+
+  /** Load a followup entry into the edit form cleanly, navigating if needed. */
+  function loadFollowupLogIntoEditForm(fid) {
+    const log = (db.followups || []).find(f => String(f.id) === String(fid));
+    if (!log) return;
+    const mk = String(log.memberKey || String(log.mobile || '').replace(/\D/g, '').slice(-10) || '');
+    if (currentView !== 'r-followup' || (mk && selectedFollowupMemberKey !== mk)) {
+      if (mk) selectedFollowupMemberKey = mk;
+      navigateTo('r-followup');
+    }
+    if ($('fuEditLogId')) $('fuEditLogId').value = log.id;
+    if ($('fuTypeSelect')) $('fuTypeSelect').value = log.type || 'Call';
+    if ($('fuOutcomeInput')) $('fuOutcomeInput').value = log.outcome || '';
+    if ($('fuNoteInput')) {
+      $('fuNoteInput').value = log.fullTranscript || log.note || '';
+      $('fuNoteInput').focus();
+    }
+    if ($('fuSubmitBtn')) $('fuSubmitBtn').textContent = '💾 अपडेट करें';
+    $('fuEditCancelBtn')?.classList.remove('hidden');
   }
 
   function renderFollowupReportView() {
-    stopFollowupVoiceDictation();
+    stopFollowupVoiceDictation(true);
     if (_cloudFs && !_cloudFullPublicColsLoaded && !_cloudQuotaExhausted && !_repAutoPullAttempted) {
       _repAutoPullAttempted = true;
       pullFromFirestore(false, true);
@@ -11285,32 +11759,42 @@
                       </select>
                     </div>
                     <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;align-items:center;">
-                      <input type="text" id="fuNoteInput" required placeholder="बातचीत का संक्षिप्त जवाब लिखें या माइक से बोलें..." style="flex:1;min-width:170px;" />
+                      <input type="text" id="fuNoteInput" required placeholder="📞 कॉल बटन दबाकर बोलें या बातचीत लिखें..." style="flex:1;min-width:170px;" />
                       <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="ऑडियो बोलकर लिखने की भाषा चुनें">
                         <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
                         <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
                       </select>
-                      <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="माइक से हिंदी या English में बोलकर लिखें">🎤 बोलें</button>
+                      <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="पार्टी को मोबाइल कॉल लगाएं और अपनी बातचीत लाइव टेक्स्ट व ऑडियो में रिकॉर्ड करें">📞 कॉल</button>
                       <button id="fuSubmitBtn" type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
                       <button id="fuEditCancelBtn" type="button" class="btn btn-outline-dark btn-sm hidden" data-cancel-edit-followup="1">✕ रद्द</button>
                     </div>
+                    <div id="fuCallCaptureStatus" class="fu-call-capture-status hidden"></div>
                   </form>
 
                   <div class="fu-inner-scroll">
                     ${g.logs.length
             ? `<table class="party-grid-table fu-call-log-table">
-                          <thead><tr><th>दिनांक व समय</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण</th><th style="text-align:center;">एक्शन</th></tr></thead>
+                          <thead><tr><th>दिनांक व समय</th><th>प्रकार</th><th>जवाब / स्टेटस</th><th>नोट / विवरण (क्लिक करें)</th><th style="text-align:center;">एक्शन</th></tr></thead>
                           <tbody>
-                            ${g.logs.map(log => `<tr>
+                            ${g.logs.map(log => {
+                              const hasLongDetail = Boolean((log.fullTranscript && log.fullTranscript !== log.note) || log.hasAudio || (log.note && log.note.length > 50));
+                              const durChip = log.callDurationSec > 0 ? ` · ${esc(formatCallDuration(log.callDurationSec))}` : '';
+                              return `<tr>
                               <td><strong>${esc(fmtDateIN(log.date))}</strong>${log.time ? ` <span style="color:#64748b;">${esc(log.time)}</span>` : ''}</td>
-                              <td><span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(log.type || 'Call')}</span></td>
+                              <td><span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(log.type || 'Call')}${durChip}</span></td>
                               <td style="font-weight:700;">${esc(log.outcome || '-')}</td>
-                              <td class="fu-log-note">${esc(log.note || '-')}</td>
+                              <td class="fu-log-note">
+                                <button type="button" class="fu-log-note-btn" data-view-fu-recording="${esc(log.id)}" title="क्लिक करके पूरी लंबी बातचीत व रिकॉर्डिंग देखें">
+                                  <span class="fu-log-summary-txt">${esc(log.note || '-')}</span>
+                                  ${hasLongDetail ? `<span class="fu-rec-chip">${log.hasAudio ? '🎙️ रिकॉर्डिंग' : '📄 पूरी बात'}</span>` : ''}
+                                </button>
+                              </td>
                               <td class="pg-center">
                                 <button type="button" class="pg-act-btn" data-edit-followup="${esc(log.id)}" title="एडिट करें">✎</button>
                                 <button type="button" class="pg-act-btn" data-del-followup="${esc(log.id)}" title="हटाएं" style="color:#dc2626;">🗑</button>
                               </td>
-                            </tr>`).join('')}
+                            </tr>`;
+                            }).join('')}
                           </tbody>
                         </table>`
             : '<p class="muted-note" style="margin:6px 0;">इस मेंबर का अभी तक कोई फॉलोअप कॉल दर्ज नहीं हुआ है। ऊपर फॉर्म से पहला फॉलोअप जोड़ें।</p>'}
@@ -13237,11 +13721,12 @@
       restorable: true,
       getRows(bounds) {
         const list = filterListByBounds('followups', db.followups, bounds);
-        const headers = ['ID', 'MemberKey', 'Mobile', 'MemberName', 'Date', 'Time', 'Type', 'Outcome', 'NextDate', 'Note', 'CreatedBy', 'CreatedAt'];
+        const headers = ['ID', 'MemberKey', 'Mobile', 'MemberName', 'Date', 'Time', 'Type', 'Outcome', 'NextDate', 'Note', 'FullTranscript', 'DurationSec', 'CreatedBy', 'CreatedAt'];
         const rows = list.map(f => [
           f.id || '', f.memberKey || '', f.mobile || '', f.memberName || '',
           f.date || '', f.time || '', f.type || 'Call', f.outcome || '',
-          f.nextDate || '', f.note || '', f.createdBy || '', f.createdAt || ''
+          f.nextDate || '', f.note || '', f.fullTranscript || '', Number(f.callDurationSec) || 0,
+          f.createdBy || '', f.createdAt || ''
         ]);
         return { headers, rows };
       },
@@ -13257,6 +13742,8 @@
           outcome: String(rec.Outcome || '').trim(),
           nextDate: normalizeExcelDate(rec.NextDate) || '',
           note: String(rec.Note || '').trim(),
+          fullTranscript: String(rec.FullTranscript || '').trim(),
+          callDurationSec: Number(rec.DurationSec) || 0,
           createdBy: String(rec.CreatedBy || '').trim(),
           createdAt: String(rec.CreatedAt || new Date().toISOString()).trim()
         }));
@@ -14467,8 +14954,27 @@
     document.querySelectorAll('[data-close-modal]').forEach(btn => {
       btn.addEventListener('click', () => {
         const mId = btn.getAttribute('data-close-modal');
-        $(mId)?.classList.add('hidden');
+        if (mId === 'fuRecordingModal') closeFuRecordingModal();
+        else $(mId)?.classList.add('hidden');
       });
+    });
+    $('fuRecordingModal')?.addEventListener('click', e => {
+      if (e.target && e.target.id === 'fuRecordingModal') closeFuRecordingModal();
+    });
+    $('fuRecCopyBtn')?.addEventListener('click', async () => {
+      const txt = ($('fuRecFullTextBox')?.textContent || '').trim();
+      if (!txt || txt === '-') return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        showToast('✔ पूरी बातचीत का टेक्स्ट कॉपी हो गया!');
+      } catch (e) {
+        showToast('कॉपी करने के लिए टेक्स्ट चुनकर Ctrl+C दबाएं।');
+      }
+    });
+    $('fuRecEditBtn')?.addEventListener('click', () => {
+      const id = _fuActiveModalLogId;
+      closeFuRecordingModal();
+      if (id) loadFollowupLogIntoEditForm(id);
     });
     $('passPrintBtn')?.addEventListener('click', () => window.print());
     $('passDownloadImgBtn')?.addEventListener('click', () => {
@@ -16105,52 +16611,81 @@
     $('followupRegularFilter')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
     $('followupLimitSelect')?.addEventListener('change', () => { followupRepPage = 1; renderFollowupReportView(); });
 
-    document.addEventListener('submit', e => {
+    document.addEventListener('submit', async e => {
       if (e.target && e.target.id === 'followupAddForm') {
         e.preventDefault();
-        stopFollowupVoiceDictation();
+        await finalizeFollowupCallCapture();
         const editLogId = ($('fuEditLogId')?.value || '').trim();
         const memberKey = ($('fuTargetKey')?.value || '').trim();
         const mobile = ($('fuTargetMobile')?.value || '').trim();
         const memberName = ($('fuTargetName')?.value || '').trim();
         const type = $('fuTypeSelect')?.value || 'Call';
-        const outcome = $('fuOutcomeInput') ? $('fuOutcomeInput').value.trim() : '';
+        const manualOutcome = $('fuOutcomeInput') ? $('fuOutcomeInput').value.trim() : '';
         const nextDate = '';
-        const note = ($('fuNoteInput')?.value || '').trim();
-        if (!memberKey || !note) return;
+        const rawNote = ($('fuNoteInput')?.value || '').trim();
+        if (!memberKey || !rawNote) return;
         if (!Array.isArray(db.followups)) db.followups = [];
+
+        const analysis = analyzeCallTranscript(rawNote);
+        const summaryNote = analysis.summary || rawNote;
+        const shouldKeepFull = Boolean(_fuWasCallCaptured || analysis.isCondensed || rawNote.length > 75);
+        const fullTranscript = shouldKeepFull ? rawNote : '';
+        const resolvedOutcome = manualOutcome || analysis.outcome;
+        const audioBlobToSave = _fuPendingAudioBlob;
+        const durationSec = _fuCallDurationSec || 0;
         const now = new Date();
+        let savedLogId = editLogId;
+
         if (editLogId) {
           const existingLog = db.followups.find(f => f.id === editLogId);
           if (existingLog) {
             existingLog.type = type;
-            if ($('fuOutcomeInput')) existingLog.outcome = outcome;
-            existingLog.note = note;
+            if (resolvedOutcome) existingLog.outcome = resolvedOutcome;
+            existingLog.note = summaryNote;
+            if (fullTranscript) existingLog.fullTranscript = fullTranscript;
+            else delete existingLog.fullTranscript;
+            if (analysis.tags.length) existingLog.analysisTags = analysis.tags;
+            if (durationSec > 0) existingLog.callDurationSec = durationSec;
+            if (audioBlobToSave) existingLog.hasAudio = true;
             existingLog.updatedAt = now.toISOString();
           }
         } else {
           const nowDate = getTodayIsoLocal();
           const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-          db.followups.push({
-            id: makeUniqueFollowupId(),
+          savedLogId = makeUniqueFollowupId();
+          const newLog = {
+            id: savedLogId,
             memberKey,
             mobile,
             memberName,
             date: nowDate,
             time: nowTime,
             type,
-            outcome,
+            outcome: resolvedOutcome,
             nextDate,
-            note,
+            note: summaryNote,
             createdBy: (session && (session.name || session.userId)) || 'Admin',
             createdAt: now.toISOString()
-          });
+          };
+          if (fullTranscript) newLog.fullTranscript = fullTranscript;
+          if (analysis.tags.length) newLog.analysisTags = analysis.tags;
+          if (durationSec > 0) newLog.callDurationSec = durationSec;
+          if (audioBlobToSave) newLog.hasAudio = true;
+          db.followups.push(newLog);
         }
+
+        if (audioBlobToSave && savedLogId) {
+          await saveCallAudioBlob(savedLogId, audioBlobToSave, { durationSec });
+        }
+        _fuPendingAudioBlob = null;
+        _fuCallDurationSec = 0;
+        _fuWasCallCaptured = false;
+
         selectedFollowupMemberKey = memberKey;
         saveDB();
         renderFollowupReportView();
         flashScreen(editLogId ? 'edit' : 'save');
-        showToast(editLogId ? '✔ फॉलोअप कॉल रिकॉर्ड अपडेट हो गया!' : '✔ फॉलोअप कॉल रिकॉर्ड सेव हो गया!');
+        showToast(editLogId ? '✔ कॉल सारांश व पूरा विवरण अपडेट हो गया!' : '✔ कॉल सारांश व पूरी बातचीत सेव हो गई!');
         if (_cloudFs && !_cloudQuotaExhausted) {
           clearTimeout(_cloudPushTimer);
           pushToFirestore(false).then(ok => {
@@ -16299,6 +16834,26 @@
         if (activeFuWaMediaTplId) {
           const m = (db.waMediaTemplates || []).find(x => x.id === activeFuWaMediaTplId);
           if (m) showToast(`✔ फ़ाइल चयनित: [${m.code || 'FILE'}] ${m.title}`);
+        }
+        return;
+      }
+      if (t.id === 'fuRecAttachAudioInput') {
+        const f = t.files && t.files[0];
+        const fid = t.getAttribute('data-rec-attach-id') || '';
+        if (!f || !fid) return;
+        const ok = await saveCallAudioBlob(fid, f, { durationSec: 0 });
+        if (ok) {
+          const log = (db.followups || []).find(x => String(x.id) === String(fid));
+          if (log) {
+            log.hasAudio = true;
+            log.updatedAt = new Date().toISOString();
+            saveDB();
+            renderFollowupReportView();
+            hydrateFuRecordingModalAudio(log);
+          }
+          showToast('✔ कॉल ऑडियो रिकॉर्डिंग इस लॉग से जुड़ गई!');
+        } else {
+          showToast('⚠️ ऑडियो फ़ाइल सेव नहीं हो सकी।');
         }
         return;
       }
@@ -18016,6 +18571,12 @@
         return;
       }
 
+      const viewRecBtn = target.closest('[data-view-fu-recording]');
+      if (viewRecBtn) {
+        openFollowupRecordingModal(viewRecBtn.getAttribute('data-view-fu-recording'));
+        return;
+      }
+
       if (target.closest('[data-fu-voice-btn]')) {
         toggleFollowupVoiceDictation();
         return;
@@ -18163,19 +18724,7 @@
 
       const editFuBtn = target.closest('[data-edit-followup]');
       if (editFuBtn) {
-        const fid = editFuBtn.getAttribute('data-edit-followup');
-        const log = (db.followups || []).find(f => f.id === fid);
-        if (log) {
-          if ($('fuEditLogId')) $('fuEditLogId').value = log.id;
-          if ($('fuTypeSelect')) $('fuTypeSelect').value = log.type || 'Call';
-          if ($('fuOutcomeInput')) $('fuOutcomeInput').value = log.outcome || '';
-          if ($('fuNoteInput')) {
-            $('fuNoteInput').value = log.note || '';
-            $('fuNoteInput').focus();
-          }
-          if ($('fuSubmitBtn')) $('fuSubmitBtn').textContent = '💾 अपडेट करें';
-          $('fuEditCancelBtn')?.classList.remove('hidden');
-        }
+        loadFollowupLogIntoEditForm(editFuBtn.getAttribute('data-edit-followup'));
         return;
       }
 
@@ -18185,6 +18734,10 @@
         if ($('fuNoteInput')) $('fuNoteInput').value = '';
         if ($('fuSubmitBtn')) $('fuSubmitBtn').textContent = '💾 सेव करें';
         $('fuEditCancelBtn')?.classList.add('hidden');
+        _fuPendingAudioBlob = null;
+        _fuCallDurationSec = 0;
+        _fuWasCallCaptured = false;
+        updateFuCallStatusBanner();
         return;
       }
 
@@ -18193,6 +18746,7 @@
         const fid = delFuBtn.getAttribute('data-del-followup');
         askConfirm('क्या आप यह फॉलोअप लॉग हटाना चाहते हैं?', () => {
           db.followups = (db.followups || []).filter(f => f.id !== fid);
+          deleteCallAudioRecord(fid);
           saveDB();
           renderFollowupReportView();
           flashScreen('delete');
