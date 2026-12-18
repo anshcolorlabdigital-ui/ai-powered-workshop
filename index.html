@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261218d" />
+  <link rel="stylesheet" href="styles.css?v=20261218g" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -109,6 +109,27 @@
         <small>ATTENDANCE</small>
       </button>
 
+      <button class="side-btn side-btn-reg-red" data-view="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट">
+        <i class="sb-ico" aria-hidden="true">📋</i>
+        <em class="sb-mini-lbl">रजि./सेल</em>
+        <span>रजिस्ट्रेशन व सेल रिपोर्ट</span>
+        <small>REGISTRATION &amp; SALES</small>
+      </button>
+
+      <button class="side-btn side-btn-reg-red" data-view="r-followup" type="button" title="फॉलोअप">
+        <i class="sb-ico" aria-hidden="true">📞</i>
+        <em class="sb-mini-lbl">फॉलोअप</em>
+        <span>फॉलोअप</span>
+        <small>FOLLOW-UP</small>
+      </button>
+
+      <button class="side-btn side-btn-reg-red" data-view="r-credentials" type="button" title="पार्टी लिस्ट">
+        <i class="sb-ico" aria-hidden="true">🔑</i>
+        <em class="sb-mini-lbl">पार्टी लिस्ट</em>
+        <span>पार्टी लिस्ट</span>
+        <small>PARTY LIST</small>
+      </button>
+
       <!-- Collapsible Group: TRANSACTION -->
       <div class="nav-group collapsed" data-group="transaction">
         <div class="nav-group-split">
@@ -158,27 +179,6 @@
           <button class="sub-side-btn" data-view="m-permissions" type="button">यूज़र मैनेजमेंट (परमिशन)</button>
         </div>
       </div>
-
-      <button class="side-btn side-btn-sky" data-view="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट">
-        <i class="sb-ico" aria-hidden="true">📋</i>
-        <em class="sb-mini-lbl">रजि./सेल</em>
-        <span>रजिस्ट्रेशन व सेल रिपोर्ट</span>
-        <small>REGISTRATION &amp; SALES</small>
-      </button>
-
-      <button class="side-btn side-btn-sky" data-view="r-followup" type="button" title="फॉलोअप व मेंबर एक्टिविटी">
-        <i class="sb-ico" aria-hidden="true">📞</i>
-        <em class="sb-mini-lbl">फॉलोअप</em>
-        <span>फॉलोअप व मेंबर एक्टिविटी</span>
-        <small>FOLLOW-UP &amp; ACTIVITY</small>
-      </button>
-
-      <button class="side-btn side-btn-sky" data-view="r-credentials" type="button" title="यूज़र ID व पासवर्ड लिस्ट">
-        <i class="sb-ico" aria-hidden="true">🔑</i>
-        <em class="sb-mini-lbl">ID/पासवर्ड</em>
-        <span>यूज़र ID व पासवर्ड लिस्ट</span>
-        <small>USER ID &amp; PASSWORD</small>
-      </button>
 
       <!-- Collapsible Group: REPORT -->
       <div class="nav-group collapsed" data-group="report">
@@ -2488,7 +2488,7 @@
       <!-- 9E: CREDENTIALS REPORT -->
       <section id="view-r-credentials" class="view-section">
         <div class="view-header-bar">
-          <h2 class="section-red-heading left-align">सभी यूज़र ID व पासवर्ड लिस्ट रिपोर्ट</h2>
+          <h2 class="section-red-heading left-align">पार्टी लिस्ट (यूज़र ID व पासवर्ड)</h2>
           <input id="credSearchInput" type="text" class="compact-input" placeholder="नाम, मोबाइल या ID खोजें..." />
         </div>
         <div id="adminCredentialsTableWrap" class="table-responsive table-scroll report-table-scroll"></div>
@@ -3586,7 +3586,7 @@
   <div id="fuRecordingModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="fuRecModalTitle">
     <div class="modal-card fu-rec-modal-card">
       <div class="modal-header">
-        <h3 id="fuRecModalTitle">📞 कॉल रिकॉर्डिंग व पूरा विवरण</h3>
+        <h3 id="fuRecModalTitle">📝 कॉल टेक्स्ट रिकॉर्डिंग व फाइनल रिजल्ट</h3>
         <button class="modal-close" data-close-modal="fuRecordingModal" type="button">✕</button>
       </div>
       <div class="modal-body" id="fuRecordingModalBody"></div>
@@ -3599,7 +3599,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261218d"></script>
+  <script src="portal.js?v=20261218g"></script>
 </body>
 
 </html>

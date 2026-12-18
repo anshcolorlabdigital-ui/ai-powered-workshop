@@ -164,7 +164,30 @@ body {
 .side-btn-yellow { background: #fef9c3; }
 .side-btn-blue { background: #e0f2fe; }
 .side-btn-cyan { background: #dff4fb; }
-.side-btn-mint { background: #dcfce7; }
+.side-btn-mint {
+  background: #dcfce7;
+  border-color: #4ade80;
+  color: #14532d;
+}
+.side-btn-mint small {
+  color: #166534;
+}
+.side-btn-orange {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+.side-btn-orange small {
+  color: #c2410c;
+}
+.side-btn-violet {
+  background: #ede9fe;
+  border-color: #a78bfa;
+  color: #4c1d95;
+}
+.side-btn-violet small {
+  color: #6d28d9;
+}
 .side-btn-sky {
   background: #bae6fd;
   border-color: #7dd3fc;
@@ -2289,6 +2312,24 @@ body.theme-admin .sidebar-login-card {
   font-weight: 800;
 }
 
+.top-nav-btn.top-nav-mint {
+  background: #dcfce7;
+  border-color: #4ade80;
+  color: #14532d;
+}
+
+.top-nav-btn.top-nav-orange {
+  background: #ffedd5;
+  border-color: #fb923c;
+  color: #9a3412;
+}
+
+.top-nav-btn.top-nav-violet {
+  background: #ede9fe;
+  border-color: #a78bfa;
+  color: #4c1d95;
+}
+
 .top-nav-btn.active {
   box-shadow: inset 0 0 0 2px var(--royal-blue);
   background: #ffffff;
@@ -4326,6 +4367,30 @@ body.action-flash-delete .theme-card {
   border-color: #b91c1c;
   background: #dc2626;
   color: #ffffff;
+  animation: fuCallPulse 1.3s ease-in-out infinite;
+}
+
+.fu-speak-btn {
+  border: 1.5px solid #0284c7;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-weight: 800;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 5px 10px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease;
+}
+
+.fu-speak-btn:hover {
+  background: #bae6fd;
+}
+
+.fu-speak-btn.is-listening {
+  border-color: #b91c1c;
+  background: #fee2e2;
+  color: #b91c1c;
   animation: fuCallPulse 1.3s ease-in-out infinite;
 }
 
