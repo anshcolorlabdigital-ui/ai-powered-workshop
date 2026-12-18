@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261218a" />
+  <link rel="stylesheet" href="styles.css?v=20261218d" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -159,6 +159,27 @@
         </div>
       </div>
 
+      <button class="side-btn side-btn-sky" data-view="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट">
+        <i class="sb-ico" aria-hidden="true">📋</i>
+        <em class="sb-mini-lbl">रजि./सेल</em>
+        <span>रजिस्ट्रेशन व सेल रिपोर्ट</span>
+        <small>REGISTRATION &amp; SALES</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="r-followup" type="button" title="फॉलोअप व मेंबर एक्टिविटी">
+        <i class="sb-ico" aria-hidden="true">📞</i>
+        <em class="sb-mini-lbl">फॉलोअप</em>
+        <span>फॉलोअप व मेंबर एक्टिविटी</span>
+        <small>FOLLOW-UP &amp; ACTIVITY</small>
+      </button>
+
+      <button class="side-btn side-btn-sky" data-view="r-credentials" type="button" title="यूज़र ID व पासवर्ड लिस्ट">
+        <i class="sb-ico" aria-hidden="true">🔑</i>
+        <em class="sb-mini-lbl">ID/पासवर्ड</em>
+        <span>यूज़र ID व पासवर्ड लिस्ट</span>
+        <small>USER ID &amp; PASSWORD</small>
+      </button>
+
       <!-- Collapsible Group: REPORT -->
       <div class="nav-group collapsed" data-group="report">
         <div class="nav-group-split">
@@ -172,12 +193,9 @@
           </button>
         </div>
         <div class="group-items" id="group-report">
-          <button class="sub-side-btn" data-view="r-workshop" type="button">रजिस्ट्रेशन व सेल रिपोर्ट</button>
-          <button class="sub-side-btn" data-view="r-followup" type="button">फॉलोअप व मेंबर एक्टिविटी</button>
           <button class="sub-side-btn" data-view="r-staff" type="button">स्टाफ व पेमेंट रिपोर्ट</button>
           <button class="sub-side-btn" data-view="r-financial" type="button">फाइनेंशियल पोजीशन रिपोर्ट</button>
           <button class="sub-side-btn" data-view="r-ledger" type="button">डीलर व प्रमोटर हिसाब</button>
-          <button class="sub-side-btn" data-view="r-credentials" type="button">यूज़र ID व पासवर्ड लिस्ट</button>
         </div>
       </div>
 
@@ -2336,7 +2354,7 @@
         <div class="view-header-bar" style="margin-bottom:8px;">
           <div class="ws-ds-banner-title">
             <span class="ws-ds-prefix">DATA SOURCE :</span>
-            <span id="wsRepDataSourceTitle" class="ws-ds-name">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</span>
+            <span id="wsRepDataSourceTitle" class="ws-ds-name">ऑल डाटा</span>
           </div>
           <div class="report-export-actions" style="align-items:center;">
             <button id="repRefreshCloudBtn" class="btn btn-outline-blue btn-sm" type="button"
@@ -2347,8 +2365,8 @@
           <h2 class="section-red-heading left-align" style="font-size:17px;margin:0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
         </div>
         <div class="ws-rep-filter-bar" style="grid-template-columns:1.55fr 0.85fr 0.78fr 0.85fr 0.95fr 1.15fr;margin-bottom:8px;">
-          <select id="repWorkshopFilter" aria-label="वर्कशॉप, क्लास व सीधा रजिस्ट्रेशन">
-            <option value="all">सभी वर्कशॉप, क्लास &amp; सीधा रजिस्ट्रेशन</option>
+          <select id="repWorkshopFilter" aria-label="ऑल डाटा">
+            <option value="all">ऑल डाटा</option>
           </select>
           <select id="repCityFilter" aria-label="शहर">
             <option value="all">शहर (सभी)</option>
@@ -2391,8 +2409,8 @@
         <div class="view-header-bar fu-top-header-bar">
           <h2 class="section-red-heading left-align" style="margin:0;">फॉलोअप हिस्ट्री</h2>
           <div class="fu-top-filters-row">
-            <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="डेटा सोर्स फिल्टर">
-              <option value="all">डेटा सोर्स (सभी)</option>
+            <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="ऑल डाटा / डेटा सोर्स फिल्टर">
+              <option value="all">ऑल डाटा</option>
             </select>
             <select id="followupAttFilter" class="fu-mid-source-select is-sm" aria-label="उपस्थिति फिल्टर">
               <option value="all">उपस्थिति (सभी)</option>
@@ -3581,7 +3599,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261218a"></script>
+  <script src="portal.js?v=20261218d"></script>
 </body>
 
 </html>

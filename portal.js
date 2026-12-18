@@ -1403,6 +1403,7 @@
   let activePartyHelpId = null;
   let lastSavedWsId = '';
   let selectedFollowupMemberKey = '';
+  let _partyEditReturnCtx = null;
   let selectedWorkshopRepRegId = '';
   let workshopRepPage = 1;
   let followupRepPage = 1;
@@ -1412,6 +1413,7 @@
   let activeFuWaMediaTplId = '';
   let _fuWaDraftTextByMember = {};
   let _fuWaLocalFileState = null;
+  let _fuPrebuiltPngCache = { key: '', blob: null, promise: null };
   let _waMasterDraftFile = null;
 
   function loadDB() {
@@ -3789,6 +3791,9 @@
       { view: 'add-user', ico: '➕', label: 'नए सदस्य जोड़ें', cls: '' },
       { view: 'help', ico: '❓', label: 'सहायता / अनुरोध / सुझाव', cls: '' },
       { view: 'attendance', ico: '📍', label: 'उपस्थिति (Attendance)', cls: '' },
+      { view: 'r-workshop', ico: '📋', label: 'रजिस्ट्रेशन व सेल रिपोर्ट', cls: '' },
+      { view: 'r-followup', ico: '📞', label: 'फॉलोअप व मेंबर एक्टिविटी', cls: '' },
+      { view: 'r-credentials', ico: '🔑', label: 'यूज़र ID व पासवर्ड लिस्ट', cls: '' },
       { view: 'user', ico: '👤', label: 'मेरा यूज़र', cls: '' }
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
@@ -3964,6 +3969,7 @@
     const section = $('view-' + target);
     if (!section) target = getFirstAllowedView();
     if (target !== 'attendance') stopAttendanceQrScanner();
+    if (target !== 'm-member') _partyEditReturnCtx = null;
     currentView = target;
 
     document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
@@ -9322,11 +9328,40 @@
     });
   }
 
+  /** Reset Party Master form inputs and action labels back to default state. */
+  function resetMemberFormUI() {
+    $('adminMemberForm')?.reset();
+    if ($('editMemberId')) $('editMemberId').value = '';
+    if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया पार्टी जोड़ें / एडिट करें';
+    $('resetMemberFormBtn')?.classList.add('hidden');
+    $('memBizOtherWrap')?.classList.add('hidden');
+    if ($('closeMemberFormBtn')) $('closeMemberFormBtn').textContent = '✕ बंद करें';
+    if ($('memPin')) $('memPin').value = gen4DigitPin();
+    if ($('memState')) $('memState').value = 'CG';
+    syncPartySourceDatalists();
+    if ($('memDataSource')) $('memDataSource').value = '';
+    if ($('memSourceDetail')) $('memSourceDetail').value = '';
+    if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
+  }
+
+  /** Return to Follow-up History when Party Master edit was launched from there. */
+  function returnToFollowupIfRequested(nextMemberKey) {
+    const ret = _partyEditReturnCtx;
+    _partyEditReturnCtx = null;
+    if (!ret || !ret.view) return false;
+    const targetKey = String(nextMemberKey || ret.memberKey || '').trim();
+    if (targetKey) selectedFollowupMemberKey = targetKey;
+    navigateTo(ret.view);
+    return true;
+  }
+
   function loadMemberIntoForm(id) {
     const m = (db.members || []).find(x => x.id === id);
     if (!m) return;
+    const fromFollowup = !!(_partyEditReturnCtx && _partyEditReturnCtx.view === 'r-followup');
     $('memberFormCard')?.classList.remove('hidden');
-    if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '✕ फॉर्म बंद करें';
+    if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = fromFollowup ? '← वापस फॉलोअप (बंद करें)' : '✕ फॉर्म बंद करें';
+    if ($('closeMemberFormBtn')) $('closeMemberFormBtn').textContent = fromFollowup ? '← वापस फॉलोअप हिस्ट्री' : '✕ बंद करें';
     if ($('editMemberId')) $('editMemberId').value = m.id;
     if ($('memberFormHeading')) $('memberFormHeading').textContent = 'पार्टी एडिट करें: ' + m.name;
     $('resetMemberFormBtn')?.classList.remove('hidden');
@@ -9852,6 +9887,84 @@
       .replace(/\{mobile\}/gi, (g && g.mobile) || '');
   }
 
+  /** Build default WhatsApp greeting with Dear Sir/Ma'am, studio name, and client name. */
+  function getDefaultFuWaGreeting(g) {
+    if (!g) return "Dear Sir/Ma'am,\n\n";
+    const name = String(g.name || '').trim();
+    const studio = String(g.studio || '').trim();
+    const cleanName = (name && name !== '-') ? name : '';
+    const cleanStudio = (studio && studio !== '-') ? studio : '';
+    let identity = '';
+    if (cleanStudio && cleanName && cleanStudio.toLowerCase() !== cleanName.toLowerCase()) {
+      identity = `${cleanStudio} (${cleanName})`;
+    } else {
+      identity = cleanStudio || cleanName;
+    }
+    return identity ? `Dear Sir/Ma'am,\n${identity},\n\n` : "Dear Sir/Ma'am,\n\n";
+  }
+
+  /** Return true when selected WhatsApp attachment is an image (by MIME, dataUrl, or extension). */
+  function isFuImageMedia(media) {
+    if (!media || media.sourceType === 'none') return false;
+    const mime = String(media.mimeType || '').toLowerCase();
+    const dataUrl = String(media.dataUrl || '');
+    const name = String(media.name || '');
+    return mime.startsWith('image/')
+      || /^data:image\//i.test(dataUrl)
+      || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name);
+  }
+
+  /** Pre-convert selected image to PNG Blob so clipboard copy works synchronously on Send click. */
+  function warmFuMediaPngBlob(media) {
+    if (!isFuImageMedia(media) || (!media.dataUrl && !media.fileObj)) {
+      _fuPrebuiltPngCache = { key: '', blob: null, promise: null };
+      return null;
+    }
+    const key = `${media.sourceType}:${media.id || ''}:${media.name || ''}:${media.dataUrl ? media.dataUrl.slice(0, 64) : (media.fileObj ? media.fileObj.size : 0)}`;
+    if (_fuPrebuiltPngCache.key === key && (_fuPrebuiltPngCache.blob || _fuPrebuiltPngCache.promise)) {
+      return _fuPrebuiltPngCache.promise || Promise.resolve(_fuPrebuiltPngCache.blob);
+    }
+    const p = (async () => {
+      const srcUrl = media.dataUrl || URL.createObjectURL(media.fileObj);
+      try {
+        const blob = await dataUrlToPngBlob(srcUrl);
+        if (_fuPrebuiltPngCache.key === key) _fuPrebuiltPngCache.blob = blob;
+        return blob;
+      } finally {
+        if (!media.dataUrl) URL.revokeObjectURL(srcUrl);
+      }
+    })().catch(() => null);
+    _fuPrebuiltPngCache = { key, blob: null, promise: p };
+    return p;
+  }
+
+  /** Build a File object with proper extension and MIME type for Web Share API. */
+  async function buildFuShareFile(media) {
+    if (!media || media.sourceType === 'none') return null;
+    let blob = media.fileObj || null;
+    let mime = String(media.mimeType || (blob && blob.type) || '').toLowerCase();
+    if (!blob && media.dataUrl) {
+      const resp = await fetch(media.dataUrl);
+      blob = await resp.blob();
+      if (!mime) mime = String(blob.type || '').toLowerCase();
+    }
+    if (!blob) return null;
+    const extByMime = {
+      'image/jpeg': '.jpg',
+      'image/jpg': '.jpg',
+      'image/png': '.png',
+      'image/webp': '.webp',
+      'application/pdf': '.pdf',
+      'video/mp4': '.mp4'
+    };
+    let fileName = String(media.name || media.title || 'attachment').trim().replace(/[\\/:*?"<>|]+/g, '_');
+    const expectedExt = extByMime[mime] || '';
+    if (expectedExt && !/\.[a-z0-9]{2,5}$/i.test(fileName)) {
+      fileName += expectedExt;
+    }
+    return new File([blob], fileName, { type: mime || blob.type || 'application/octet-stream' });
+  }
+
   function getActiveFuSelectedMedia() {
     if (_fuWaLocalFileState) {
       return Object.assign({ sourceType: 'local' }, _fuWaLocalFileState);
@@ -9881,15 +9994,28 @@
     const labelPrefix = media.sourceType === 'local'
       ? '<span class="badge badge-blue">डिवाइस फ़ाइल</span>'
       : `<span class="badge badge-green">मास्टर [${esc(media.code || 'FILE')}]</span>`;
-    const isImg = media.dataUrl && String(media.mimeType || '').startsWith('image/');
+    const isImg = isFuImageMedia(media);
+    const hasImgData = isImg && !!(media.dataUrl || media.fileObj);
+    const canWebShare = !!(typeof navigator !== 'undefined' && navigator.share && navigator.canShare && (media.fileObj || media.dataUrl));
+    const hintText = media.fileUrl
+      ? '🔗 फ़ाइल लिंक मैसेज के साथ ऑटो-जुड़कर जाएगा।'
+      : (hasImgData
+        ? '📋 भेजने पर इमेज कॉपी होकर WhatsApp खुलेगी — चैट में Ctrl + V दबाएं।'
+        : '⚠️ WhatsApp वेब (wa.me) बिना URL लिंक के PDF/MP4 सीधे अटैच नहीं करता — चैट खुलने पर ड्रैग/अटैच करें या फ़ाइल मास्टर में URL डालें।');
+
     return `
-      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;">
-        ${isImg ? `<img class="wa-tpl-thumb" src="${media.dataUrl}" alt="" />` : '<span style="font-size:16px;">📎</span>'}
-        <div style="min-width:0;flex:1;">
-          <div>${labelPrefix} <strong>${esc(media.title || media.name || 'फ़ाइल')}</strong></div>
-          ${media.name && media.title && media.name !== media.title ? `<div class="muted-note" style="font-size:10.5px;">${esc(media.name)}</div>` : ''}
+      <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          ${isImg && media.dataUrl ? `<img class="wa-tpl-thumb" src="${media.dataUrl}" alt="" />` : '<span style="font-size:16px;">📎</span>'}
+          <div style="min-width:0;flex:1;">
+            <div>${labelPrefix} <strong>${esc(media.title || media.name || 'फ़ाइल')}</strong></div>
+            ${media.name && media.title && media.name !== media.title ? `<div class="muted-note" style="font-size:10.5px;">${esc(media.name)}</div>` : ''}
+          </div>
+          ${hasImgData ? '<button type="button" class="pg-act-btn" data-fu-copy-media="1" title="इमेज क्लिपबोर्ड में कॉपी करें">📋 कॉपी</button>' : ''}
+          ${canWebShare ? '<button type="button" class="pg-act-btn" data-fu-share-media="1" title="सिस्टम शेयर शीट से फ़ाइल शेयर करें">📤 शेयर</button>' : ''}
+          <button type="button" class="pg-act-btn" data-fu-clear-media="1" title="चुनी हुई फ़ाइल हटाएं" style="color:#dc2626;">✕ हटाएं</button>
         </div>
-        <button type="button" class="pg-act-btn" data-fu-clear-media="1" title="चुनी हुई फ़ाइल हटाएं" style="color:#dc2626;">✕ हटाएं</button>
+        <div class="muted-note" style="font-size:10.5px;line-height:1.3;color:${media.fileUrl || hasImgData ? '#0369a1' : '#b45309'};">${hintText}</div>
       </div>
     `;
   }
@@ -9936,6 +10062,48 @@
     `;
   }
 
+  /** Copy current Follow-up WhatsApp image to system clipboard preserving user gesture when prebuilt. */
+  async function copyFuMediaImageToClipboard(media) {
+    if (!isFuImageMedia(media) || (!media.dataUrl && !media.fileObj)) return false;
+    if (!navigator.clipboard || typeof window.ClipboardItem === 'undefined') return false;
+    try {
+      let pngBlob = _fuPrebuiltPngCache.blob;
+      if (!pngBlob) {
+        const p = warmFuMediaPngBlob(media);
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': p })]);
+          return true;
+        } catch (promiseItemErr) {
+          pngBlob = await p;
+        }
+      }
+      if (pngBlob) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        return true;
+      }
+    } catch (cpErr) {
+      return false;
+    }
+    return false;
+  }
+
+  /** Share attached media file + message text using OS Web Share sheet when supported. */
+  async function shareFuMediaWithSystemSheet(media, finalMsg) {
+    if (!media || media.sourceType === 'none' || !navigator.share || !navigator.canShare) return 'unsupported';
+    try {
+      const shareFile = await buildFuShareFile(media);
+      if (!shareFile || !navigator.canShare({ files: [shareFile] })) return 'unsupported';
+      if (finalMsg && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(finalMsg).catch(() => {});
+      }
+      await navigator.share({ text: finalMsg, files: [shareFile] });
+      return 'shared';
+    } catch (shErr) {
+      if (shErr && shErr.name === 'AbortError') return 'aborted';
+      return 'failed';
+    }
+  }
+
   async function sendFollowupWhatsappWithMedia(mk) {
     const groups = getMemberActivityGroups();
     const g = groups.find(x => x.memberKey === mk);
@@ -9954,46 +10122,24 @@
     const isMobileUa = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     const waUrl = `https://wa.me/91${digits}` + (finalMsg ? `?text=${encodeURIComponent(finalMsg)}` : '');
 
-    // Mobile Web Share: allows sending Image + Text together directly on supported mobile browsers
-    if (isMobileUa && media.sourceType !== 'none' && navigator.share && navigator.canShare) {
-      try {
-        let shareFile = media.fileObj || null;
-        if (!shareFile && media.dataUrl) {
-          const resp = await fetch(media.dataUrl);
-          const blob = await resp.blob();
-          shareFile = new File([blob], media.name || 'image.jpg', { type: media.mimeType || blob.type });
-        }
-        if (shareFile && navigator.canShare({ files: [shareFile] })) {
-          await navigator.share({ text: finalMsg, files: [shareFile] });
-          showToast('✔ WhatsApp शेयर खुला!');
-          return;
-        }
-      } catch (shErr) {
-        if (shErr && shErr.name === 'AbortError') return;
+    // Mobile Web Share: allows sending Image/PDF/MP4 + Text together directly on supported mobile browsers
+    if (isMobileUa && media.sourceType !== 'none' && !media.fileUrl) {
+      const shareRes = await shareFuMediaWithSystemSheet(media, finalMsg);
+      if (shareRes === 'shared') {
+        showToast('✔ WhatsApp शेयर खुला (यदि टेक्स्ट न दिखे तो Paste करें)!');
+        return;
       }
+      if (shareRes === 'aborted') return;
     }
 
-    // Desktop / Clipboard workflow: copy Image to system clipboard as PNG, then open wa.me with Text pre-filled
-    let copiedImg = false;
-    if (media.sourceType !== 'none' && String(media.mimeType || '').startsWith('image/') && (media.dataUrl || media.fileObj)) {
-      try {
-        const srcUrl = media.dataUrl || URL.createObjectURL(media.fileObj);
-        const pngBlob = await dataUrlToPngBlob(srcUrl);
-        if (!media.dataUrl) URL.revokeObjectURL(srcUrl);
-        if (navigator.clipboard && window.ClipboardItem) {
-          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
-          copiedImg = true;
-        }
-      } catch (cpErr) {
-        copiedImg = false;
-      }
-    }
+    // Desktop / Clipboard workflow: copy Image BEFORE window.open so document remains focused
+    const copiedImg = await copyFuMediaImageToClipboard(media);
 
     window.open(waUrl, '_blank', 'noopener');
     if (copiedImg) {
-      showToast('✔ WhatsApp टेक्स्ट के साथ खुली & इमेज कॉपी हो गई — चैट में Ctrl + V दबाएं!', 5500);
+      showToast('✔ WhatsApp टेक्स्ट के साथ खुली & इमेज कॉपी हो गई — चैट में Ctrl + V दबाएं!', 5800);
     } else if (media.sourceType !== 'none' && !media.fileUrl) {
-      showToast('✔ WhatsApp टेक्स्ट के साथ खुली! चुनी हुई फाइल को चैट में Attach करें।', 4500);
+      showToast('⚠️ WhatsApp टेक्स्ट के साथ खुली! लोकल PDF/MP4 को चैट में Attach करें (या "📤 शेयर" / URL लिंक उपयोग करें)।', 5800);
     } else {
       showToast('✔ WhatsApp चैट खुल गई!');
     }
@@ -10647,7 +10793,7 @@
       const prev = wsSel.value || 'all';
       const directCnt = baseVisible.filter(isDirectRegistrationRecord).length;
       wsSel.innerHTML =
-        `<option value="all">सभी वर्कशॉप , क्लास & सीधा रजिस्ट्रेशन (${baseVisible.length})</option>` +
+        `<option value="all">ऑल डाटा (${baseVisible.length})</option>` +
         `<option value="direct">सीधा रजिस्ट्रेशन / Direct (${directCnt})</option>` +
         sortedWorkshops(db.workshops)
           .map(w => {
@@ -10704,7 +10850,7 @@
           dsTitleEl.textContent = chosenWsVal;
         }
       } else {
-        dsTitleEl.textContent = 'सभी वर्कशॉप, क्लास & सीधा रजिस्ट्रेशन';
+        dsTitleEl.textContent = 'ऑल डाटा';
       }
     }
 
@@ -11611,7 +11757,7 @@
         return `<option value="src:${esc(s)}">${esc(s)} (${cnt})</option>`;
       });
       srcSel.innerHTML =
-        `<option value="all">डेटा सोर्स (सभी · ${groups.length})</option>` +
+        `<option value="all">ऑल डाटा (${groups.length})</option>` +
         (wsOpts.length ? `<optgroup label="वर्कशॉप बैच (WS)">${wsOpts.join('')}</optgroup>` : '') +
         `<optgroup label="पार्टी डेटा सोर्स (संघ / WhatsApp / अन्य)">${srcOpts.join('')}</optgroup>`;
       if (Array.from(srcSel.options).some(o => o.value === prevSrc)) srcSel.value = prevSrc;
@@ -11707,12 +11853,21 @@
         const g = activeGroup;
         const textTpls = (db.waTextTemplates || []).filter(t => t && !t.deleted);
         const mediaTpls = (db.waMediaTemplates || []).filter(m => m && !m.deleted);
-        const curDraftText = Object.prototype.hasOwnProperty.call(_fuWaDraftTextByMember, g.memberKey)
-          ? _fuWaDraftTextByMember[g.memberKey]
-          : (activeFuWaTextTplId
-            ? applyWaPlaceholders((textTpls.find(t => t.id === activeFuWaTextTplId) || {}).text || '', g)
-            : '');
+        const defaultGreeting = getDefaultFuWaGreeting(g);
+        let curDraftText = '';
+        if (Object.prototype.hasOwnProperty.call(_fuWaDraftTextByMember, g.memberKey)) {
+          curDraftText = _fuWaDraftTextByMember[g.memberKey];
+        } else if (activeFuWaTextTplId) {
+          const tplRaw = (textTpls.find(t => t.id === activeFuWaTextTplId) || {}).text || '';
+          const tplFilled = applyWaPlaceholders(tplRaw, g);
+          curDraftText = /(?:^\s*(?:dear|hello|hi)\b|^\s*(?:नमस्ते|नमस्कार)(?=\s|,|।|$))/i.test(tplFilled)
+            ? tplFilled
+            : (defaultGreeting + tplFilled);
+        } else {
+          curDraftText = defaultGreeting;
+        }
         const activeMedia = getActiveFuSelectedMedia();
+        warmFuMediaPngBlob(activeMedia);
         const clientCat = g.customerCategory || 'unknown';
         detailWrap.innerHTML = fuCloudNoticeHtml + `
             <div class="fu-shell-card">
@@ -16232,13 +16387,17 @@
       card.classList.toggle('hidden', !willShow);
       $('toggleMemberFormBtn').textContent = willShow ? '✕ फॉर्म बंद करें' : '➕ नया पार्टी जोड़ें';
       if (willShow && !($('editMemberId')?.value || '').trim()) {
-        $('resetMemberFormBtn')?.click();
+        resetMemberFormUI();
+      } else if (!willShow) {
+        resetMemberFormUI();
+        returnToFollowupIfRequested();
       }
     });
     $('closeMemberFormBtn')?.addEventListener('click', () => {
       $('memberFormCard')?.classList.add('hidden');
       if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
-      $('resetMemberFormBtn')?.click();
+      resetMemberFormUI();
+      returnToFollowupIfRequested();
     });
     $('syncMembersNowBtn')?.addEventListener('click', () => {
       const removedDup = deduplicateMembersList(db);
@@ -16362,17 +16521,8 @@
       showToast(`✔ "${name}" को ${(CUSTOMER_CATEGORY_META[cat] || CUSTOMER_CATEGORY_META.unknown).title} में सेव किया गया!`);
     });
     $('resetMemberFormBtn')?.addEventListener('click', () => {
-      $('adminMemberForm')?.reset();
-      if ($('editMemberId')) $('editMemberId').value = '';
-      if ($('memberFormHeading')) $('memberFormHeading').textContent = 'नया पार्टी जोड़ें / एडिट करें';
-      $('resetMemberFormBtn')?.classList.add('hidden');
-      $('memBizOtherWrap')?.classList.add('hidden');
-      if ($('memPin')) $('memPin').value = gen4DigitPin();
-      if ($('memState')) $('memState').value = 'CG';
-      syncPartySourceDatalists();
-      if ($('memDataSource')) $('memDataSource').value = '';
-      if ($('memSourceDetail')) $('memSourceDetail').value = '';
-      if ($('memIsRegularClient')) $('memIsRegularClient').checked = false;
+      _partyEditReturnCtx = null;
+      resetMemberFormUI();
     });
     $('adminMemberForm')?.addEventListener('submit', e => {
       e.preventDefault();
@@ -16490,12 +16640,13 @@
         });
 
         saveDB();
-        $('resetMemberFormBtn')?.click();
+        resetMemberFormUI();
         $('memberFormCard')?.classList.add('hidden');
         if ($('toggleMemberFormBtn')) $('toggleMemberFormBtn').textContent = '➕ नया पार्टी जोड़ें';
         renderAdminMembersView();
         flashScreen(editId ? 'edit' : 'save');
         showToast(editId ? '✔ पार्टी प्रोफ़ाइल व जुड़े रिकॉर्ड्स सफलतापूर्वक अपडेट हो गए!' : '✔ नया पार्टी मास्टर रिकॉर्ड जुड़ गया!');
+        returnToFollowupIfRequested(mobile);
       };
 
       if (editId) {
@@ -16816,11 +16967,20 @@
         activeFuWaTextTplId = t.value || '';
         const tpl = (db.waTextTemplates || []).find(x => x && !x.deleted && x.id === activeFuWaTextTplId);
         const g = getMemberActivityGroups().find(x => x.memberKey === mk) || null;
-        if (tpl && $('fuWaMsgInput')) {
-          const filled = applyWaPlaceholders(tpl.text || '', g);
-          $('fuWaMsgInput').value = filled;
-          if (mk) _fuWaDraftTextByMember[mk] = filled;
-          showToast(`✔ टेक्स्ट लोड हुआ: [${tpl.code || 'MSG'}] ${tpl.title}`);
+        if ($('fuWaMsgInput')) {
+          if (tpl) {
+            const tplFilled = applyWaPlaceholders(tpl.text || '', g);
+            const fullMsg = /(?:^\s*(?:dear|hello|hi)\b|^\s*(?:नमस्ते|नमस्कार)(?=\s|,|।|$))/i.test(tplFilled)
+              ? tplFilled
+              : (getDefaultFuWaGreeting(g) + tplFilled);
+            $('fuWaMsgInput').value = fullMsg;
+            if (mk) _fuWaDraftTextByMember[mk] = fullMsg;
+            showToast(`✔ टेक्स्ट लोड हुआ: [${tpl.code || 'MSG'}] ${tpl.title}`);
+          } else {
+            const defMsg = getDefaultFuWaGreeting(g);
+            $('fuWaMsgInput').value = defMsg;
+            if (mk) _fuWaDraftTextByMember[mk] = defMsg;
+          }
         }
         return;
       }
@@ -16828,8 +16988,10 @@
         activeFuWaMediaTplId = t.value || '';
         if (activeFuWaMediaTplId) _fuWaLocalFileState = null;
         if ($('fuWaLocalFileInput')) $('fuWaLocalFileInput').value = '';
+        const nextMedia = getActiveFuSelectedMedia();
+        warmFuMediaPngBlob(nextMedia);
         if ($('fuWaSelectedMediaPreview')) {
-          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(getActiveFuSelectedMedia());
+          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(nextMedia);
         }
         if (activeFuWaMediaTplId) {
           const m = (db.waMediaTemplates || []).find(x => x.id === activeFuWaMediaTplId);
@@ -16879,8 +17041,10 @@
           dataUrl,
           fileUrl: ''
         };
+        const nextMedia = getActiveFuSelectedMedia();
+        warmFuMediaPngBlob(nextMedia);
         if ($('fuWaSelectedMediaPreview')) {
-          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(getActiveFuSelectedMedia());
+          $('fuWaSelectedMediaPreview').innerHTML = renderFuSelectedMediaPreviewHtml(nextMedia);
         }
         showToast('✔ डिवाइस फ़ाइल अटैच हुई: ' + f.name);
       }
@@ -18599,9 +18763,12 @@
         syncMembersFromRegistrations(db, true);
         const mem = getMembersByMobMap()[mk] || null;
         if (mem) {
+          _partyEditReturnCtx = { view: 'r-followup', memberKey: mk };
           navigateTo('m-member');
-          loadMemberIntoForm(mem.id);
-          showToast('✎ पार्टी एडिट फॉर्म खुल गया — सुधार करके Save करें!');
+          if (currentView === 'm-member') {
+            loadMemberIntoForm(mem.id);
+            showToast('✎ पार्टी एडिट फॉर्म खुल गया — सेव या बंद करने पर फॉलोअप हिस्ट्री पर वापस आएंगे!');
+          }
         } else {
           showToast('⚠️ यह पार्टी अभी पार्टी मास्टर में नहीं मिली।');
         }
@@ -18652,8 +18819,30 @@
         return;
       }
 
+      if (target.closest('[data-fu-copy-media]')) {
+        const media = getActiveFuSelectedMedia();
+        copyFuMediaImageToClipboard(media).then(ok => {
+          showToast(ok ? '✔ इमेज क्लिपबोर्ड में कॉपी हो गई — WhatsApp चैट में Ctrl + V दबाएं!' : '⚠️ इस इमेज को क्लिपबोर्ड में कॉपी नहीं किया जा सका।', 4500);
+        });
+        return;
+      }
+
+      if (target.closest('[data-fu-share-media]')) {
+        const media = getActiveFuSelectedMedia();
+        const rawMsg = ($('fuWaMsgInput')?.value || '').trim();
+        const finalMsg = media.fileUrl && !rawMsg.includes(media.fileUrl)
+          ? (rawMsg ? rawMsg + '\n\n' : '') + media.fileUrl
+          : rawMsg;
+        shareFuMediaWithSystemSheet(media, finalMsg).then(res => {
+          if (res === 'shared') showToast('✔ फ़ाइल व टेक्स्ट शेयर शीट से भेज दिए गए!');
+          else if (res === 'unsupported') showToast('⚠️ इस ब्राउज़र में सिस्टम फाइल शेयर उपलब्ध नहीं है।', 4000);
+        });
+        return;
+      }
+
       if (target.closest('[data-fu-clear-media]')) {
         _fuWaLocalFileState = null;
+        _fuPrebuiltPngCache = { key: '', blob: null, promise: null };
         activeFuWaMediaTplId = '';
         if ($('fuWaLocalFileInput')) $('fuWaLocalFileInput').value = '';
         if ($('fuWaMediaTplSelect')) $('fuWaMediaTplSelect').value = '';
