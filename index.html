@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223h" />
+  <link rel="stylesheet" href="styles.css?v=20261223i" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -109,11 +109,11 @@
         <small>ATTENDANCE</small>
       </button>
 
-      <button class="side-btn side-btn-reg-red" data-view="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट">
+      <button class="side-btn side-btn-reg-red" data-view="r-workshop" type="button" title="कुल रजिस्ट्रेशन">
         <i class="sb-ico" aria-hidden="true">📋</i>
-        <em class="sb-mini-lbl">रजि./सेल</em>
-        <span>रजिस्ट्रेशन व सेल रिपोर्ट</span>
-        <small>REGISTRATION &amp; SALES</small>
+        <em class="sb-mini-lbl">कुल रजि.</em>
+        <span>कुल रजिस्ट्रेशन</span>
+        <small>TOTAL REGISTRATION</small>
       </button>
 
       <button class="side-btn side-btn-reg-red" data-view="r-followup" type="button" title="फॉलोअप">
@@ -1872,7 +1872,7 @@
             <button class="btn btn-outline-blue btn-sm" data-export-csv="workshop" type="button">📥 एक्सेल / CSV</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
-          <h2 class="section-red-heading left-align" style="font-size:17px;margin:0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
+          <h2 class="section-red-heading left-align" style="font-size:17px;margin:0;">कुल रजिस्ट्रेशन</h2>
         </div>
         <div class="ws-rep-filter-bar" style="grid-template-columns:1.8fr 0.9fr 0.85fr 0.95fr 1.05fr;margin-bottom:8px;">
           <select id="repWorkshopFilter" aria-label="ऑल डाटा">
@@ -1899,7 +1899,7 @@
         <div id="wsRepDetailStrip" class="ws-rep-detail-strip"></div>
         <div class="ws-rep-list-toolbar">
           <div class="ws-rep-list-title-wrap">
-            <div class="ws-rep-list-title">📋 रजिस्ट्रेशन व सेल सूची (<span id="wsRepCountBadge">0</span>)</div>
+            <div class="ws-rep-list-title">📋 कुल रजिस्ट्रेशन सूची (<span id="wsRepCountBadge">0</span>)</div>
             <input id="repSearchInput" class="ws-rep-inline-search" type="search" placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
           </div>
           <div class="ws-rep-list-controls">
@@ -1938,7 +1938,7 @@
           </div>
           <div class="report-export-actions" style="align-items:center;">
             <span class="fu-back-lbl">Back :</span>
-            <button class="btn btn-outline-dark btn-sm fu-back-ws-btn" data-jump="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट पर वापस जाएं">← रजिस्ट्रेशन व सेल रिपोर्ट</button>
+            <button class="btn btn-outline-dark btn-sm fu-back-ws-btn" data-jump="r-workshop" type="button" title="कुल रजिस्ट्रेशन पर वापस जाएं">← कुल रजिस्ट्रेशन</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
         </div>
@@ -2958,7 +2958,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223h"></script>
+  <script src="portal.js?v=20261223i"></script>
 </body>
 
 </html>

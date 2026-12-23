@@ -92,7 +92,7 @@
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
     // 9. रजिस्ट्रेशन, फॉलोअप व पार्टी लिस्ट
-    { group: 'report', key: 'view_r_workshop', label: 'रजिस्ट्रेशन व सेल रिपोर्ट' },
+    { group: 'report', key: 'view_r_workshop', label: 'कुल रजिस्ट्रेशन' },
     { group: 'report', key: 'view_r_followup', label: 'फॉलोअप व मेंबर एक्टिविटी (Member History)' },
     { group: 'report', key: 'view_r_credentials', label: 'पार्टी लिस्ट (यूज़र ID व पासवर्ड)' },
     // 10. बैकअप व सेटिंग्स
@@ -3760,7 +3760,7 @@
       { view: 'add-user', ico: '➕', label: 'नए सदस्य जोड़ें', cls: '' },
       { view: 'help', ico: '❓', label: 'सहायता / अनुरोध / सुझाव', cls: '' },
       { view: 'attendance', ico: '📍', label: 'उपस्थिति (Attendance)', cls: '' },
-      { view: 'r-workshop', ico: '📋', label: 'रजिस्ट्रेशन व सेल रिपोर्ट', cls: 'top-nav-red' },
+      { view: 'r-workshop', ico: '📋', label: 'कुल रजिस्ट्रेशन', cls: 'top-nav-red' },
       { view: 'r-followup', ico: '📞', label: 'फॉलोअप', cls: 'top-nav-red' },
       { view: 'r-credentials', ico: '🔑', label: 'पार्टी लिस्ट', cls: 'top-nav-red' }
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
@@ -13843,7 +13843,7 @@
       sheetName: 'Report_Registration_Sales',
       aliases: [],
       enLabel: 'Report: Registration & Sales',
-      label: '📋 रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट',
+      label: '📋 रिपोर्ट: कुल रजिस्ट्रेशन',
       dated: true,
       reportOnly: true,
       getRows(bounds) {
