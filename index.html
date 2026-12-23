@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223b" />
+  <link rel="stylesheet" href="styles.css?v=20261223c" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -2414,8 +2414,8 @@
             <select id="followupSourceFilter" class="fu-mid-source-select" aria-label="ऑल डाटा / डेटा सोर्स फिल्टर">
               <option value="all">ऑल डाटा</option>
             </select>
-            <select id="followupAttFilter" class="fu-mid-source-select is-sm" aria-label="उपस्थिति फिल्टर">
-              <option value="all">उपस्थिति (सभी)</option>
+            <select id="followupAttFilter" class="fu-mid-source-select is-sm" aria-label="उपस्थित/अनुपस्थित फिल्टर">
+              <option value="all">उपस्थित/अनुपस्थित (सभी)</option>
               <option value="present">✔ उपस्थित (Present)</option>
               <option value="absent">✖ अनुपस्थित / अन्य</option>
             </select>
@@ -2426,7 +2426,8 @@
               <option value="unknown">❓ Unknown Client</option>
             </select>
           </div>
-          <div class="report-export-actions">
+          <div class="report-export-actions" style="align-items:center;">
+            <span class="fu-back-lbl">Back :</span>
             <button class="btn btn-outline-dark btn-sm fu-back-ws-btn" data-jump="r-workshop" type="button" title="रजिस्ट्रेशन व सेल रिपोर्ट पर वापस जाएं">← रजिस्ट्रेशन व सेल रिपोर्ट</button>
             <button class="btn btn-outline-dark btn-sm" data-print-page type="button">🖨️ प्रिंट</button>
           </div>
@@ -2436,6 +2437,7 @@
           <div class="fu-dir-toolbar">
             <h4 class="fu-panel-title" style="margin:0;border:0;padding:0;">📋 सभी मेंबर्स की एक्टिविटी सूची (<span id="followupDirCountBadge">0</span>)</h4>
             <div class="fu-dir-controls">
+              <label for="followupSearchInput" class="fu-search-lbl">Search :</label>
               <input id="followupSearchInput" type="search" placeholder="नाम, मोबाइल, शहर या स्टूडियो खोजें..." />
               <select id="followupListFilter" aria-label="लिस्ट फिल्टर">
                 <option value="all">सभी यूनिक मेंबर</option>
@@ -3601,7 +3603,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223b"></script>
+  <script src="portal.js?v=20261223c"></script>
 </body>
 
 </html>

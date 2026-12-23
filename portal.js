@@ -11751,7 +11751,7 @@
         return `<option value="src:${esc(s)}">${esc(s)} (${cnt})</option>`;
       });
       srcSel.innerHTML =
-        `<option value="all">ऑल डाटा (${groups.length})</option>` +
+        `<option value="all">All Data (${groups.length})</option>` +
         (wsOpts.length ? `<optgroup label="वर्कशॉप बैच (WS)">${wsOpts.join('')}</optgroup>` : '') +
         `<optgroup label="पार्टी डेटा सोर्स (संघ / WhatsApp / अन्य)">${srcOpts.join('')}</optgroup>`;
       if (Array.from(srcSel.options).some(o => o.value === prevSrc)) srcSel.value = prevSrc;
@@ -11763,7 +11763,7 @@
       const presentCnt = groups.filter(g => g.attendedCount > 0).length;
       const absentCnt = groups.length - presentCnt;
       attSel.innerHTML =
-        `<option value="all">उपस्थिति (सभी · ${groups.length})</option>` +
+        `<option value="all">उपस्थित/अनुपस्थित (सभी · ${groups.length})</option>` +
         `<option value="present">✔ उपस्थित (${presentCnt})</option>` +
         `<option value="absent">✖ अनुपस्थित / अन्य (${absentCnt})</option>`;
       if (Array.from(attSel.options).some(o => o.value === prevAtt)) attSel.value = prevAtt;
@@ -11863,124 +11863,150 @@
         const activeMedia = getActiveFuSelectedMedia();
         warmFuMediaPngBlob(activeMedia);
         const clientCat = g.customerCategory || 'unknown';
+        const latestLogHtml = g.latestLog
+          ? (() => {
+            const ll = g.latestLog;
+            const fullTxt = String(ll.fullTranscript || ll.note || '-').trim();
+            return `
+              <div class="fu-last-resp-meta">
+                <span><strong>${esc(fmtDateIN(ll.date))}${ll.time ? ' ' + esc(ll.time) : ''}</strong></span>
+                <span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(ll.type || 'Call')}</span>
+                ${ll.outcome ? `<span class="pg-src-pill" style="background:#dcfce7;color:#166534;">${esc(ll.outcome)}</span>` : ''}
+                ${ll.createdBy ? `<span class="muted-note">द्वारा: ${esc(ll.createdBy)}</span>` : ''}
+                <button type="button" class="pg-act-btn" data-view-fu-recording="${esc(ll.id)}" title="पूरी बातचीत व एडिट खोलें">📄 पूरी बात</button>
+              </div>
+              <div style="font-weight:700;color:#0f172a;white-space:pre-wrap;word-break:break-word;">${esc(fullTxt)}</div>
+            `;
+          })()
+          : '<div class="muted-note">इस मेंबर का अभी तक कोई अंतिम जवाब दर्ज नहीं है।</div>';
+
         detailWrap.innerHTML = fuCloudNoticeHtml + `
             <div class="fu-shell-card">
-              <div class="fu-head-banner">
-                <div class="fu-banner-top">
-                  <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
-                  <div class="fu-head-center">
-                    <div style="font-size:19px;font-weight:900;color:#0f172a;line-height:1.25;">
-                      ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:11px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
-                      ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:12px;margin-left:6px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+              <div class="fu-main-split-grid">
+                <div class="fu-left-col">
+                  <div class="fu-head-banner">
+                    <div class="fu-banner-top">
+                      <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(prevKey)}" ${!prevKey ? 'disabled' : ''} title="पिछले क्लाइंट पर जाएं">◀ पिछला</button>
+                      <div class="fu-head-center">
+                        <div style="font-size:17px;font-weight:900;color:#0f172a;line-height:1.22;">
+                          ${esc(g.name)}${g.studio ? ` — <span style="color:#113b94;">${esc(g.studio)}</span>` : ''}${g.regs.length > 1 ? ` <span class="badge badge-blue" style="font-size:10.5px;vertical-align:middle;">🔁 Repeat (${g.regs.length}x)</span>` : ''}
+                          ${activeIdx >= 0 ? `<span class="muted-note" style="font-size:11.5px;margin-left:4px;">(${activeIdx + 1} / ${navList.length})</span>` : ''}
+                        </div>
+                        <div style="font-size:13px;color:#1e293b;font-weight:800;margin-top:2px;line-height:1.3;">
+                          📱 <span>${esc(g.mobile || '-')}</span>
+                          ${g.businessType ? ` · <span style="color:#113b94;">💼 ${esc(g.businessType)}</span>` : ''}
+                        </div>
+                        <div style="font-size:12px;color:#334155;font-weight:700;margin-top:1px;">
+                          📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
+                        </div>
+                        <div class="fu-status-chips-row">
+                          <span class="fu-status-chip"><span>Att:</span> ${buildRegAttendanceCellHtml(g.primaryAttReg)}</span>
+                          <span class="fu-status-chip"><span>AI POWER:</span> ${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased, g.isPurchased ? '✔ PURCHASED' : 'Mark')}</span>
+                          <span class="fu-status-chip"><span>REGULAR:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient, g.isRegularClient ? '✔ REGULAR' : 'Mark')}</span>
+                          <span class="fu-status-chip fu-cnt-chip">📞 कॉल्स: <strong>${g.callCount}</strong></span>
+                          <span class="fu-status-chip fu-wa-cnt-chip">💬 WhatsApp: <strong>${g.waCount}</strong></span>
+                        </div>
+                      </div>
+                      <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
                     </div>
-                    <div style="font-size:14px;color:#1e293b;font-weight:800;margin-top:3px;line-height:1.35;">
-                      📱 <span>${esc(g.mobile || '-')}</span>
-                      ${g.businessType ? ` · <span style="color:#113b94;">💼 ${esc(g.businessType)}</span>` : ''}
+                    ${renderFollowupBannerJobsRow(g)}
+                  </div>
+
+                  <div class="fu-panel-box fu-wa-panel">
+                    <div class="fu-wa-tpl-bar">
+                      <select id="fuWaTextTplSelect" data-fu-text-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से टेक्स्ट मैसेज चुनें">
+                        <option value="">📝 टेक्स्ट मास्टर चुनें (${textTpls.length})</option>
+                        ${textTpls.map(t => `<option value="${esc(t.id)}"${activeFuWaTextTplId === t.id ? ' selected' : ''}>[${esc(t.code || 'MSG')}] ${esc(t.title)}</option>`).join('')}
+                      </select>
+                      <select id="fuWaMediaTplSelect" data-fu-media-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से इमेज / फ़ाइल चुनें">
+                        <option value="">🖼️ फ़ाइल मास्टर चुनें (${mediaTpls.length})</option>
+                        ${mediaTpls.map(m => `<option value="${esc(m.id)}"${activeFuWaMediaTplId === m.id ? ' selected' : ''}>[${esc(m.code || 'FILE')}] ${esc(m.title)}</option>`).join('')}
+                      </select>
                     </div>
-                    <div style="font-size:13px;color:#334155;font-weight:700;margin-top:2px;">
-                      📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
+                    <div class="fu-wa-compose-row">
+                      <button type="button" id="fuWaSendBtn" class="fu-wa-send-big-btn" data-fu-send-wa="${esc(g.memberKey)}" title="WhatsApp पर मैसेज और चुनी हुई इमेज भेजें">💬 WHATSAPP<br>TEXT<br><span style="font-size:10px;opacity:0.9;">भेजें ▶</span></button>
+                      <textarea id="fuWaMsgInput" class="fu-wa-msg-box" data-fu-wa-msg="${esc(g.memberKey)}" placeholder="यहाँ WhatsApp टेक्स्ट लिखें या ऊपर मास्टर से चुनें (चुनने के बाद बदलाव भी कर सकते हैं)...">${esc(curDraftText)}</textarea>
                     </div>
-                    <div class="fu-status-chips-row">
-                      <span class="fu-status-chip"><span>Att:</span> ${buildRegAttendanceCellHtml(g.primaryAttReg)}</span>
-                      <span class="fu-status-chip"><span>AI POWER:</span> ${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased, g.isPurchased ? '✔ PURCHASED' : 'Mark')}</span>
-                      <span class="fu-status-chip"><span>REGULAR:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient, g.isRegularClient ? '✔ REGULAR' : 'Mark')}</span>
-                      <span class="fu-status-chip fu-cnt-chip">📞 कॉल्स: <strong>${g.callCount}</strong></span>
-                      <span class="fu-status-chip fu-wa-cnt-chip">💬 WhatsApp: <strong>${g.waCount}</strong></span>
+                    <div class="fu-wa-attach-row">
+                      <label class="fu-wa-file-label" title="कंप्यूटर या मोबाइल से अलग इमेज/PDF/MP4 चुनें">
+                        <span>📎 Attach Image</span>
+                        <input type="file" id="fuWaLocalFileInput" accept="image/*,.pdf,.mp4" hidden />
+                      </label>
+                      <div id="fuWaSelectedMediaPreview" style="flex:1;min-width:150px;">
+                        ${renderFuSelectedMediaPreviewHtml(activeMedia)}
+                      </div>
                     </div>
                   </div>
-                  <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
                 </div>
-                ${renderFollowupBannerJobsRow(g)}
-              </div>
 
-              <div class="fu-two-col">
-                <div class="fu-panel-box">
-                  <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:7px 8px;margin-bottom:6px;">
-                    <input type="hidden" id="fuEditLogId" value="" />
-                    <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
-                    <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
-                    <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
-                    <div class="fu-call-top-row">
-                      <select id="fuTypeSelect" required>
-                        <option value="Call">📞 फोन कॉल (Call)</option>
-                        <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
-                        <option value="Demo">💻 सॉफ्टवेयर डेमो</option>
-                        <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
-                        <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
-                      </select>
-                      <select id="fuClientTypeSelect" class="fu-client-type-sel is-${esc(clientCat)}" data-fu-client-type="${esc(g.memberKey)}" aria-label="CLIENT TYPE चुनें" title="बातचीत के अनुसार क्लाइंट टाइप चुनें (कस्टमर मास्टर में तुरंत सिंक होगा)">
-                        <option value="unknown"${clientCat === 'unknown' ? ' selected' : ''}>⭐ CLIENT TYPE: ❓ Unknown (अनजान)</option>
-                        <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ Regular Client</option>
-                        <option value="irregular"${clientCat === 'irregular' ? ' selected' : ''}>⭐ CLIENT TYPE: 🔄 In-Regular Client</option>
-                      </select>
-                    </div>
-                    <div style="display:flex;gap:6px;margin-top:7px;flex-wrap:wrap;align-items:center;">
-                      <input type="text" id="fuNoteInput" required placeholder="📞 कॉल या 🎤 बोलें दबाकर बात लिखें, या टाइप करें..." style="flex:1;min-width:170px;" />
-                      <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="बोलकर लिखने की भाषा चुनें">
-                        <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
-                        <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
-                      </select>
-                      <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="पार्टी को मोबाइल कॉल लगाएं और अपनी एक साइड की बात टेक्स्ट में सेव करें">📞 कॉल</button>
-                      <button type="button" id="fuSpeakBtn" class="fu-speak-btn" data-fu-speak-btn="1" title="बिना कॉल किए माइक से बोलकर टेक्स्ट लिखें">🎤 बोलें</button>
-                      <button id="fuSubmitBtn" type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
-                      <button id="fuEditCancelBtn" type="button" class="btn btn-outline-dark btn-sm hidden" data-cancel-edit-followup="1">✕ रद्द</button>
-                    </div>
-                    <div id="fuCallCaptureStatus" class="fu-call-capture-status hidden"></div>
-                  </form>
+                <div class="fu-right-col">
+                  <div class="fu-panel-box fu-call-panel">
+                    <form id="followupAddForm" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:6px 8px;margin-bottom:6px;">
+                      <input type="hidden" id="fuEditLogId" value="" />
+                      <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
+                      <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
+                      <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
+                      <div class="fu-call-top-row">
+                        <select id="fuTypeSelect" required>
+                          <option value="Call">📞 फोन कॉल (Call)</option>
+                          <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
+                          <option value="Demo">💻 सॉफ्टवेयर डेमो</option>
+                          <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
+                          <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
+                        </select>
+                        <select id="fuClientTypeSelect" class="fu-client-type-sel is-${esc(clientCat)}" data-fu-client-type="${esc(g.memberKey)}" aria-label="CLIENT TYPE चुनें" title="बातचीत के अनुसार क्लाइंट टाइप चुनें (कस्टमर मास्टर में तुरंत सिंक होगा)">
+                          <option value="unknown"${clientCat === 'unknown' ? ' selected' : ''}>⭐ CLIENT TYPE: ❓ Unknown (अनजान)</option>
+                          <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ Regular Client</option>
+                          <option value="irregular"${clientCat === 'irregular' ? ' selected' : ''}>⭐ CLIENT TYPE: 🔄 In-Regular Client</option>
+                        </select>
+                      </div>
+                      <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;align-items:center;">
+                        <input type="text" id="fuNoteInput" required placeholder="📞 कॉल या 🎤 बोलें दबाकर बात लिखें, या टाइप करें..." style="flex:1;min-width:160px;" />
+                        <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="बोलकर लिखने की भाषा चुनें">
+                          <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
+                          <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
+                        </select>
+                        <button type="button" id="fuVoiceMicBtn" class="fu-voice-btn" data-fu-voice-btn="1" title="पार्टी को मोबाइल कॉल लगाएं और अपनी एक साइड की बात टेक्स्ट में सेव करें">📞 कॉल</button>
+                        <button type="button" id="fuSpeakBtn" class="fu-speak-btn" data-fu-speak-btn="1" title="बिना कॉल किए माइक से बोलकर टेक्स्ट लिखें">🎤 बोलें</button>
+                        <button id="fuSubmitBtn" type="submit" class="btn btn-primary btn-sm">💾 सेव करें</button>
+                        <button id="fuEditCancelBtn" type="button" class="btn btn-outline-dark btn-sm hidden" data-cancel-edit-followup="1">✕ रद्द</button>
+                      </div>
+                      <div id="fuCallCaptureStatus" class="fu-call-capture-status hidden"></div>
+                    </form>
 
-                  <div class="fu-inner-scroll">
-                    ${g.logs.length
+                    <div class="fu-inner-scroll">
+                      ${g.logs.length
             ? `<table class="party-grid-table fu-call-log-table">
-                          <thead><tr><th>दिनांक व समय</th><th>प्रकार</th><th>फाइनल रिजल्ट / स्टेटस</th><th>नोट / एनालिसिस सारांश (क्लिक करें)</th><th style="text-align:center;">एक्शन</th></tr></thead>
-                          <tbody>
-                            ${g.logs.map(log => {
-                              const hasLongDetail = Boolean((log.fullTranscript && log.fullTranscript !== log.note) || (log.note && log.note.length > 50));
-                              const durChip = log.callDurationSec > 0 ? ` · ${esc(formatCallDuration(log.callDurationSec))}` : '';
-                              return `<tr>
-                              <td><strong>${esc(fmtDateIN(log.date))}</strong>${log.time ? ` <span style="color:#64748b;">${esc(log.time)}</span>` : ''}</td>
-                              <td><span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(log.type || 'Call')}${durChip}</span></td>
-                              <td style="font-weight:700;">${esc(log.outcome || '-')}</td>
-                              <td class="fu-log-note">
-                                <button type="button" class="fu-log-note-btn" data-view-fu-recording="${esc(log.id)}" title="क्लिक करके पूरी लंबी बातचीत देखें">
-                                  <span class="fu-log-summary-txt">${esc(log.note || '-')}</span>
-                                  ${hasLongDetail ? '<span class="fu-rec-chip">📄 पूरी बात</span>' : ''}
-                                </button>
-                              </td>
-                              <td class="pg-center">
-                                <button type="button" class="pg-act-btn" data-edit-followup="${esc(log.id)}" title="एडिट करें">✎</button>
-                                <button type="button" class="pg-act-btn" data-del-followup="${esc(log.id)}" title="हटाएं" style="color:#dc2626;">🗑</button>
-                              </td>
-                            </tr>`;
-                            }).join('')}
-                          </tbody>
-                        </table>`
-            : '<p class="muted-note" style="margin:6px 0;">इस मेंबर का अभी तक कोई फॉलोअप कॉल दर्ज नहीं हुआ है। ऊपर फॉर्म से पहला फॉलोअप जोड़ें।</p>'}
-                  </div>
-                </div>
-
-                <div class="fu-panel-box">
-                  <div class="fu-wa-tpl-bar">
-                    <select id="fuWaTextTplSelect" data-fu-text-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से टेक्स्ट मैसेज चुनें">
-                      <option value="">📝 टेक्स्ट मास्टर चुनें (${textTpls.length})</option>
-                      ${textTpls.map(t => `<option value="${esc(t.id)}"${activeFuWaTextTplId === t.id ? ' selected' : ''}>[${esc(t.code || 'MSG')}] ${esc(t.title)}</option>`).join('')}
-                    </select>
-                    <select id="fuWaMediaTplSelect" data-fu-media-tpl="${esc(g.memberKey)}" title="WhatsApp मास्टर से इमेज / फ़ाइल चुनें">
-                      <option value="">🖼️ फ़ाइल मास्टर चुनें (${mediaTpls.length})</option>
-                      ${mediaTpls.map(m => `<option value="${esc(m.id)}"${activeFuWaMediaTplId === m.id ? ' selected' : ''}>[${esc(m.code || 'FILE')}] ${esc(m.title)}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div class="fu-wa-compose-row">
-                    <button type="button" id="fuWaSendBtn" class="fu-wa-send-big-btn" data-fu-send-wa="${esc(g.memberKey)}" title="WhatsApp पर मैसेज और चुनी हुई इमेज भेजें">💬 WHATSAPP<br>TEXT<br><span style="font-size:10px;opacity:0.9;">भेजें ▶</span></button>
-                    <textarea id="fuWaMsgInput" class="fu-wa-msg-box" data-fu-wa-msg="${esc(g.memberKey)}" placeholder="यहाँ WhatsApp टेक्स्ट लिखें या ऊपर मास्टर से चुनें (चुनने के बाद बदलाव भी कर सकते हैं)...">${esc(curDraftText)}</textarea>
-                  </div>
-                  <div class="fu-wa-attach-row">
-                    <label class="fu-wa-file-label" title="कंप्यूटर या मोबाइल से अलग इमेज/PDF/MP4 चुनें">
-                      <span>📎 Attach Image</span>
-                      <input type="file" id="fuWaLocalFileInput" accept="image/*,.pdf,.mp4" hidden />
-                    </label>
-                    <div id="fuWaSelectedMediaPreview" style="flex:1;min-width:160px;">
-                      ${renderFuSelectedMediaPreviewHtml(activeMedia)}
+                            <thead><tr><th>दिनांक व समय</th><th>प्रकार</th><th>फाइनल रिजल्ट / स्टेटस</th><th>नोट / एनालिसिस सारांश (क्लिक करें)</th><th style="text-align:center;">एक्शन</th></tr></thead>
+                            <tbody>
+                              ${g.logs.map(log => {
+                                const hasLongDetail = Boolean((log.fullTranscript && log.fullTranscript !== log.note) || (log.note && log.note.length > 50));
+                                const durChip = log.callDurationSec > 0 ? ` · ${esc(formatCallDuration(log.callDurationSec))}` : '';
+                                return `<tr>
+                                <td><strong>${esc(fmtDateIN(log.date))}</strong>${log.time ? ` <span style="color:#64748b;">${esc(log.time)}</span>` : ''}</td>
+                                <td><span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(log.type || 'Call')}${durChip}</span></td>
+                                <td style="font-weight:700;">${esc(log.outcome || '-')}</td>
+                                <td class="fu-log-note">
+                                  <button type="button" class="fu-log-note-btn" data-view-fu-recording="${esc(log.id)}" title="क्लिक करके पूरी लंबी बातचीत देखें">
+                                    <span class="fu-log-summary-txt">${esc(log.note || '-')}</span>
+                                    ${hasLongDetail ? '<span class="fu-rec-chip">📄 पूरी बात</span>' : ''}
+                                  </button>
+                                </td>
+                                <td class="pg-center">
+                                  <button type="button" class="pg-act-btn" data-edit-followup="${esc(log.id)}" title="एडिट करें">✎</button>
+                                  <button type="button" class="pg-act-btn" data-del-followup="${esc(log.id)}" title="हटाएं" style="color:#dc2626;">🗑</button>
+                                </td>
+                              </tr>`;
+                              }).join('')}
+                            </tbody>
+                          </table>`
+            : '<p class="muted-note" style="margin:6px 0;padding:4px 8px;">इस मेंबर का अभी तक कोई फॉलोअप कॉल दर्ज नहीं हुआ है। ऊपर फॉर्म से पहला फॉलोअप जोड़ें।</p>'}
                     </div>
+                  </div>
+
+                  <div class="fu-last-resp-panel">
+                    <div class="fu-last-resp-badge-title">अंतिम जवाब</div>
+                    <div id="fuLastResponseBox" class="fu-last-resp-body">${latestLogHtml}</div>
                   </div>
                 </div>
               </div>
