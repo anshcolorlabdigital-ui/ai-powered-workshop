@@ -3836,18 +3836,28 @@
     };
   }
 
-  const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223j';
+  const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223k';
+  const DEFAULT_DASH_SIDE_BANNER_SRC = 'ai-power-banner.jpg?v=20261223k';
 
   function applyDashboardBannerFromSettings() {
     const s = (db && db.settings) || {};
-    const customSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
-    const src = customSrc || DEFAULT_DASH_BANNER_SRC;
-    const isFramed = s.dashboardBannerStyle === 'framed';
+    const customMainSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
+    const customSideSrc = typeof s.dashboardSideBannerDataUrl === 'string' ? s.dashboardSideBannerDataUrl.trim() : '';
+    const mainSrc = customMainSrc || DEFAULT_DASH_BANNER_SRC;
+    const sideSrc = customSideSrc || DEFAULT_DASH_SIDE_BANNER_SRC;
+    const isSingle = s.dashboardBannerStyle === 'single';
     const card = $('dashBannerCard');
     const imgEl = $('dashBannerImg');
-    if (card) card.classList.toggle('is-full-banner', !isFramed);
+    const sideImgEl = $('dashSideBannerImg');
+    if (card) card.classList.toggle('is-single-banner', isSingle);
+    if (sideImgEl) {
+      if (sideImgEl.getAttribute('src') !== sideSrc) sideImgEl.src = sideSrc;
+      sideImgEl.onerror = () => {
+        if (sideImgEl.getAttribute('src') !== DEFAULT_DASH_SIDE_BANNER_SRC) sideImgEl.src = DEFAULT_DASH_SIDE_BANNER_SRC;
+      };
+    }
     if (imgEl) {
-      if (imgEl.getAttribute('src') !== src) imgEl.src = src;
+      if (imgEl.getAttribute('src') !== mainSrc) imgEl.src = mainSrc;
       imgEl.onerror = () => {
         if (imgEl.getAttribute('src') !== DEFAULT_DASH_BANNER_SRC) imgEl.src = DEFAULT_DASH_BANNER_SRC;
       };
@@ -3857,43 +3867,6 @@
       const canEditBanner = !!(session && isAdminOrSuper(session.role) && hasPermission('view_backup'));
       editBtn.classList.toggle('hidden', !canEditBanner);
     }
-  }
-
-  function compressImageToBannerDataUrl(file) {
-    return new Promise((resolve, reject) => {
-      if (!file) return reject(new Error('No file'));
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('फ़ाइल पढ़ने में त्रुटि।'));
-      reader.onload = () => {
-        const rawUrl = String(reader.result || '');
-        const img = new Image();
-        img.onerror = () => resolve(rawUrl);
-        img.onload = () => {
-          try {
-            const maxW = 1800;
-            const scale = img.width > maxW ? maxW / img.width : 1;
-            const w = Math.max(1, Math.round(img.width * scale));
-            const h = Math.max(1, Math.round(img.height * scale));
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-            if (!ctx) return resolve(rawUrl);
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-            let out = canvas.toDataURL('image/jpeg', 0.85);
-            if (out.length > 480000) out = canvas.toDataURL('image/jpeg', 0.72);
-            if (out.length > 720000) out = canvas.toDataURL('image/jpeg', 0.58);
-            resolve(out);
-          } catch (err) {
-            resolve(rawUrl);
-          }
-        };
-        img.src = rawUrl;
-      };
-      reader.readAsDataURL(file);
-    });
   }
 
   function syncDashCarouselVisibility() {
@@ -14514,15 +14487,19 @@
     if ($('setCompanyTagline')) $('setCompanyTagline').value = s.companyTagline || 'अब घंटों का काम होगा सिर्फ ONE CLICK में!';
     if ($('setEmailScriptUrl')) $('setEmailScriptUrl').value = s.emailScriptUrl || '';
     if ($('setSendWelcomeEmail')) $('setSendWelcomeEmail').checked = !!s.sendWelcomeEmail;
-    const customSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
-    const styleVal = s.dashboardBannerStyle === 'framed' ? 'framed' : 'full';
+    const customMainSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
+    const customSideSrc = typeof s.dashboardSideBannerDataUrl === 'string' ? s.dashboardSideBannerDataUrl.trim() : '';
+    const styleVal = s.dashboardBannerStyle === 'single' ? 'single' : 'two_panel';
     if ($('setDashBannerStyle')) $('setDashBannerStyle').value = styleVal;
-    if ($('setDashBannerPreview')) $('setDashBannerPreview').src = customSrc || DEFAULT_DASH_BANNER_SRC;
+    if ($('setDashBannerPreview')) $('setDashBannerPreview').src = customMainSrc || DEFAULT_DASH_BANNER_SRC;
+    if ($('setDashSideBannerPreview')) $('setDashSideBannerPreview').src = customSideSrc || DEFAULT_DASH_SIDE_BANNER_SRC;
     if ($('setDashBannerFile')) $('setDashBannerFile').value = '';
+    if ($('setDashSideBannerFile')) $('setDashSideBannerFile').value = '';
     if ($('setDashBannerStatusNote')) {
-      $('setDashBannerStatusNote').textContent = customSrc
-        ? '✔ कस्टम बैनर सेव है (डिफ़ॉल्ट वापस लाने के लिए रीसेट बटन दबाएं)'
-        : 'वर्तमान: डिफ़ॉल्ट बैनर (banner.jpg)';
+      const customCount = (customMainSrc ? 1 : 0) + (customSideSrc ? 1 : 0);
+      $('setDashBannerStatusNote').textContent = customCount
+        ? `✔ कस्टम बैनर सेव है (${customCount} अपलोड) — डिफ़ॉल्ट वापस लाने के लिए रीसेट दबाएं`
+        : 'वर्तमान: डिफ़ॉल्ट बैनर (AI POWER ALBUM + ESSY & FAST)';
     }
   }
 
@@ -17037,7 +17014,7 @@
         companyTagline: $('setCompanyTagline')?.value.trim() || '',
         emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
         sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked,
-        dashboardBannerStyle: $('setDashBannerStyle')?.value === 'framed' ? 'framed' : 'full'
+        dashboardBannerStyle: $('setDashBannerStyle')?.value === 'single' ? 'single' : 'two_panel'
       });
       saveDB();
       applyDashboardBannerFromSettings();
@@ -17055,38 +17032,49 @@
       }, 80);
     });
 
-    $('setDashBannerFile')?.addEventListener('change', async e => {
-      const file = e.target.files && e.target.files[0];
+    const handleBannerFileChange = async (file, settingKey, maxDim, okMsg) => {
       if (!file) return;
       try {
-        const dataUrl = await compressImageToBannerDataUrl(file);
-        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: dataUrl });
+        const res = await compressImageToDataUrl(file, maxDim, 0.84);
+        const dataUrl = (res && res.dataUrl) || '';
+        if (!dataUrl) throw new Error('खाली इमेज डेटा');
+        db.settings = Object.assign({}, db.settings || {}, { [settingKey]: dataUrl });
         saveDB();
         applyDashboardBannerFromSettings();
         renderCompanyProfileTab();
         flashScreen('save');
-        showToast('✔ नया डैशबोर्ड बैनर अपलोड व सेव हो गया!');
+        showToast(okMsg);
       } catch (err) {
         showToast('❌ बैनर इमेज लोड नहीं हो सकी: ' + (err && err.message ? err.message : 'अज्ञात त्रुटि'));
       }
+    };
+
+    $('setDashBannerFile')?.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      handleBannerFileChange(file, 'dashboardBannerDataUrl', 1600, '✔ मुख्य डैशबोर्ड बैनर अपलोड व सेव हो गया!');
+    });
+
+    $('setDashSideBannerFile')?.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      handleBannerFileChange(file, 'dashboardSideBannerDataUrl', 1100, '✔ साइड AI POWER बैनर अपलोड व सेव हो गया!');
     });
 
     $('setDashBannerStyle')?.addEventListener('change', () => {
-      const styleVal = $('setDashBannerStyle')?.value === 'framed' ? 'framed' : 'full';
+      const styleVal = $('setDashBannerStyle')?.value === 'single' ? 'single' : 'two_panel';
       db.settings = Object.assign({}, db.settings || {}, { dashboardBannerStyle: styleVal });
       saveDB();
       applyDashboardBannerFromSettings();
-      showToast(styleVal === 'full' ? '✔ फुल चौड़ाई बैनर स्टाइल लागू हो गया।' : '✔ साइड 3D लोगो फ्रेम्ड स्टाइल लागू हो गया।');
+      showToast(styleVal === 'single' ? '✔ केवल मुख्य बैनर (Full Width) स्टाइल लागू हो गया।' : '✔ दोनों बैनर (साइड AI POWER + मुख्य बैनर) स्टाइल लागू हो गया।');
     });
 
     $('resetDashBannerBtn')?.addEventListener('click', () => {
-      askConfirm('क्या आप कस्टम बैनर हटाकर डिफ़ॉल्ट डैशबोर्ड बैनर (banner.jpg) वापस सेट करना चाहते हैं?', () => {
-        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: '' });
+      askConfirm('क्या आप कस्टम बैनर हटाकर डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट करना चाहते हैं?', () => {
+        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: '', dashboardSideBannerDataUrl: '' });
         saveDB();
         applyDashboardBannerFromSettings();
         renderCompanyProfileTab();
         flashScreen('save');
-        showToast('✔ डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट हो गया।');
+        showToast('✔ डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट हो गए।');
       });
     });
 

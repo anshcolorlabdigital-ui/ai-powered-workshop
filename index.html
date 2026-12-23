@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223j" />
+  <link rel="stylesheet" href="styles.css?v=20261223k" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -200,28 +200,19 @@
 
       <!-- ==================== 1. DASHBOARD ==================== -->
       <section id="view-dashboard" class="view-section active">
-        <!-- Uploaded Promotional Banner with Optional Side Brand Panels & Admin Quick-Change -->
-        <div id="dashBannerCard" class="dashboard-banner-card is-full-banner">
+        <!-- Dashboard Promotional Banners (Side AI POWER ALBUM + Main ESSY & FAST) -->
+        <div id="dashBannerCard" class="dashboard-banner-card">
           <button id="dashBannerEditQuickBtn" class="dash-banner-edit-btn hidden" type="button"
             title="कंपनी प्रोफाइल से डैशबोर्ड बैनर बदलें">🖼️ बैनर बदलें</button>
-          <div class="banner-side-stage">
-            <div class="ansh-logo-orbit" title="अंश कलर लैब, बिलासपुर">
-              <img src="ansh-logo.png" alt="अंश कलर लैब 3D लोगो" class="ansh-logo-3d" />
-            </div>
+          <div class="banner-side-stage" id="dashSideBannerStage">
+            <img id="dashSideBannerImg" src="ai-power-banner.jpg?v=20261223k"
+              alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio"
+              class="dash-side-banner-img" />
           </div>
 
-          <img id="dashBannerImg" src="banner.jpg?v=20261223j"
-            alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio, Ansh Color Lab Bilaspur"
+          <img id="dashBannerImg" src="banner.jpg?v=20261223k"
+            alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — ESSY &amp; FAST Special Offer"
             class="dashboard-banner-img" />
-
-          <div class="banner-side-stage ansh-brand-stage">
-            <div class="ansh-title-tilted">
-              <div class="ansh-kicker">★ POWERED BY ★</div>
-              <div class="ansh-title-main">अंश कलर लैब</div>
-              <div class="ansh-city-glow">बिलासपुर</div>
-              <div class="ansh-sub-pill">अनय राजपूत · 9111999801</div>
-            </div>
-          </div>
         </div>
 
         <!-- Auto-Sliding Showcase: खास विशेषताएँ + सॉफ्टवेयर के फायदे + सॉफ्टवेयर लॉन्चिंग व वर्कशॉप ऑफर -->
@@ -2299,28 +2290,46 @@
 
               <div class="credentials-create-box mt-12" id="companyBannerSettingsBox"
                 style="background:#eff6ff;border-color:#93c5fd;">
-                <div class="cred-box-title">🖼️ डैशबोर्ड बैनर इमेज व डिस्प्ले सेटिंग्स (Dashboard Banner)</div>
-                <div class="company-banner-preview-wrap">
-                  <img id="setDashBannerPreview" src="banner.jpg?v=20261223j" alt="डैशबोर्ड बैनर प्रीव्यू"
-                    class="company-banner-preview-img" />
+                <div class="cred-box-title">🖼️ डैशबोर्ड बैनर इमेज व डिस्प्ले सेटिंग्स (Dashboard Banners)</div>
+                <div class="form-row-2 mt-6">
+                  <div>
+                    <div class="muted-note" style="font-weight:700;margin-bottom:4px;">बाईं ओर (लोगो स्थान — AI POWER
+                      ALBUM बैनर)</div>
+                    <div class="company-banner-preview-wrap">
+                      <img id="setDashSideBannerPreview" src="ai-power-banner.jpg?v=20261223k"
+                        alt="साइड बैनर प्रीव्यू" class="company-banner-preview-img" style="max-height:140px;" />
+                    </div>
+                  </div>
+                  <div>
+                    <div class="muted-note" style="font-weight:700;margin-bottom:4px;">मुख्य चौड़ा बैनर (ESSY &amp;
+                      FAST बैनर)</div>
+                    <div class="company-banner-preview-wrap">
+                      <img id="setDashBannerPreview" src="banner.jpg?v=20261223k" alt="मुख्य डैशबोर्ड बैनर प्रीव्यू"
+                        class="company-banner-preview-img" style="max-height:140px;" />
+                    </div>
+                  </div>
                 </div>
-                <div class="form-row-2 mt-8" style="align-items:end;">
+                <div class="form-row-3 mt-8" style="align-items:end;">
                   <div class="form-group" style="margin-bottom:0;">
-                    <label for="setDashBannerFile">नया बैनर अपलोड करें (JPG / PNG — स्वतः ऑप्टिमाइज़ होगा)</label>
+                    <label for="setDashSideBannerFile">साइड AI POWER बैनर बदलें</label>
+                    <input id="setDashSideBannerFile" type="file" accept="image/*" />
+                  </div>
+                  <div class="form-group" style="margin-bottom:0;">
+                    <label for="setDashBannerFile">मुख्य बैनर बदलें (JPG / PNG)</label>
                     <input id="setDashBannerFile" type="file" accept="image/*" />
                   </div>
                   <div class="form-group" style="margin-bottom:0;">
-                    <label for="setDashBannerStyle">डैशबोर्ड बैनर डिस्प्ले स्टाइल</label>
+                    <label for="setDashBannerStyle">बैनर डिस्प्ले स्टाइल</label>
                     <select id="setDashBannerStyle">
-                      <option value="full">फुल चौड़ाई बैनर (Full Width — अनुशंसित)</option>
-                      <option value="framed">साइड 3D लोगो व ब्रांड कार्ड सहित (Framed)</option>
+                      <option value="two_panel">साइड AI POWER बैनर + मुख्य बैनर (दोनों साथ)</option>
+                      <option value="single">केवल मुख्य बैनर (Full Width — साइड बिना)</option>
                     </select>
                   </div>
                 </div>
                 <div class="table-actions mt-8" style="align-items:center;">
                   <button id="resetDashBannerBtn" type="button" class="btn btn-sm btn-outline-dark">🔄 डिफ़ॉल्ट बैनर
                     वापस लाएं</button>
-                  <span id="setDashBannerStatusNote" class="muted-note">वर्तमान: डिफ़ॉल्ट बैनर (banner.jpg)</span>
+                  <span id="setDashBannerStatusNote" class="muted-note">वर्तमान: डिफ़ॉल्ट बैनर</span>
                 </div>
               </div>
 
@@ -2988,7 +2997,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223j"></script>
+  <script src="portal.js?v=20261223k"></script>
 </body>
 
 </html>
