@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223k" />
+  <link rel="stylesheet" href="styles.css?v=20261223l" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -205,12 +205,12 @@
           <button id="dashBannerEditQuickBtn" class="dash-banner-edit-btn hidden" type="button"
             title="कंपनी प्रोफाइल से डैशबोर्ड बैनर बदलें">🖼️ बैनर बदलें</button>
           <div class="banner-side-stage" id="dashSideBannerStage">
-            <img id="dashSideBannerImg" src="ai-power-banner.jpg?v=20261223k"
+            <img id="dashSideBannerImg" src="ai-power-banner.jpg?v=20261223l"
               alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio"
               class="dash-side-banner-img" />
           </div>
 
-          <img id="dashBannerImg" src="banner.jpg?v=20261223k"
+          <img id="dashBannerImg" src="banner.jpg?v=20261223l"
             alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — ESSY &amp; FAST Special Offer"
             class="dashboard-banner-img" />
         </div>
@@ -301,6 +301,18 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <!-- Event Registration Banner Below Special Offer -->
+        <div id="dashEventBannerCard" class="dash-event-banner-card mt-16">
+          <button id="dashEventBannerEditQuickBtn" class="dash-banner-edit-btn hidden" type="button"
+            title="कंपनी प्रोफाइल से यह इवेंट बैनर बदलें या बंद करें">🖼️ बैनर बदलें</button>
+          <button id="dashEventBannerClickBtn" class="dash-event-banner-link" data-jump="registration" type="button"
+            title="प्रवेश निशुल्क रजिस्ट्रेशन करने के लिए क्लिक करें">
+            <img id="dashEventBannerImg" src="workshop-event-banner.jpg?v=20261223l"
+              alt="रविवार 27-12-2026 · 11:00 AM - 03:00 PM · JOHAL PALACE, रायगढ़ — प्रवेश निशुल्क रजिस्ट्रेशन करें"
+              class="dash-event-banner-img" />
+          </button>
         </div>
 
         <!-- Admin Panel Dashboard Compact Round Counter Circles -->
@@ -2296,7 +2308,7 @@
                     <div class="muted-note" style="font-weight:700;margin-bottom:4px;">बाईं ओर (लोगो स्थान — AI POWER
                       ALBUM बैनर)</div>
                     <div class="company-banner-preview-wrap">
-                      <img id="setDashSideBannerPreview" src="ai-power-banner.jpg?v=20261223k"
+                      <img id="setDashSideBannerPreview" src="ai-power-banner.jpg?v=20261223l"
                         alt="साइड बैनर प्रीव्यू" class="company-banner-preview-img" style="max-height:140px;" />
                     </div>
                   </div>
@@ -2304,7 +2316,7 @@
                     <div class="muted-note" style="font-weight:700;margin-bottom:4px;">मुख्य चौड़ा बैनर (ESSY &amp;
                       FAST बैनर)</div>
                     <div class="company-banner-preview-wrap">
-                      <img id="setDashBannerPreview" src="banner.jpg?v=20261223k" alt="मुख्य डैशबोर्ड बैनर प्रीव्यू"
+                      <img id="setDashBannerPreview" src="banner.jpg?v=20261223l" alt="मुख्य डैशबोर्ड बैनर प्रीव्यू"
                         class="company-banner-preview-img" style="max-height:140px;" />
                     </div>
                   </div>
@@ -2324,6 +2336,22 @@
                       <option value="two_panel">साइड AI POWER बैनर + मुख्य बैनर (दोनों साथ)</option>
                       <option value="single">केवल मुख्य बैनर (Full Width — साइड बिना)</option>
                     </select>
+                  </div>
+                </div>
+                <div class="mt-10" style="padding-top:10px;border-top:1px dashed #93c5fd;">
+                  <div class="form-group checkbox-inline" style="margin-bottom:6px;">
+                    <input id="setDashEventBannerEnabled" type="checkbox" checked />
+                    <label for="setDashEventBannerEnabled"><strong>स्पेशल ऑफर के नीचे वर्कशॉप इवेंट बैनर दिखाएं (ON / OFF)</strong></label>
+                  </div>
+                  <div class="form-row-2" style="align-items:center;">
+                    <div class="company-banner-preview-wrap">
+                      <img id="setDashEventBannerPreview" src="workshop-event-banner.jpg?v=20261223l"
+                        alt="स्पेशल ऑफर के नीचे इवेंट बैनर प्रीव्यू" class="company-banner-preview-img" style="max-height:130px;" />
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                      <label for="setDashEventBannerFile">नीचे वाला इवेंट बैनर बदलें (JPG / PNG)</label>
+                      <input id="setDashEventBannerFile" type="file" accept="image/*" />
+                    </div>
                   </div>
                 </div>
                 <div class="table-actions mt-8" style="align-items:center;">
@@ -2997,7 +3025,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223k"></script>
+  <script src="portal.js?v=20261223l"></script>
 </body>
 
 </html>

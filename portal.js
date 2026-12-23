@@ -3836,37 +3836,40 @@
     };
   }
 
-  const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223k';
-  const DEFAULT_DASH_SIDE_BANNER_SRC = 'ai-power-banner.jpg?v=20261223k';
+  const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223l';
+  const DEFAULT_DASH_SIDE_BANNER_SRC = 'ai-power-banner.jpg?v=20261223l';
+  const DEFAULT_DASH_EVENT_BANNER_SRC = 'workshop-event-banner.jpg?v=20261223l';
+
+  function setBannerImageWithFallback(imgEl, src, fallbackSrc) {
+    if (!imgEl) return;
+    if (imgEl.getAttribute('src') !== src) imgEl.src = src;
+    imgEl.onerror = () => {
+      if (imgEl.getAttribute('src') !== fallbackSrc) imgEl.src = fallbackSrc;
+    };
+  }
 
   function applyDashboardBannerFromSettings() {
     const s = (db && db.settings) || {};
     const customMainSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
     const customSideSrc = typeof s.dashboardSideBannerDataUrl === 'string' ? s.dashboardSideBannerDataUrl.trim() : '';
+    const customEventSrc = typeof s.dashboardEventBannerDataUrl === 'string' ? s.dashboardEventBannerDataUrl.trim() : '';
     const mainSrc = customMainSrc || DEFAULT_DASH_BANNER_SRC;
     const sideSrc = customSideSrc || DEFAULT_DASH_SIDE_BANNER_SRC;
+    const eventSrc = customEventSrc || DEFAULT_DASH_EVENT_BANNER_SRC;
     const isSingle = s.dashboardBannerStyle === 'single';
     const card = $('dashBannerCard');
-    const imgEl = $('dashBannerImg');
-    const sideImgEl = $('dashSideBannerImg');
     if (card) card.classList.toggle('is-single-banner', isSingle);
-    if (sideImgEl) {
-      if (sideImgEl.getAttribute('src') !== sideSrc) sideImgEl.src = sideSrc;
-      sideImgEl.onerror = () => {
-        if (sideImgEl.getAttribute('src') !== DEFAULT_DASH_SIDE_BANNER_SRC) sideImgEl.src = DEFAULT_DASH_SIDE_BANNER_SRC;
-      };
-    }
-    if (imgEl) {
-      if (imgEl.getAttribute('src') !== mainSrc) imgEl.src = mainSrc;
-      imgEl.onerror = () => {
-        if (imgEl.getAttribute('src') !== DEFAULT_DASH_BANNER_SRC) imgEl.src = DEFAULT_DASH_BANNER_SRC;
-      };
-    }
-    const editBtn = $('dashBannerEditQuickBtn');
-    if (editBtn) {
-      const canEditBanner = !!(session && isAdminOrSuper(session.role) && hasPermission('view_backup'));
-      editBtn.classList.toggle('hidden', !canEditBanner);
-    }
+    setBannerImageWithFallback($('dashSideBannerImg'), sideSrc, DEFAULT_DASH_SIDE_BANNER_SRC);
+    setBannerImageWithFallback($('dashBannerImg'), mainSrc, DEFAULT_DASH_BANNER_SRC);
+
+    const eventCard = $('dashEventBannerCard');
+    const eventEnabled = s.dashboardEventBannerEnabled !== false;
+    if (eventCard) eventCard.classList.toggle('hidden', !eventEnabled);
+    setBannerImageWithFallback($('dashEventBannerImg'), eventSrc, DEFAULT_DASH_EVENT_BANNER_SRC);
+
+    const canEditBanner = !!(session && isAdminOrSuper(session.role) && hasPermission('view_backup'));
+    $('dashBannerEditQuickBtn')?.classList.toggle('hidden', !canEditBanner);
+    $('dashEventBannerEditQuickBtn')?.classList.toggle('hidden', !canEditBanner);
   }
 
   function syncDashCarouselVisibility() {
@@ -14489,17 +14492,21 @@
     if ($('setSendWelcomeEmail')) $('setSendWelcomeEmail').checked = !!s.sendWelcomeEmail;
     const customMainSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
     const customSideSrc = typeof s.dashboardSideBannerDataUrl === 'string' ? s.dashboardSideBannerDataUrl.trim() : '';
+    const customEventSrc = typeof s.dashboardEventBannerDataUrl === 'string' ? s.dashboardEventBannerDataUrl.trim() : '';
     const styleVal = s.dashboardBannerStyle === 'single' ? 'single' : 'two_panel';
     if ($('setDashBannerStyle')) $('setDashBannerStyle').value = styleVal;
     if ($('setDashBannerPreview')) $('setDashBannerPreview').src = customMainSrc || DEFAULT_DASH_BANNER_SRC;
     if ($('setDashSideBannerPreview')) $('setDashSideBannerPreview').src = customSideSrc || DEFAULT_DASH_SIDE_BANNER_SRC;
+    if ($('setDashEventBannerPreview')) $('setDashEventBannerPreview').src = customEventSrc || DEFAULT_DASH_EVENT_BANNER_SRC;
+    if ($('setDashEventBannerEnabled')) $('setDashEventBannerEnabled').checked = s.dashboardEventBannerEnabled !== false;
     if ($('setDashBannerFile')) $('setDashBannerFile').value = '';
     if ($('setDashSideBannerFile')) $('setDashSideBannerFile').value = '';
+    if ($('setDashEventBannerFile')) $('setDashEventBannerFile').value = '';
     if ($('setDashBannerStatusNote')) {
-      const customCount = (customMainSrc ? 1 : 0) + (customSideSrc ? 1 : 0);
+      const customCount = (customMainSrc ? 1 : 0) + (customSideSrc ? 1 : 0) + (customEventSrc ? 1 : 0);
       $('setDashBannerStatusNote').textContent = customCount
         ? `✔ कस्टम बैनर सेव है (${customCount} अपलोड) — डिफ़ॉल्ट वापस लाने के लिए रीसेट दबाएं`
-        : 'वर्तमान: डिफ़ॉल्ट बैनर (AI POWER ALBUM + ESSY & FAST)';
+        : 'वर्तमान: डिफ़ॉल्ट बैनर (AI POWER ALBUM + ESSY & FAST + इवेंट बैनर)';
     }
   }
 
@@ -17014,7 +17021,8 @@
         companyTagline: $('setCompanyTagline')?.value.trim() || '',
         emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
         sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked,
-        dashboardBannerStyle: $('setDashBannerStyle')?.value === 'single' ? 'single' : 'two_panel'
+        dashboardBannerStyle: $('setDashBannerStyle')?.value === 'single' ? 'single' : 'two_panel',
+        dashboardEventBannerEnabled: $('setDashEventBannerEnabled') ? !!$('setDashEventBannerEnabled').checked : true
       });
       saveDB();
       applyDashboardBannerFromSettings();
@@ -17024,13 +17032,16 @@
       showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
     });
 
-    $('dashBannerEditQuickBtn')?.addEventListener('click', () => {
+    const openCompanyBannerSettings = () => {
       activeBackupTab = 'profile';
       navigateTo('backup');
       setTimeout(() => {
         $('companyBannerSettingsBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 80);
-    });
+    };
+
+    $('dashBannerEditQuickBtn')?.addEventListener('click', openCompanyBannerSettings);
+    $('dashEventBannerEditQuickBtn')?.addEventListener('click', openCompanyBannerSettings);
 
     const handleBannerFileChange = async (file, settingKey, maxDim, okMsg) => {
       if (!file) return;
@@ -17059,6 +17070,19 @@
       handleBannerFileChange(file, 'dashboardSideBannerDataUrl', 1100, '✔ साइड AI POWER बैनर अपलोड व सेव हो गया!');
     });
 
+    $('setDashEventBannerFile')?.addEventListener('change', e => {
+      const file = e.target.files && e.target.files[0];
+      handleBannerFileChange(file, 'dashboardEventBannerDataUrl', 1400, '✔ स्पेशल ऑफर के नीचे वाला इवेंट बैनर अपलोड व सेव हो गया!');
+    });
+
+    $('setDashEventBannerEnabled')?.addEventListener('change', () => {
+      const on = !!$('setDashEventBannerEnabled')?.checked;
+      db.settings = Object.assign({}, db.settings || {}, { dashboardEventBannerEnabled: on });
+      saveDB();
+      applyDashboardBannerFromSettings();
+      showToast(on ? '✔ स्पेशल ऑफर के नीचे वाला इवेंट बैनर चालू किया गया।' : '✔ स्पेशल ऑफर के नीचे वाला इवेंट बैनर बंद (Hide) किया गया।');
+    });
+
     $('setDashBannerStyle')?.addEventListener('change', () => {
       const styleVal = $('setDashBannerStyle')?.value === 'single' ? 'single' : 'two_panel';
       db.settings = Object.assign({}, db.settings || {}, { dashboardBannerStyle: styleVal });
@@ -17068,8 +17092,13 @@
     });
 
     $('resetDashBannerBtn')?.addEventListener('click', () => {
-      askConfirm('क्या आप कस्टम बैनर हटाकर डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट करना चाहते हैं?', () => {
-        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: '', dashboardSideBannerDataUrl: '' });
+      askConfirm('क्या आप सभी कस्टम बैनर हटाकर डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट करना चाहते हैं?', () => {
+        db.settings = Object.assign({}, db.settings || {}, {
+          dashboardBannerDataUrl: '',
+          dashboardSideBannerDataUrl: '',
+          dashboardEventBannerDataUrl: '',
+          dashboardEventBannerEnabled: true
+        });
         saveDB();
         applyDashboardBannerFromSettings();
         renderCompanyProfileTab();
