@@ -3836,7 +3836,68 @@
     };
   }
 
+  const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223j';
+
+  function applyDashboardBannerFromSettings() {
+    const s = (db && db.settings) || {};
+    const customSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
+    const src = customSrc || DEFAULT_DASH_BANNER_SRC;
+    const isFramed = s.dashboardBannerStyle === 'framed';
+    const card = $('dashBannerCard');
+    const imgEl = $('dashBannerImg');
+    if (card) card.classList.toggle('is-full-banner', !isFramed);
+    if (imgEl) {
+      if (imgEl.getAttribute('src') !== src) imgEl.src = src;
+      imgEl.onerror = () => {
+        if (imgEl.getAttribute('src') !== DEFAULT_DASH_BANNER_SRC) imgEl.src = DEFAULT_DASH_BANNER_SRC;
+      };
+    }
+    const editBtn = $('dashBannerEditQuickBtn');
+    if (editBtn) {
+      const canEditBanner = !!(session && isAdminOrSuper(session.role) && hasPermission('view_backup'));
+      editBtn.classList.toggle('hidden', !canEditBanner);
+    }
+  }
+
+  function compressImageToBannerDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('No file'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('फ़ाइल पढ़ने में त्रुटि।'));
+      reader.onload = () => {
+        const rawUrl = String(reader.result || '');
+        const img = new Image();
+        img.onerror = () => resolve(rawUrl);
+        img.onload = () => {
+          try {
+            const maxW = 1800;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return resolve(rawUrl);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, w, h);
+            ctx.drawImage(img, 0, 0, w, h);
+            let out = canvas.toDataURL('image/jpeg', 0.85);
+            if (out.length > 480000) out = canvas.toDataURL('image/jpeg', 0.72);
+            if (out.length > 720000) out = canvas.toDataURL('image/jpeg', 0.58);
+            resolve(out);
+          } catch (err) {
+            resolve(rawUrl);
+          }
+        };
+        img.src = rawUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
   function syncDashCarouselVisibility() {
+    applyDashboardBannerFromSettings();
     const bannerCard = $('dashBannerCard');
     if (bannerCard) bannerCard.classList.toggle('hidden', !hasPermission('view_dash_banner'));
     const box = $('dashCarouselBox');
@@ -14453,6 +14514,16 @@
     if ($('setCompanyTagline')) $('setCompanyTagline').value = s.companyTagline || 'अब घंटों का काम होगा सिर्फ ONE CLICK में!';
     if ($('setEmailScriptUrl')) $('setEmailScriptUrl').value = s.emailScriptUrl || '';
     if ($('setSendWelcomeEmail')) $('setSendWelcomeEmail').checked = !!s.sendWelcomeEmail;
+    const customSrc = typeof s.dashboardBannerDataUrl === 'string' ? s.dashboardBannerDataUrl.trim() : '';
+    const styleVal = s.dashboardBannerStyle === 'framed' ? 'framed' : 'full';
+    if ($('setDashBannerStyle')) $('setDashBannerStyle').value = styleVal;
+    if ($('setDashBannerPreview')) $('setDashBannerPreview').src = customSrc || DEFAULT_DASH_BANNER_SRC;
+    if ($('setDashBannerFile')) $('setDashBannerFile').value = '';
+    if ($('setDashBannerStatusNote')) {
+      $('setDashBannerStatusNote').textContent = customSrc
+        ? '✔ कस्टम बैनर सेव है (डिफ़ॉल्ट वापस लाने के लिए रीसेट बटन दबाएं)'
+        : 'वर्तमान: डिफ़ॉल्ट बैनर (banner.jpg)';
+    }
   }
 
   function executeSelectiveDeletion() {
@@ -16965,12 +17036,58 @@
         companyAddress: $('setCompanyCityAddress')?.value.trim() || '',
         companyTagline: $('setCompanyTagline')?.value.trim() || '',
         emailScriptUrl: $('setEmailScriptUrl')?.value.trim() || '',
-        sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked
+        sendWelcomeEmail: !!$('setSendWelcomeEmail')?.checked,
+        dashboardBannerStyle: $('setDashBannerStyle')?.value === 'framed' ? 'framed' : 'full'
       });
       saveDB();
+      applyDashboardBannerFromSettings();
+      renderCompanyProfileTab();
       renderSoftwareView();
       flashScreen('save');
       showToast('✔ कंपनी प्रोफाइल व सेटिंग्स सफलतापूर्वक सेव हो गईं!');
+    });
+
+    $('dashBannerEditQuickBtn')?.addEventListener('click', () => {
+      activeBackupTab = 'profile';
+      navigateTo('backup');
+      setTimeout(() => {
+        $('companyBannerSettingsBox')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 80);
+    });
+
+    $('setDashBannerFile')?.addEventListener('change', async e => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImageToBannerDataUrl(file);
+        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: dataUrl });
+        saveDB();
+        applyDashboardBannerFromSettings();
+        renderCompanyProfileTab();
+        flashScreen('save');
+        showToast('✔ नया डैशबोर्ड बैनर अपलोड व सेव हो गया!');
+      } catch (err) {
+        showToast('❌ बैनर इमेज लोड नहीं हो सकी: ' + (err && err.message ? err.message : 'अज्ञात त्रुटि'));
+      }
+    });
+
+    $('setDashBannerStyle')?.addEventListener('change', () => {
+      const styleVal = $('setDashBannerStyle')?.value === 'framed' ? 'framed' : 'full';
+      db.settings = Object.assign({}, db.settings || {}, { dashboardBannerStyle: styleVal });
+      saveDB();
+      applyDashboardBannerFromSettings();
+      showToast(styleVal === 'full' ? '✔ फुल चौड़ाई बैनर स्टाइल लागू हो गया।' : '✔ साइड 3D लोगो फ्रेम्ड स्टाइल लागू हो गया।');
+    });
+
+    $('resetDashBannerBtn')?.addEventListener('click', () => {
+      askConfirm('क्या आप कस्टम बैनर हटाकर डिफ़ॉल्ट डैशबोर्ड बैनर (banner.jpg) वापस सेट करना चाहते हैं?', () => {
+        db.settings = Object.assign({}, db.settings || {}, { dashboardBannerDataUrl: '' });
+        saveDB();
+        applyDashboardBannerFromSettings();
+        renderCompanyProfileTab();
+        flashScreen('save');
+        showToast('✔ डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट हो गया।');
+      });
     });
 
     $('testBrevoEmailBtn')?.addEventListener('click', () => {

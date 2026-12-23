@@ -634,6 +634,7 @@ body {
 
 /* ==================== DASHBOARD BANNER & AUTO SLIDES ==================== */
 .dashboard-banner-card {
+  position: relative;
   display: grid;
   grid-template-columns: 205px 1fr 205px;
   align-items: center;
@@ -761,6 +762,64 @@ body {
   display: block;
   margin: 0 auto;
   border-radius: 8px;
+}
+
+.dashboard-banner-card.is-full-banner {
+  display: block;
+  padding: 6px;
+  background: #ffffff;
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
+.dashboard-banner-card.is-full-banner .banner-side-stage {
+  display: none;
+}
+
+.dashboard-banner-card.is-full-banner .dashboard-banner-img {
+  width: 100%;
+  max-height: 440px;
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.dash-banner-edit-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 4;
+  padding: 5px 11px;
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  transition: background 0.18s ease, transform 0.18s ease;
+}
+
+.dash-banner-edit-btn:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.company-banner-preview-wrap {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 6px;
+  text-align: center;
+}
+
+.company-banner-preview-img {
+  width: 100%;
+  max-height: 185px;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+  border-radius: 6px;
 }
 
 @media (max-width: 980px) {
