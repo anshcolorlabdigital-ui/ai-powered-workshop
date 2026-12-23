@@ -24,16 +24,9 @@
     'add-user': 'view_add_user',
     help: 'view_help',
     attendance: 'view_attendance',
-    'tx-sale': 'view_tx_sale',
-    'tx-received': 'view_tx_received',
-    'tx-expense': 'view_tx_expense',
-    'tx-staff': 'view_tx_staff',
     'm-category': 'view_m_category',
     'm-workshop': 'view_m_workshop',
-    'm-exphead': 'view_m_exphead',
     'm-price': 'view_m_price',
-    'm-dealer': 'view_m_dealer',
-    'm-developer': 'view_m_developer',
     'm-partner': 'view_m_partner',
     'm-staff': 'view_m_staff',
     'm-datasource': 'view_m_datasource',
@@ -44,11 +37,7 @@
     'm-permissions': 'view_m_permissions',
     'r-workshop': 'view_r_workshop',
     'r-followup': 'view_r_followup',
-    'r-staff': 'view_r_staff',
-    'r-financial': 'view_r_financial',
-    'r-ledger': 'view_r_ledger',
     'r-credentials': 'view_r_credentials',
-    user: 'view_user',
     backup: 'view_backup',
     login: 'public'
   };
@@ -61,10 +50,8 @@
     { id: 'add_user', icon: '➕', label: 'नए सदस्य जोड़ें' },
     { id: 'help', icon: '❓', label: 'सहायता / अनुरोध / सुझाव' },
     { id: 'attendance', icon: '📍', label: 'उपस्थिति (Attendance)' },
-    { id: 'transaction', icon: '💳', label: 'ट्रांज़ैक्शन' },
     { id: 'master', icon: '🛠️', label: 'मास्टर सेटअप' },
-    { id: 'report', icon: '📊', label: 'रिपोर्ट' },
-    { id: 'user_portal', icon: '👤', label: 'मेरा पोर्टल व डीलर' },
+    { id: 'report', icon: '📋', label: 'रजिस्ट्रेशन, फॉलोअप व पार्टी लिस्ट' },
     { id: 'backup', icon: '⚙️', label: 'बैकअप व सेटिंग्स' }
   ];
 
@@ -91,19 +78,11 @@
     // 7. उपस्थिति (Attendance)
     { group: 'attendance', key: 'view_attendance', label: 'उपस्थिति (Attendance) पेज देखें' },
     { group: 'attendance', key: 'att_bypass_location', label: 'बिना लोकेशन ट्रेस किए मोबाइल नं. से उपस्थिति (Attendance by Mobile Only)' },
-    // 8. ट्रांज़ैक्शन
-    { group: 'transaction', key: 'view_tx_sale', label: 'लेनदेन: सॉफ्टवेयर सेल (Sale)' },
-    { group: 'transaction', key: 'view_tx_received', label: 'लेनदेन: प्राप्त/भुगतान राशि (Money Received/Paid)' },
-    { group: 'transaction', key: 'view_tx_expense', label: 'लेनदेन: वर्कशॉप खर्च (Expense Entry)' },
-    { group: 'transaction', key: 'view_tx_staff', label: 'लेनदेन: स्टाफ सैलरी/पेमेंट (Staff Payment)' },
-    { group: 'transaction', key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
-    // 9. मास्टर सेटअप
+    // 8. मास्टर सेटअप
     { group: 'master', key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर' },
     { group: 'master', key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
-    { group: 'master', key: 'view_m_exphead', label: 'मास्टर: खर्च शीर्षक (Expense Head)' },
     { group: 'master', key: 'view_m_price', label: 'मास्टर: प्राइस व ऑफर मास्टर' },
-    { group: 'master', key: 'view_m_dealer', label: 'मास्टर: डीलर मास्टर' },
-    { group: 'master', key: 'view_m_developer', label: 'मास्टर: डेवलपर मास्टर' },
+    { group: 'master', key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
     { group: 'master', key: 'view_m_partner', label: 'मास्टर: मैनेजर मास्टर' },
     { group: 'master', key: 'view_m_staff', label: 'मास्टर: स्टाफ मास्टर' },
     { group: 'master', key: 'view_m_datasource', label: 'मास्टर: डेटा सोर्स मास्टर (Data Source Master)' },
@@ -112,22 +91,11 @@
     { group: 'master', key: 'view_m_whatsapp', label: 'मास्टर: WhatsApp टेक्स्ट व टेम्पलेट मास्टर' },
     { group: 'master', key: 'view_m_admin', label: 'मास्टर: यूज़र मास्टर (User Master)' },
     { group: 'master', key: 'view_m_permissions', label: 'मास्टर: यूज़र मैनेजमेंट (रोल परमिशन मैट्रिक्स)' },
-    // 10. रिपोर्ट
-    { group: 'report', key: 'view_r_workshop', label: 'रिपोर्ट: रजिस्ट्रेशन व सेल रिपोर्ट' },
-    { group: 'report', key: 'view_r_followup', label: 'रिपोर्ट: फॉलोअप व मेंबर एक्टिविटी (Member History)' },
-    { group: 'report', key: 'view_r_staff', label: 'रिपोर्ट: स्टाफ रिपोर्ट' },
-    { group: 'report', key: 'view_r_financial', label: 'रिपोर्ट: फाइनेंशियल पोजीशन व प्रमोटर शेयर' },
-    { group: 'report', key: 'view_r_ledger', label: 'रिपोर्ट: डीलर व प्रमोटर हिसाब' },
+    // 9. रजिस्ट्रेशन, फॉलोअप व पार्टी लिस्ट
+    { group: 'report', key: 'view_r_workshop', label: 'रजिस्ट्रेशन व सेल रिपोर्ट' },
+    { group: 'report', key: 'view_r_followup', label: 'फॉलोअप व मेंबर एक्टिविटी (Member History)' },
     { group: 'report', key: 'view_r_credentials', label: 'पार्टी लिस्ट (यूज़र ID व पासवर्ड)' },
-    // 11. मेरा पोर्टल व डीलर
-    { group: 'user_portal', key: 'view_user', label: 'मेरा पोर्टल (My Portal)' },
-    { group: 'user_portal', key: 'eu_view_pass', label: 'एंड यूज़र पोर्टल: ई-पास कार्ड देखें' },
-    { group: 'user_portal', key: 'eu_view_software', label: 'एंड यूज़र पोर्टल: पासवर्ड बदलें कार्ड देखें' },
-    { group: 'user_portal', key: 'eu_change_pin', label: 'एंड यूज़र पोर्टल: अपना PIN बदलें' },
-    { group: 'user_portal', key: 'dlr_view_sales', label: 'डीलर पोर्टल: अपनी सेल व कमीशन देखें' },
-    { group: 'user_portal', key: 'dlr_view_ledger', label: 'डीलर पोर्टल: लेनदेन खाता देखें' },
-    { group: 'user_portal', key: 'dlr_change_pass', label: 'डीलर पोर्टल: पासवर्ड बदलें' },
-    // 12. बैकअप व सेटिंग्स
+    // 10. बैकअप व सेटिंग्स
     { group: 'backup', key: 'view_backup', label: 'बैकअप व सिस्टम सेटिंग्स (Backup & Settings)' }
   ];
 
@@ -3422,7 +3390,7 @@
     if (loginScope === 'admin') return Object.assign({}, def.Admin);
     const out = {};
     PERMISSION_ROWS.forEach(r => {
-      out[r.key] = !!(def.Public && def.Public[r.key]) || r.key === 'view_user';
+      out[r.key] = !!(def.Public && def.Public[r.key]);
     });
     return out;
   }
@@ -3700,9 +3668,7 @@
   }
 
   const SIDEBAR_GROUP_META = {
-    transaction: { title: '💳 ट्रांज़ैक्शन', domId: 'group-transaction' },
-    master: { title: '⚙️ मास्टर सेटअप', domId: 'group-master' },
-    report: { title: '📊 रिपोर्ट', domId: 'group-report' }
+    master: { title: '⚙️ मास्टर सेटअप', domId: 'group-master' }
   };
 
   function getGroupPermittedItems(groupName) {
@@ -3796,17 +3762,16 @@
       { view: 'attendance', ico: '📍', label: 'उपस्थिति (Attendance)', cls: '' },
       { view: 'r-workshop', ico: '📋', label: 'रजिस्ट्रेशन व सेल रिपोर्ट', cls: 'top-nav-red' },
       { view: 'r-followup', ico: '📞', label: 'फॉलोअप', cls: 'top-nav-red' },
-      { view: 'r-credentials', ico: '🔑', label: 'पार्टी लिस्ट', cls: 'top-nav-red' },
-      { view: 'user', ico: '👤', label: 'मेरा यूज़र', cls: '' }
+      { view: 'r-credentials', ico: '🔑', label: 'पार्टी लिस्ट', cls: 'top-nav-red' }
     ].filter(it => hasPermission(VIEW_PERM_MAP[it.view]));
 
     const activeGroup = findGroupForView(currentView);
     const activeNavKey = (currentView === 'm-permissions' && activeUserMgmtTab === 'users') ? 'm-admin' : currentView;
     const flattenAllGroups = shouldFlattenTopNavGroups();
-    const FLAT_GROUP_ICONS = { transaction: '💳', master: '🛠️', report: '📊' };
+    const FLAT_GROUP_ICONS = { master: '🛠️' };
     let groupAreaHtml = '';
     if (flattenAllGroups) {
-      groupAreaHtml = ['transaction', 'master', 'report']
+      groupAreaHtml = ['master']
         .map(gName => {
           const ico = FLAT_GROUP_ICONS[gName] || '';
           return getGroupPermittedItems(gName)
@@ -3818,7 +3783,7 @@
         })
         .join('');
     } else {
-      groupAreaHtml = ['transaction', 'master', 'report']
+      groupAreaHtml = ['master']
         .filter(gName => getGroupPermittedItems(gName).length > 0)
         .map(gName => {
           const meta = SIDEBAR_GROUP_META[gName];
@@ -4019,35 +3984,14 @@
       case 'attendance':
         renderAttendanceView();
         break;
-      case 'tx-sale':
-        renderTxSaleView();
-        break;
-      case 'tx-received':
-        renderTxReceivedView();
-        break;
-      case 'tx-expense':
-        renderTxExpenseView();
-        break;
-      case 'tx-staff':
-        renderTxStaffView();
-        break;
       case 'm-category':
         renderAdminCategoryView();
         break;
       case 'm-workshop':
         renderAdminWorkshopsView();
         break;
-      case 'm-exphead':
-        renderAdminExpHeadView();
-        break;
       case 'm-price':
         renderAdminPricingView();
-        break;
-      case 'm-dealer':
-        renderAdminDealersView();
-        break;
-      case 'm-developer':
-        renderAdminDevelopersView();
         break;
       case 'm-partner':
         renderAdminPartnersView();
@@ -4086,20 +4030,8 @@
       case 'r-followup':
         renderFollowupReportView();
         break;
-      case 'r-staff':
-        renderStaffReportView();
-        break;
-      case 'r-financial':
-        renderFinancialReportView();
-        break;
-      case 'r-ledger':
-        renderLedgerReportView();
-        break;
       case 'r-credentials':
         renderCredentialsReportView();
-        break;
-      case 'user':
-        renderUserPortalView();
         break;
       case 'backup':
         renderBackupSettingsView();
@@ -4374,6 +4306,7 @@
   }
 
   function renderWorkshopStatsPillsHtml(wsId, booked, attStats, isAdminRole, stacked) {
+    if (!isAdminRole) return '';
     const canDrill = !!(isAdminRole && hasPermission(VIEW_PERM_MAP['r-workshop']));
     const mbStyle = stacked ? ' style="margin-bottom:4px;"' : '';
     const regPill = canDrill
@@ -4422,10 +4355,10 @@
           <div><strong>${esc(orgHindi(ws.organizerType))}</strong></div>
           <div>${esc(ws.organizerName)}</div>
           <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
-          <div class="sch-reg-stats">
+          ${isAdminRole ? `<div class="sch-reg-stats">
             ${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminRole, false)}
-            ${isAdminRole ? `<span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>` : ''}
-          </div>
+            <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
+          </div>` : ''}
         </div>
         <div>
           <button type="button" class="btn-register-pink" data-select-ws="${esc(ws.id)}" ${closed ? 'disabled' : ''}>
@@ -5033,7 +4966,7 @@
             </div>
             <div class="ws-strip-seats">
               ${isPast
-            ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
+            ? `${isAdminSess ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>` : ''}
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
             : `${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminSess, true)}
                    ${isAdminSess ? `<div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>` : ''}
@@ -14796,7 +14729,7 @@
       }
     });
     $('sidebarTopAuthBtn')?.addEventListener('click', () => {
-      navigateTo(session && (session.role === 'End User' || isDealerPartnerSession()) ? 'user' : 'login');
+      navigateTo('login');
     });
     const logoutHandler = () => {
       saveSession(null);
@@ -17357,7 +17290,7 @@
       if (eu) {
         saveSession({ role: 'End User', id: eu.id, userId: eu.userId || eu.mobile, mobile: eu.mobile, name: eu.name });
         applyThemeAndPermissions();
-        navigateTo(hasPermission('view_user') ? 'user' : getFirstAllowedView());
+        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
         showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
         return;
       }
