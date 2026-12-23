@@ -3104,6 +3104,7 @@
     return Object.assign(
       {
         mrp: 10000,
+        mrpEnabled: true,
         offer1Enabled: true,
         discountName: 'सॉफ्टवेयर लॉन्चिंग ऑफर',
         discountBadge: '(Limited Time)',
@@ -3221,6 +3222,7 @@
     const bonusChoice = opts.bonusChoice || 'none';
 
     const mrp = Number(p.mrp) || 0;
+    const mrpEnabled = p.mrpEnabled !== undefined ? !!p.mrpEnabled : true;
     const offer1Enabled = p.offer1Enabled !== undefined ? !!p.offer1Enabled : true;
     const discountName = (p.discountName || 'सामान्य डिस्काउंट').trim();
     const discountBadge = (p.discountBadge !== undefined ? p.discountBadge : '').trim();
@@ -3279,6 +3281,7 @@
 
     return {
       mrp,
+      mrpEnabled,
       offer1Enabled,
       discountName,
       discountBadge,
@@ -3854,8 +3857,9 @@
     const masterOn = hasPermission('view_dash_carousel');
     const allowFeat = masterOn && hasPermission('dash_slide_features');
     const allowBen = masterOn && hasPermission('dash_slide_benefits');
-    const allowMrp = masterOn && hasPermission('dash_slide_mrp');
-    const allowLaunch = masterOn && hasPermission('dash_slide_launching');
+    const mainCalc = getPricingCalc((getActiveItemsList()[0] || {}).pricing);
+    const allowMrp = masterOn && hasPermission('dash_slide_mrp') && mainCalc.mrpEnabled !== false;
+    const allowLaunch = masterOn && hasPermission('dash_slide_launching') && mainCalc.offer1Enabled !== false;
     const allowWsOffer = masterOn && hasPermission('dash_slide_ws_offer');
     return {
       0: allowFeat,
@@ -4113,11 +4117,11 @@
      ========================================================================== */
   function buildPricingHtml(calc, showHeading, forceShowAll) {
     const withTitle = showHeading !== false;
-    const showMrp = forceShowAll ? true : hasPermission('dash_slide_mrp');
+    const showMrp = (forceShowAll ? true : hasPermission('dash_slide_mrp')) && calc.mrpEnabled !== false;
     const showLaunchPerm = forceShowAll ? true : hasPermission('dash_slide_launching');
     const showLaunch = showLaunchPerm && calc.offer1Enabled !== false;
     const showWsOffer = forceShowAll ? true : hasPermission('dash_slide_ws_offer');
-    const showLeft = showMrp || showLaunchPerm;
+    const showLeft = showMrp || showLaunch;
     const bonusLines = [];
     if (calc.offerEarlyEnabled) {
       bonusLines.push(
@@ -4420,7 +4424,7 @@
           <div class="muted-note">संपर्क: ${esc(ws.contactNo)}</div>
           <div class="sch-reg-stats">
             ${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminRole, false)}
-            <span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>
+            ${isAdminRole ? `<span class="sch-seat-rem-pill">उपलब्ध सीटें: <strong>${rem}/${ws.capacity}</strong></span>` : ''}
           </div>
         </div>
         <div>
@@ -4633,7 +4637,7 @@
     const launchVal = Math.round(calc.afterDisc);
     const finalWsVal = Math.round(calc.offerEnabled ? calc.sheetNetWithOneBonus : calc.afterDisc);
     const totalSaving = Math.max(0, mrpVal - finalWsVal);
-    const showMrp = hasPermission('dash_slide_mrp');
+    const showMrp = hasPermission('dash_slide_mrp') && calc.mrpEnabled !== false;
     const showLaunch = hasPermission('dash_slide_launching') && calc.offer1Enabled !== false;
     const showWsOffer = hasPermission('dash_slide_ws_offer');
     if (!showMrp && !showLaunch && !showWsOffer) {
@@ -4814,8 +4818,15 @@
             : 'पूर्ण MRP लागू';
     }
     if ($('swPricingCard')) {
-      const anyPriceAllowed = hasPermission('dash_slide_mrp') || hasPermission('dash_slide_launching') || hasPermission('dash_slide_ws_offer');
-      $('swPricingCard').classList.toggle('hidden', !anyPriceAllowed);
+      const hasAnyVisiblePrice = getActiveItemsList().some(it => {
+        const c = getPricingCalc(getPricingSourceForWs('global', it.id));
+        return (
+          (hasPermission('dash_slide_mrp') && c.mrpEnabled !== false) ||
+          (hasPermission('dash_slide_launching') && c.offer1Enabled !== false) ||
+          hasPermission('dash_slide_ws_offer')
+        );
+      });
+      $('swPricingCard').classList.toggle('hidden', !hasAnyVisiblePrice);
     }
     if ($('swMainModulesCard')) {
       $('swMainModulesCard').classList.toggle('hidden', !(hasPermission('dash_slide_features') || hasPermission('dash_slide_benefits')));
@@ -4860,7 +4871,7 @@
                   <div style="font-weight:800;color:#113b94;">${esc(it.name)}</div>
                   ${it.code ? `<div class="muted-note">${esc(it.code)}</div>` : ''}
                   <div style="margin-top:6px;font-size:13px;">
-                    MRP: <strong>${fmtMoney(ic.mrp)}</strong><br>
+                    ${ic.mrpEnabled !== false ? `MRP: <strong>${fmtMoney(ic.mrp)}</strong><br>` : ''}
                     स्टैंडर्ड/लॉन्चिंग: <strong>${fmtMoney(ic.afterDisc)}</strong><br>
                     वर्कशॉप स्पेशल: <strong style="color:#15803d;">${fmtMoney(ic.offerEnabled ? ic.sheetNetWithOneBonus : ic.afterDisc)}</strong>
                     ${dlrInfo ? `<br>आपका डीलर रेट: <strong style="color:#b45309;">${fmtMoney(dlrInfo.price)}</strong>` : ''}
@@ -5018,14 +5029,14 @@
               <div><strong>${esc(ws.title)}</strong></div>
               <div class="muted-note">स्थान: ${esc(ws.venue)}</div>
               <div class="muted-note">आयोजक (${esc(orgHindi(ws.organizerType))}): <strong>${esc(ws.organizerName)}</strong> · संपर्क: ${esc(ws.contactNo)}</div>
-              ${wsCalc ? `<div style="margin-top:4px;"><span class="badge badge-green">💰 स्पेशल वर्कशॉप प्राइस: ${fmtMoney(wsCalc.sheetNetWithOneBonus)} (MRP ${fmtMoney(wsCalc.mrp)})</span></div>` : ''}
+              ${wsCalc ? `<div style="margin-top:4px;"><span class="badge badge-green">💰 स्पेशल वर्कशॉप प्राइस: ${fmtMoney(wsCalc.sheetNetWithOneBonus)}${wsCalc.mrpEnabled !== false ? ` (MRP ${fmtMoney(wsCalc.mrp)})` : ''}</span></div>` : ''}
             </div>
             <div class="ws-strip-seats">
               ${isPast
             ? `<div>कुल रजिस्ट्रेशन: <strong>${booked}</strong> · उपस्थित: <strong>${attendedCnt}</strong></div>
                    <div><span class="badge ${stMeta.badgeCls}">${esc(stMeta.label)}</span></div>`
             : `${renderWorkshopStatsPillsHtml(ws.id, booked, attStats, isAdminSess, true)}
-                   <div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>
+                   ${isAdminSess ? `<div>सीट उपलब्ध: <strong>${rem} / ${ws.capacity}</strong></div>` : ''}
                    <div class="muted-note">${isWsOpen(ws) ? (rem > 0 ? 'खुला (निःशुल्क)' : 'सीट फुल') : esc(stMeta.label)}</div>`
           }
             </div>
@@ -5648,7 +5659,7 @@
       <strong>${esc(modeHindi(ws))} — ${esc(ws.title)}</strong><br>
       दिनांक: ${esc(fmtDateIN(ws.date))} (${esc(getHindiDayName(ws.date))}) · समय: ${esc(ws.time)} (${esc(ws.duration || '-')})<br>
       स्थान: ${esc(ws.venue)}, ${esc(ws.city)}<br>
-      आयोजक (${esc(orgHindi(ws.organizerType))}): ${esc(ws.organizerName)} (${esc(ws.contactNo)}) · शेष सीटें: <strong>${rem}/${ws.capacity}</strong>
+      आयोजक (${esc(orgHindi(ws.organizerType))}): ${esc(ws.organizerName)} (${esc(ws.contactNo)})${canViewLiveWorkshopStats() ? ` · शेष सीटें: <strong>${rem}/${ws.capacity}</strong>` : ''}
     `;
   }
 
@@ -7520,10 +7531,11 @@
             <div class="ps-label-strong">📦 आइटम / मॉडल</div>
             <div class="ps-right-col">${esc(activeItem.name)}</div>
           </div>
+          ${calc.mrpEnabled !== false ? `
           <div class="ps-row">
             <div class="ps-label-strong">SOFTWARE MRP</div>
             <div class="ps-right-col">Rs. ${Math.round(calc.mrp)}/-</div>
-          </div>
+          </div>` : ''}
           ${calc.offer1Enabled ? `
           <div class="ps-row">
             <div class="ps-label-norm"><strong>ऑफर 1:</strong> ${esc(calc.discountName)} (${calc.discPct}%) ${calc.discountBadge ? `<span class="ps-tag-red">${esc(calc.discountBadge)}</span>` : ''}</div>
@@ -7531,7 +7543,7 @@
           </div>` : `
           <div class="ps-row">
             <div class="ps-label-norm"><strong>ऑफर 1:</strong> ${esc(calc.discountName)}</div>
-            <div class="ps-right-col muted-note">बंद (पूर्ण MRP लागू)</div>
+            <div class="ps-right-col muted-note">${calc.mrpEnabled !== false ? 'बंद (पूर्ण MRP लागू)' : 'बंद (स्टैंडर्ड कीमत लागू)'}</div>
           </div>`}
           <div class="ps-dash-line"></div>
           <div class="ps-row">
@@ -7595,7 +7607,7 @@
     if ($('purchPriceSummary')) {
       const o1Txt = calc.offer1Enabled ? `${esc(calc.discountName)} (${calc.discPct}%): ${fmtMoney(calc.afterDisc)}` : 'ऑफर 1 बंद';
       $('purchPriceSummary').innerHTML =
-        `MRP: ${fmtMoney(calc.mrp)} · ${o1Txt}` +
+        `${calc.mrpEnabled !== false ? `MRP: ${fmtMoney(calc.mrp)} · ` : ''}${o1Txt}` +
         (calc.extraAmt > 0 ? ` · ऑफर 2 (-${fmtMoney(calc.extraAmt)}): ${fmtMoney(calc.workshopFinal)}` : '') +
         (calc.chosenBonusAmt > 0 ? ` · ${esc(calc.chosenBonusLabel)} (-${fmtMoney(calc.chosenBonusAmt)})` : '') +
         ` · एंड यूज़र सुझाव मूल्य: <strong>${fmtMoney(calc.finalPrice)}</strong>`;
@@ -7679,7 +7691,7 @@
     if ($('dsPriceBreakdown')) {
       const o1Txt = calc.offer1Enabled ? `${esc(calc.discountName)} (${calc.discPct}%): ${fmtMoney(calc.afterDisc)}` : 'ऑफर 1 बंद';
       $('dsPriceBreakdown').innerHTML =
-        `MRP: ${fmtMoney(calc.mrp)} · ${o1Txt}` +
+        `${calc.mrpEnabled !== false ? `MRP: ${fmtMoney(calc.mrp)} · ` : ''}${o1Txt}` +
         (calc.extraAmt > 0 ? ` · ऑफर 2: -${fmtMoney(calc.extraAmt)}` : '') +
         (calc.chosenBonusAmt > 0 ? ` · बोनस: -${fmtMoney(calc.chosenBonusAmt)}` : '') +
         ` · एंड यूज़र देय मूल्य: <strong>${fmtMoney(calc.finalPrice)}</strong>`;
@@ -8496,6 +8508,9 @@
   }
 
   function syncOffer1BoxVisualState() {
+    const mrpOn = $('priceMrpEnabled') ? !!$('priceMrpEnabled').checked : true;
+    $('mrpTierBox')?.classList.toggle('is-disabled-box', !mrpOn);
+    $('mrpOffNotice')?.classList.toggle('hidden', mrpOn);
     const isOn = !!$('priceOffer1Enabled')?.checked;
     $('offer1TierBox')?.classList.toggle('is-disabled-box', !isOn);
     $('offer1OffNotice')?.classList.toggle('hidden', isOn);
@@ -8591,7 +8606,7 @@
           const totalSaved = Math.max(0, Math.round(calc.mrp - calc.sheetNetWithOneBonus));
           return `<tr>
                   <td><strong>${esc(ws ? ws.city + ' (' + fmtDateIN(ws.date) + ')' : wsId)}</strong><br><span class="muted-note">${esc(ws ? ws.title : '')}</span></td>
-                  <td><strong>${fmtMoney(calc.mrp)}</strong></td>
+                  <td><strong>${fmtMoney(calc.mrp)}</strong>${calc.mrpEnabled === false ? '<br><span class="badge badge-red">MRP बंद</span>' : ''}</td>
                   <td style="font-size:12px;line-height:1.45;">${lines.join('')}</td>
                   <td>
                     <span class="muted-note">कुल बचत: <strong>-${fmtMoney(totalSaved)}</strong></span><br>
@@ -8710,7 +8725,7 @@
       const isSel = it.id === selectedPricingItemId;
       return `<tr style="${isSel ? 'background:#eff6ff;' : ''}">
               <td><strong>${esc(it.name)}</strong>${it.code ? `<br><span class="muted-note">${esc(it.code)}</span>` : ''} ${it.enabled === false ? '<span class="badge badge-red">OFF</span>' : ''}</td>
-              <td>MRP: <strong>${fmtMoney(c.mrp)}</strong><br><span class="muted-note">${c.offer1Enabled ? `ऑफर 1: ${fmtMoney(c.afterDisc)}` : 'ऑफर 1 बंद'} · WS: ${fmtMoney(c.offerEnabled ? c.sheetNetWithOneBonus : c.afterDisc)}</span></td>
+              <td>${c.mrpEnabled !== false ? `MRP: <strong>${fmtMoney(c.mrp)}</strong>` : `<span class="badge badge-red">MRP बंद</span> <span class="muted-note">(बेस: ${fmtMoney(c.mrp)})</span>`}<br><span class="muted-note">${c.offer1Enabled ? `ऑफर 1: ${fmtMoney(c.afterDisc)}` : 'ऑफर 1 बंद'} · WS: ${fmtMoney(c.offerEnabled ? c.sheetNetWithOneBonus : c.afterDisc)}</span></td>
               <td><strong>${fmtMoney(it.dealerCommonPrice)}</strong>${spCnt ? `<br><span class="badge badge-amber">⭐ ${spCnt} स्पेशल डीलर</span>` : ''}</td>
               <td class="table-actions">
                 <button type="button" class="btn btn-sm ${isSel ? 'btn-primary' : 'btn-outline-blue'}" data-select-price-item="${esc(it.id)}">${isSel ? '✔ चयनित' : 'प्राइस खोलें'}</button>
@@ -8744,6 +8759,7 @@
     }
     $('priceTargetResetWrap')?.classList.toggle('hidden', !hasCustom);
 
+    if ($('priceMrpEnabled')) $('priceMrpEnabled').checked = p.mrpEnabled !== undefined ? !!p.mrpEnabled : true;
     if ($('priceMrp')) $('priceMrp').value = p.mrp;
     if ($('priceOffer1Enabled')) $('priceOffer1Enabled').checked = p.offer1Enabled !== undefined ? !!p.offer1Enabled : true;
     syncOffer1BoxVisualState();
@@ -8794,6 +8810,7 @@
     syncOffer1BoxVisualState();
     const draft = {
       mrp: Number($('priceMrp')?.value) || 0,
+      mrpEnabled: $('priceMrpEnabled') ? !!$('priceMrpEnabled').checked : true,
       offer1Enabled: $('priceOffer1Enabled') ? !!$('priceOffer1Enabled').checked : true,
       discountName: ($('priceDiscountName')?.value || 'सामान्य डिस्काउंट').trim(),
       discountBadge: ($('priceDiscountBadge')?.value || '').trim(),
@@ -12368,7 +12385,7 @@
             const eff = getEffectiveDealerPrice(it.id, d.id);
             return `<tr>
                   <td><strong>${esc(it.name)}</strong>${it.code ? `<br><span class="muted-note">${esc(it.code)}</span>` : ''}</td>
-                  <td>${fmtMoney(ic.mrp)}</td>
+                  <td>${ic.mrpEnabled !== false ? fmtMoney(ic.mrp) : '<span class="muted-note">बंद</span>'}</td>
                   <td>${fmtMoney(ic.afterDisc)}</td>
                   <td><strong style="font-size:15px;color:${eff.isCustom ? '#b45309' : '#15803d'};">${fmtMoney(eff.price)}</strong></td>
                   <td><span class="badge ${eff.isCustom ? 'badge-amber' : 'badge-green'}">${eff.isCustom ? '⭐ स्पेशल परफॉर्मेंस रेट' : 'कॉमन डीलर रेट'}</span>${eff.note && eff.isCustom ? `<div class="muted-note">${esc(eff.note)}</div>` : ''}</td>
@@ -15731,6 +15748,7 @@
     // Admin Pricing Form (Multi-Item + End User + Dealer)
     [
       'priceMrp',
+      'priceMrpEnabled',
       'priceOffer1Enabled',
       'priceDiscountName',
       'priceDiscountBadge',
@@ -15892,6 +15910,7 @@
       const targetWsId = ($('priceTargetWsId')?.value || selectedPricingWsId || 'global').trim();
       const newPricingObj = {
         mrp: Number($('priceMrp').value) || 0,
+        mrpEnabled: $('priceMrpEnabled') ? !!$('priceMrpEnabled').checked : true,
         offer1Enabled: $('priceOffer1Enabled') ? !!$('priceOffer1Enabled').checked : true,
         discountName: ($('priceDiscountName').value || 'सामान्य डिस्काउंट').trim(),
         discountBadge: ($('priceDiscountBadge')?.value || '').trim(),

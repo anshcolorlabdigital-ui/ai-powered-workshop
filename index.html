@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223f" />
+  <link rel="stylesheet" href="styles.css?v=20261223g" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -1351,9 +1351,19 @@
                     प्राइसिंग डिलीट करें (ग्लोबल पर लौटें)</button>
                 </div>
               </div>
-              <div class="form-group">
-                <label for="priceMrp"><strong>एंड यूज़र सॉफ्टवेयर MRP (₹) *</strong></label>
-                <input id="priceMrp" type="number" min="0" required />
+              <div class="offer-tier-box" id="mrpTierBox">
+                <div class="form-group checkbox-inline" style="margin-bottom:8px;">
+                  <input id="priceMrpEnabled" type="checkbox" checked />
+                  <label for="priceMrpEnabled"><strong>0. सॉफ्टवेयर MRP प्रदर्शित करें (ON / OFF)</strong></label>
+                </div>
+                <div id="mrpOffNotice" class="muted-note hidden"
+                  style="color:#b91c1c;font-weight:700;margin-bottom:6px;">
+                  ⚠️ MRP अभी बंद (OFF) है — ग्राहक पोर्टल, स्लाइड व कीमत कार्ड में MRP नहीं दिखेगा (ऑफर गणना के लिए बेस रेट सक्रिय रहेगा)।
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="priceMrp"><strong>एंड यूज़र सॉफ्टवेयर MRP / बेस रेट (₹) *</strong></label>
+                  <input id="priceMrp" type="number" min="0" required />
+                </div>
               </div>
 
               <div class="offer-tier-box" id="offer1TierBox">
@@ -3603,7 +3613,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223f"></script>
+  <script src="portal.js?v=20261223g"></script>
 </body>
 
 </html>
