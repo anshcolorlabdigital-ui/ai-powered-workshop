@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261223l" />
+  <link rel="stylesheet" href="styles.css?v=20261223m" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -145,6 +145,7 @@
         <div class="group-items" id="group-master">
           <button class="sub-side-btn" data-view="m-category" type="button">वर्कशॉप कैटेगरी</button>
           <button class="sub-side-btn" data-view="m-workshop" type="button">वर्कशॉप मास्टर / मास्टर क्लास</button>
+          <button class="sub-side-btn" data-view="m-regmaster" type="button">ऑनलाइन रजिस्ट्रेशन मास्टर</button>
           <button class="sub-side-btn" data-view="m-price" type="button">प्राइस व ऑफर मास्टर</button>
           <button class="sub-side-btn" data-view="m-partner" type="button">मैनेजर मास्टर</button>
           <button class="sub-side-btn" data-view="m-staff" type="button">स्टाफ मास्टर</button>
@@ -406,9 +407,11 @@
             <p class="muted-text">अपनी सुविधा के अनुसार कैटेगरी (वर्कशॉप / मास्टर क्लास), शहर, दिनांक और समय चुनकर तुरंत
               सीट बुक करें।</p>
           </div>
-          <button class="btn btn-outline-blue" data-jump="workshops" type="button">📅 वर्कशॉप व मास्टर क्लास सूची
+          <button id="regViewWorkshopsBtn" class="btn btn-outline-blue" data-jump="workshops" type="button">📅 वर्कशॉप व मास्टर क्लास सूची
             देखें</button>
         </div>
+
+        <div id="regPausedBanner" class="reg-paused-banner mb-12 hidden">⏳ अभी ऑनलाइन रजिस्ट्रेशन अस्थायी रूप से बंद है। कृपया सहायता के लिए संपर्क करें।</div>
 
         <div id="regBookNoticeBanner" class="bn-alert-absent mb-12 hidden">
           <div class="bn-alert-title">⚠️ आपका रजिस्ट्रेशन नहीं हुआ है, कृपया रजिस्ट्रेशन करें!</div>
@@ -439,8 +442,8 @@
           </div>
 
           <form id="clientRegistrationForm" class="styled-form">
-            <div class="reg-inline-row">
-              <label for="regMobile">मोबाइल नंबर *</label>
+            <div class="reg-inline-row" data-reg-field="mobile">
+              <label for="regMobile" data-base-label="मोबाइल नंबर">मोबाइल नंबर *</label>
               <div class="reg-inline-ctrl">
                 <input id="regMobile" type="tel" required pattern="[0-9]{10}" maxlength="10"
                   placeholder="10 अंकों का नंबर" />
@@ -448,37 +451,37 @@
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regName">पूरा नाम *</label>
+            <div class="reg-inline-row" data-reg-field="name">
+              <label for="regName" data-base-label="पूरा नाम">पूरा नाम *</label>
               <div class="reg-inline-ctrl">
                 <input id="regName" type="text" required placeholder="जैसे: राहुल शर्मा" />
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regStudio">स्टूडियो का नाम</label>
+            <div class="reg-inline-row" data-reg-field="studio">
+              <label for="regStudio" data-base-label="स्टूडियो का नाम">स्टूडियो का नाम</label>
               <div class="reg-inline-ctrl">
                 <input id="regStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो (वैकल्पिक)" />
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regAddress">पता *</label>
+            <div class="reg-inline-row" data-reg-field="address">
+              <label for="regAddress" data-base-label="पता">पता *</label>
               <div class="reg-inline-ctrl">
                 <input id="regAddress" type="text" required
                   placeholder="मकान नं. / गली / मोहल्ला / तहसील / पिनकोड सहित पूरा पता" />
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regClientCity">शहर *</label>
+            <div class="reg-inline-row" data-reg-field="clientCity">
+              <label for="regClientCity" data-base-label="शहर">शहर *</label>
               <div class="reg-inline-ctrl">
                 <input id="regClientCity" type="text" required placeholder="जैसे: बिलासपुर / मुंगेली" />
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regClientState">स्टेट (राज्य) *</label>
+            <div class="reg-inline-row" data-reg-field="clientState">
+              <label for="regClientState" data-base-label="स्टेट (राज्य)">स्टेट (राज्य) *</label>
               <div class="reg-inline-ctrl">
                 <select id="regClientState" required>
                   <option value="">-- स्टेट (राज्य) चुनें --</option>
@@ -509,17 +512,17 @@
               </div>
             </div>
 
-            <div class="reg-inline-row">
-              <label for="regEmail">ईमेल आईडी</label>
+            <div class="reg-inline-row" data-reg-field="email">
+              <label for="regEmail" data-base-label="ईमेल आईडी">ईमेल आईडी</label>
               <div class="reg-inline-ctrl">
                 <input id="regEmail" type="email" placeholder="जैसे: rahul@gmail.com (वैकल्पिक)" />
-                <div class="muted-note" style="font-size:11.5px;margin-top:3px;color:#0369a1;">💡 ई-पास व पासवर्ड भूलने
+                <div id="regEmailHintNote" class="muted-note" style="font-size:11.5px;margin-top:3px;color:#0369a1;">💡 ई-पास व पासवर्ड भूलने
                   पर तुरंत मदद के लिए ईमेल भरना उपयोगी है।</div>
               </div>
             </div>
 
-            <div class="reg-inline-row reg-inline-top">
-              <label>Business Type</label>
+            <div class="reg-inline-row reg-inline-top" data-reg-field="businessType">
+              <label data-base-label="Business Type">Business Type</label>
               <div class="reg-inline-ctrl">
                 <div id="regBizTypeGroup" class="biz-check-row">
                   <label class="biz-chip"><input type="checkbox" class="reg-biz-chk" value="Studio" />
@@ -541,17 +544,17 @@
               </div>
             </div>
 
-            <div class="credentials-create-box">
+            <div id="regCredBox" class="credentials-create-box">
               <div class="cred-box-title center-title">🔐 यूज़र आईडी एवं पासवर्ड</div>
               <div class="cred-box-subtitle">आपका पोर्टल लॉगिन — डिफ़ॉल्ट पासवर्ड चाहें तो बदलें</div>
-              <div class="reg-inline-row">
+              <div id="regUserIdRow" class="reg-inline-row">
                 <label for="regUserIdDisplay">यूज़र आईडी</label>
                 <div class="reg-inline-ctrl">
                   <input id="regUserIdDisplay" type="text" readonly placeholder="मोबाइल नंबर डालें..."
                     class="readonly-input" />
                 </div>
               </div>
-              <div class="reg-inline-row">
+              <div id="regPinRow" class="reg-inline-row">
                 <label for="regAutoPinPreview">पासवर्ड (4-अंक PIN)</label>
                 <div class="reg-inline-ctrl pin-input-wrap">
                   <input id="regAutoPinPreview" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
@@ -561,15 +564,15 @@
               </div>
             </div>
 
-            <div class="ws-select-box">
+            <div id="regWorkshopBox" class="ws-select-box">
               <div class="ws-box-title">📅 प्रोग्राम / वर्कशॉप</div>
-              <div class="reg-inline-row">
+              <div id="regSysDateRow" class="reg-inline-row">
                 <label for="regSysDateDisplay">रजिस्ट्रेशन दिनांक (सिस्टम डेट)</label>
                 <div class="reg-inline-ctrl">
                   <input id="regSysDateDisplay" type="text" readonly tabindex="-1" class="readonly-input" />
                 </div>
               </div>
-              <div class="reg-inline-row">
+              <div id="regWsCityRow" class="reg-inline-row">
                 <label for="regWorkshopCity">शहर / बैच चयन *</label>
                 <div class="reg-inline-ctrl">
                   <select id="regWorkshopCity" required>
@@ -578,7 +581,7 @@
                 </div>
               </div>
 
-              <div class="reg-inline-row">
+              <div id="regWsCategoryRow" class="reg-inline-row">
                 <label for="regMode">कैटेगरी चुनें *</label>
                 <div class="reg-inline-ctrl">
                   <select id="regMode" required>
@@ -589,7 +592,7 @@
                 </div>
               </div>
 
-              <div class="reg-inline-row">
+              <div id="regWsDateRow" class="reg-inline-row">
                 <label for="regDate">डेट *</label>
                 <div class="reg-inline-ctrl">
                   <select id="regDate" required>
@@ -598,7 +601,7 @@
                 </div>
               </div>
 
-              <div class="reg-inline-row">
+              <div id="regWsTimeRow" class="reg-inline-row">
                 <label for="regTime">समय *</label>
                 <div class="reg-inline-ctrl">
                   <select id="regTime" required>
@@ -1756,6 +1759,22 @@
             <div id="waMediaTplTableWrap" class="table-responsive mt-10"></div>
           </div>
         </div>
+      </section>
+
+      <!-- 8G2: ONLINE REGISTRATION MASTER -->
+      <section id="view-m-regmaster" class="view-section">
+        <div class="view-header-bar">
+          <div>
+            <h2 class="section-red-heading left-align" style="margin:0;">ऑनलाइन रजिस्ट्रेशन मास्टर (सूक्ष्म नियंत्रण / Field &amp; Feature ON-OFF)</h2>
+            <p class="muted-text" style="margin:4px 0 0;">ऑनलाइन रजिस्ट्रेशन फ़ॉर्म का हर बटन, फ़ील्ड, पास, यूज़र आईडी, प्रोग्राम/वर्कशॉप व सक्रिय बैच अपनी ज़रूरत के अनुसार ऑन-ऑफ करें।</p>
+          </div>
+          <div class="table-actions">
+            <button id="regmPresetFullBtn" type="button" class="btn btn-sm btn-outline-blue">⚡ सभी चालू करें (डिफ़ॉल्ट)</button>
+            <button id="regmPresetMinimalBtn" type="button" class="btn btn-sm btn-outline-dark">✂️ छोटा फॉर्म (नाम + मोबाइल)</button>
+            <button type="button" class="btn btn-sm btn-success" data-jump="registration">👁️ रजिस्ट्रेशन फॉर्म देखें</button>
+          </div>
+        </div>
+        <div id="regMasterContent"></div>
       </section>
 
       <!-- 8H: USER MANAGEMENT (USER MASTER + GRANULAR ROLE PERMISSIONS) -->
@@ -3025,7 +3044,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261223l"></script>
+  <script src="portal.js?v=20261223m"></script>
 </body>
 
 </html>

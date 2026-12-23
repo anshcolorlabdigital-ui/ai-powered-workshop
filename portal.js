@@ -26,6 +26,7 @@
     attendance: 'view_attendance',
     'm-category': 'view_m_category',
     'm-workshop': 'view_m_workshop',
+    'm-regmaster': 'view_m_regmaster',
     'm-price': 'view_m_price',
     'm-partner': 'view_m_partner',
     'm-staff': 'view_m_staff',
@@ -81,6 +82,7 @@
     // 8. मास्टर सेटअप
     { group: 'master', key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर' },
     { group: 'master', key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
+    { group: 'master', key: 'view_m_regmaster', label: 'मास्टर: ऑनलाइन रजिस्ट्रेशन मास्टर (सूक्ष्म नियंत्रण)' },
     { group: 'master', key: 'view_m_price', label: 'मास्टर: प्राइस व ऑफर मास्टर' },
     { group: 'master', key: 'manage_installments', label: 'इंस्टॉलमेंट सेटिंग व अनुमति (Allow / No. / Duration)' },
     { group: 'master', key: 'view_m_partner', label: 'मास्टर: मैनेजर मास्टर' },
@@ -424,6 +426,7 @@
         view_tx_staff: true,
         view_m_category: true,
         view_m_workshop: true,
+        view_m_regmaster: true,
         view_m_exphead: true,
         view_m_price: true,
         view_m_dealer: true,
@@ -474,6 +477,7 @@
         view_tx_staff: true,
         view_m_category: true,
         view_m_workshop: true,
+        view_m_regmaster: true,
         view_m_exphead: true,
         view_m_price: true,
         view_m_dealer: true,
@@ -510,6 +514,97 @@
         dash_slide_ws_offer: true
       }
     };
+  }
+
+  function getDefaultRegistrationMaster() {
+    return {
+      formEnabled: true,
+      pausedMessage: '⏳ अभी ऑनलाइन रजिस्ट्रेशन अस्थायी रूप से बंद है। कृपया सहायता के लिए संपर्क करें।',
+      showWorkshopsListBtn: true,
+      allowPassFeature: true,
+      showQuickPassBtn: true,
+      autoOpenPassOnSubmit: true,
+      showRefreshBtn: true,
+      enableRepeatLookup: true,
+      fields: {
+        mobile: { show: true, req: true },
+        name: { show: true, req: true },
+        studio: { show: true, req: false },
+        address: { show: true, req: true },
+        clientCity: { show: true, req: true },
+        clientState: { show: true, req: true },
+        email: { show: true, req: false },
+        businessType: { show: true, req: false }
+      },
+      defaultState: 'CHHATTISGARH',
+      showEmailHint: true,
+      bizOptions: {
+        Studio: true,
+        Freelancer: true,
+        'Album Designer': true,
+        'Video Editor': true,
+        'CSC / Online Job': true,
+        Other: true
+      },
+      showCredentialsBox: true,
+      showUserIdField: true,
+      showPinField: true,
+      showWorkshopBox: true,
+      showRegSysDate: true,
+      showWsCity: true,
+      showWsCategory: true,
+      showWsDate: true,
+      showWsTime: true,
+      showWsSummary: true,
+      defaultWorkshopId: ''
+    };
+  }
+
+  function normalizeRegistrationMasterConfig(raw) {
+    const def = getDefaultRegistrationMaster();
+    const src = raw && typeof raw === 'object' ? raw : {};
+    const out = Object.assign({}, def, src);
+    const normBool = (val, fallback) => (val === undefined ? fallback : !!val);
+
+    [
+      'formEnabled', 'showWorkshopsListBtn', 'allowPassFeature', 'showQuickPassBtn',
+      'autoOpenPassOnSubmit', 'showRefreshBtn', 'enableRepeatLookup', 'showEmailHint',
+      'showCredentialsBox', 'showUserIdField', 'showPinField', 'showWorkshopBox',
+      'showRegSysDate', 'showWsCity', 'showWsCategory', 'showWsDate', 'showWsTime', 'showWsSummary'
+    ].forEach(k => {
+      out[k] = normBool(src[k], def[k]);
+    });
+
+    out.pausedMessage = typeof src.pausedMessage === 'string' && src.pausedMessage.trim()
+      ? src.pausedMessage.trim()
+      : def.pausedMessage;
+    out.defaultState = typeof src.defaultState === 'string' && src.defaultState.trim()
+      ? src.defaultState.trim().toUpperCase()
+      : def.defaultState;
+    out.defaultWorkshopId = typeof src.defaultWorkshopId === 'string' ? src.defaultWorkshopId.trim() : '';
+
+    out.fields = {};
+    const rawFields = src.fields && typeof src.fields === 'object' ? src.fields : {};
+    Object.keys(def.fields).forEach(fk => {
+      const df = def.fields[fk];
+      const rf = rawFields[fk] && typeof rawFields[fk] === 'object' ? rawFields[fk] : {};
+      out.fields[fk] = {
+        show: normBool(rf.show, df.show),
+        req: normBool(rf.req, df.req)
+      };
+    });
+
+    out.bizOptions = {};
+    const rawBiz = src.bizOptions && typeof src.bizOptions === 'object' ? src.bizOptions : {};
+    Object.keys(def.bizOptions).forEach(bk => {
+      out.bizOptions[bk] = normBool(rawBiz[bk], def.bizOptions[bk]);
+    });
+    return out;
+  }
+
+  function getRegMasterCfg() {
+    db.registrationMaster = normalizeRegistrationMasterConfig(db && db.registrationMaster);
+    return db.registrationMaster;
   }
 
   const BILASPUR_WS101_ROWS = [
@@ -1329,6 +1424,7 @@
       ],
       roles: getDefaultRolesList(),
       rolePermissions: getDefaultRolePermissions(),
+      registrationMaster: getDefaultRegistrationMaster(),
       tokenBookings: [],
       followups: [],
       members: [],
@@ -1792,6 +1888,7 @@
 
     ensureRolesInitialized(out);
     ensureItemsInitialized(out);
+    out.registrationMaster = normalizeRegistrationMasterConfig(out.registrationMaster);
     saveDB(out);
     return out;
   }
@@ -2205,6 +2302,9 @@
     if (d.settings) {
       db.settings = Object.assign({}, db.settings, d.settings);
     }
+    if (d.registrationMaster && typeof d.registrationMaster === 'object') {
+      db.registrationMaster = normalizeRegistrationMasterConfig(d.registrationMaster);
+    }
     if (includePricing) {
       if (d.pricing) db.pricing = Object.assign({}, db.pricing, d.pricing);
       if (d.workshopPricing) db.workshopPricing = Object.assign({}, db.workshopPricing, d.workshopPricing);
@@ -2301,6 +2401,7 @@
               items: db.items || [],
               roles: db.roles || [],
               rolePermissions: db.rolePermissions || {},
+              registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
               partySources: db.partySources || [],
               waTextTemplates: db.waTextTemplates || [],
               waMediaTemplates: db.waMediaTemplates || []
@@ -2380,6 +2481,7 @@
                 items: db.items || [],
                 roles: db.roles || [],
                 rolePermissions: db.rolePermissions || {},
+                registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
                 partySources: db.partySources || [],
                 waTextTemplates: db.waTextTemplates || [],
                 waMediaTemplates: db.waMediaTemplates || [],
@@ -2393,6 +2495,7 @@
                 items: stPayload.items,
                 roles: stPayload.roles,
                 rolePermissions: stPayload.rolePermissions,
+                registrationMaster: stPayload.registrationMaster,
                 partySources: stPayload.partySources,
                 waTextTemplates: stPayload.waTextTemplates,
                 waMediaTemplates: stPayload.waMediaTemplates
@@ -2487,6 +2590,7 @@
           items: db.items || [],
           roles: cleanRoles,
           rolePermissions: db.rolePermissions || {},
+          registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
           partySources: db.partySources || [],
           waTextTemplates: db.waTextTemplates || [],
           waMediaTemplates: db.waMediaTemplates || []
@@ -3662,6 +3766,7 @@
     if ($('dlrLedgerModuleCard')) $('dlrLedgerModuleCard').classList.toggle('hidden', !hasPermission('dlr_view_ledger'));
     if ($('dlrChangePassForm')) $('dlrChangePassForm').closest('.theme-card')?.classList.toggle('hidden', !hasPermission('dlr_change_pass'));
     syncDashCarouselVisibility();
+    applyRegistrationMasterConfig();
     renderTopRoleNavBar();
     renderGroupTopSubNavBar();
     syncAttendanceCardModeUI();
@@ -4026,6 +4131,9 @@
         break;
       case 'm-workshop':
         renderAdminWorkshopsView();
+        break;
+      case 'm-regmaster':
+        renderAdminRegMasterView();
         break;
       case 'm-price':
         renderAdminPricingView();
@@ -5474,6 +5582,116 @@
     }
   }
 
+  const REGM_FIELD_DEFS = [
+    { key: 'mobile', label: '📱 मोबाइल नंबर', inputId: 'regMobile' },
+    { key: 'name', label: '👤 पूरा नाम', inputId: 'regName' },
+    { key: 'studio', label: '🏢 स्टूडियो का नाम', inputId: 'regStudio' },
+    { key: 'address', label: '📍 पता', inputId: 'regAddress' },
+    { key: 'clientCity', label: '🏙️ शहर', inputId: 'regClientCity' },
+    { key: 'clientState', label: '🗺️ स्टेट / राज्य', inputId: 'regClientState' },
+    { key: 'email', label: '📧 ईमेल आईडी', inputId: 'regEmail' },
+    { key: 'businessType', label: '💼 Business Type (व्यवसाय प्रकार)', inputId: null }
+  ];
+
+  const REGM_BIZ_CHIPS = [
+    { key: 'Studio', label: 'Studio' },
+    { key: 'Freelancer', label: 'Freelancer' },
+    { key: 'Album Designer', label: 'Album Designer' },
+    { key: 'Video Editor', label: 'Video Editor' },
+    { key: 'CSC / Online Job', label: 'CSC / Online Job' },
+    { key: 'Other', label: 'Other' }
+  ];
+
+  function applyRegistrationMasterConfig() {
+    const cfg = getRegMasterCfg();
+    const formEl = $('clientRegistrationForm');
+    const pausedBanner = $('regPausedBanner');
+    if (pausedBanner) {
+      pausedBanner.textContent = cfg.pausedMessage || '⏳ अभी ऑनलाइन रजिस्ट्रेशन अस्थायी रूप से बंद है। कृपया सहायता के लिए संपर्क करें।';
+      pausedBanner.classList.toggle('hidden', !!cfg.formEnabled);
+    }
+    if (formEl) formEl.classList.toggle('hidden', !cfg.formEnabled);
+    $('regViewWorkshopsBtn')?.classList.toggle('hidden', !cfg.showWorkshopsListBtn);
+
+    const canQuickPass = !!(cfg.allowPassFeature && cfg.showQuickPassBtn);
+    $('regQuickPassToggleBtn')?.classList.toggle('hidden', !canQuickPass);
+    if (!canQuickPass) $('regQuickPassLookupBox')?.classList.add('hidden');
+    $('refreshRegFormBtn')?.classList.toggle('hidden', !cfg.showRefreshBtn);
+
+    // Individual Business Type chips visibility
+    const bizGroup = $('regBizTypeGroup');
+    let anyBizChipShown = false;
+    if (bizGroup) {
+      bizGroup.querySelectorAll('.reg-biz-chk').forEach(chk => {
+        const on = cfg.bizOptions[chk.value] !== false;
+        if (on) anyBizChipShown = true;
+        const chipLbl = chk.closest('.biz-chip');
+        if (chipLbl) chipLbl.classList.toggle('hidden', !on);
+        if (!on) chk.checked = false;
+      });
+    } else {
+      anyBizChipShown = Object.values(cfg.bizOptions).some(Boolean);
+    }
+    if (cfg.bizOptions.Other === false) {
+      $('regBizOtherWrap')?.classList.add('hidden');
+    }
+
+    REGM_FIELD_DEFS.forEach(fd => {
+      const f = (cfg.fields && cfg.fields[fd.key]) || { show: true, req: false };
+      let showRow = !!f.show;
+      if (fd.key === 'businessType' && !anyBizChipShown) showRow = false;
+      const rowEl = document.querySelector(`[data-reg-field="${fd.key}"]`);
+      if (rowEl) {
+        rowEl.classList.toggle('hidden', !showRow);
+        const lblEl = rowEl.querySelector('label[data-base-label]');
+        if (lblEl) {
+          const base = lblEl.getAttribute('data-base-label') || lblEl.textContent.replace(/\s*\*$/, '').trim();
+          lblEl.textContent = f.req ? `${base} *` : base;
+        }
+      }
+      if (fd.inputId && $(fd.inputId)) {
+        $(fd.inputId).required = !!(cfg.formEnabled && showRow && f.req);
+      }
+    });
+
+    $('regEmailHintNote')?.classList.toggle('hidden', !(cfg.fields.email.show && cfg.showEmailHint));
+    if (!cfg.fields.clientState.show && $('regClientState')) {
+      $('regClientState').value = cfg.defaultState || 'CHHATTISGARH';
+    }
+
+    const showUserId = !!cfg.showUserIdField;
+    const showPin = !!cfg.showPinField;
+    const showCredBox = !!(cfg.showCredentialsBox && (showUserId || showPin));
+    $('regCredBox')?.classList.toggle('hidden', !showCredBox);
+    $('regUserIdRow')?.classList.toggle('hidden', !(showCredBox && showUserId));
+    $('regPinRow')?.classList.toggle('hidden', !(showCredBox && showPin));
+    if ($('regAutoPinPreview')) {
+      $('regAutoPinPreview').required = !!(cfg.formEnabled && showCredBox && showPin);
+      if (!showPin && !/^\d{4}$/.test(String($('regAutoPinPreview').value || '').trim())) {
+        $('regAutoPinPreview').value = gen4DigitPin();
+      }
+    }
+
+    const wsRowsConfig = [
+      { rowId: 'regSysDateRow', show: !!cfg.showRegSysDate, selId: null },
+      { rowId: 'regWsCityRow', show: !!cfg.showWsCity, selId: 'regWorkshopCity' },
+      { rowId: 'regWsCategoryRow', show: !!cfg.showWsCategory, selId: 'regMode' },
+      { rowId: 'regWsDateRow', show: !!cfg.showWsDate, selId: 'regDate' },
+      { rowId: 'regWsTimeRow', show: !!cfg.showWsTime, selId: 'regTime' }
+    ];
+    const anyWsSubRow = wsRowsConfig.some(r => r.show);
+    const showWsBox = !!(cfg.showWorkshopBox && anyWsSubRow);
+    $('regWorkshopBox')?.classList.toggle('hidden', !showWsBox);
+    wsRowsConfig.forEach(item => {
+      $(item.rowId)?.classList.toggle('hidden', !(showWsBox && item.show));
+      if (item.selId && $(item.selId)) {
+        $(item.selId).required = !!(cfg.formEnabled && showWsBox && item.show);
+      }
+    });
+
+    $('selectedWorkshopSummary')?.classList.toggle('hidden', !(cfg.formEnabled && cfg.showWsSummary));
+  }
+
   function validateMobileLive(evt) {
     const inp = $('regMobile');
     const warn = $('regMobileDupWarn');
@@ -5499,7 +5717,8 @@
     const isSameWsDup = !!(existingMember && wsId && findRegByMobileAndWorkshop(val, wsId));
     const isRepeatNewWs = !!(existingMember && !isSameWsDup);
 
-    if (isRepeatNewWs && _lastPrefilledRepeatMobile !== val) {
+    const cfg = getRegMasterCfg();
+    if (isRepeatNewWs && cfg.enableRepeatLookup !== false && _lastPrefilledRepeatMobile !== val) {
       _lastPrefilledRepeatMobile = val;
       prefillRepeatMemberForm(existingMember);
     }
@@ -5510,7 +5729,7 @@
         warn.className = 'inline-dup-warn';
         warn.textContent = '⚠️ चेतावनी: आपका यह मोबाइल नंबर इसी वर्कशॉप में ऑलरेडी रजिस्टर्ड है! कृपया दूसरी वर्कशॉप या नया नंबर चुनें।';
         warn.classList.remove('hidden');
-      } else if (isRepeatNewWs) {
+      } else if (isRepeatNewWs && cfg.enableRepeatLookup !== false) {
         warn.className = 'inline-dup-warn is-repeat-info';
         warn.textContent = `🔁 रिपीट मेंबर (${existingMember.name}): आप पहले से पोर्टल में पंजीकृत हैं! नई वर्कशॉप के लिए आपका विवरण व पुराना PIN अपने आप भर दिया गया है।`;
         warn.classList.remove('hidden');
@@ -5549,6 +5768,7 @@
       if (myMob.length === 10) $('regMobile').value = myMob;
     }
     syncRegistrationDropdowns(preselectWs || null);
+    applyRegistrationMasterConfig();
     validateMobileLive();
     renderLastSuccessCreds();
   }
@@ -5560,14 +5780,20 @@
     const timeEl = $('regTime');
     if (!modeEl || !cityEl || !dateEl || !timeEl) return;
 
+    const cfg = getRegMasterCfg();
     const enabledCats = (db.categories || []).filter(c => c.enabled !== false);
     const allowedUpcoming = sortedWorkshops(
       db.workshops.filter(w => isWsUpcoming(w) && isWorkshopAllowedByCategory(w))
     );
+    let effectivePreselect = preselectWs;
+    if (!effectivePreselect && cfg.defaultWorkshopId) {
+      const defMatch = allowedUpcoming.find(w => w.id === cfg.defaultWorkshopId);
+      if (defMatch) effectivePreselect = defMatch;
+    }
 
     // 1. शहर / बैच चयन (City First)
     const cities = Array.from(new Set(allowedUpcoming.map(w => w.city)));
-    const prevCity = preselectWs ? preselectWs.city : cityEl.value;
+    const prevCity = effectivePreselect ? effectivePreselect.city : cityEl.value;
     cityEl.innerHTML = cities.length
       ? cities.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('')
       : '<option value="">कोई शहर उपलब्ध नहीं</option>';
@@ -5584,8 +5810,8 @@
       ? catsForCity.map(c => `<option value="${esc(c.id)}">${esc(c.name)}${c.typeLabel ? ' (' + esc(c.typeLabel) + ')' : ''}</option>`).join('')
       : '<option value="">इस शहर में कोई कैटेगरी चालू नहीं</option>';
 
-    if (preselectWs && isWorkshopAllowedByCategory(preselectWs)) {
-      const preCat = getWorkshopCategory(preselectWs);
+    if (effectivePreselect && isWorkshopAllowedByCategory(effectivePreselect)) {
+      const preCat = getWorkshopCategory(effectivePreselect);
       if (preCat && catsForCity.some(c => c.id === preCat.id)) modeEl.value = preCat.id;
     } else if (prevCatId && catsForCity.some(c => c.id === prevCatId)) {
       modeEl.value = prevCatId;
@@ -5595,7 +5821,7 @@
 
     // 3. दिनांक चयन (Date Third)
     const dates = Array.from(new Set(byCityAndCat.map(w => w.date)));
-    const prevDate = preselectWs ? preselectWs.date : dateEl.value;
+    const prevDate = effectivePreselect ? effectivePreselect.date : dateEl.value;
     dateEl.innerHTML = dates.length
       ? dates.map(d => `<option value="${esc(d)}">${esc(fmtDateIN(d))} (${esc(getHindiDayName(d))})</option>`).join('')
       : '<option value="">कोई दिनांक नहीं</option>';
@@ -5607,8 +5833,8 @@
     timeEl.innerHTML = byDate.length
       ? byDate.map(w => `<option value="${esc(w.id)}">${esc(w.time)} — ${esc(w.title)}</option>`).join('')
       : '<option value="">कोई समय उपलब्ध नहीं</option>';
-    if (preselectWs && byDate.some(w => w.id === preselectWs.id)) {
-      timeEl.value = preselectWs.id;
+    if (effectivePreselect && byDate.some(w => w.id === effectivePreselect.id)) {
+      timeEl.value = effectivePreselect.id;
     }
 
     updateSelectedWorkshopSummary();
@@ -5675,16 +5901,27 @@
 
   async function handleRegistrationSubmit(e) {
     e.preventDefault();
-    const name = ($('regName')?.value || '').trim();
+    const cfg = getRegMasterCfg();
+    if (!cfg.formEnabled) {
+      showToast(cfg.pausedMessage || '⏳ अभी ऑनलाइन रजिस्ट्रेशन अस्थायी रूप से बंद है।', 4000);
+      return;
+    }
+    const fCfg = cfg.fields || {};
+    const isFieldReq = k => !!(fCfg[k] && fCfg[k].show && fCfg[k].req);
+
+    const nameRaw = ($('regName')?.value || '').trim();
     const mobile = ($('regMobile')?.value || '').replace(/\D/g, '');
-    const clientCity = ($('regClientCity')?.value || '').trim();
-    const state = ($('regClientState')?.value || '').trim().toUpperCase();
+    const clientCityRaw = ($('regClientCity')?.value || '').trim();
+    const stateRaw = fCfg.clientState && fCfg.clientState.show
+      ? ($('regClientState')?.value || '').trim().toUpperCase()
+      : '';
+    const state = stateRaw || cfg.defaultState || 'CHHATTISGARH';
     const address = ($('regAddress')?.value || '').trim();
     const email = ($('regEmail')?.value || '').trim();
     const studio = ($('regStudio')?.value || '').trim();
     const bizChecked = Array.from(document.querySelectorAll('.reg-biz-chk:checked')).map(c => c.value);
     const bizOtherTxt = ($('regBizOtherText')?.value || '').trim();
-    if ($('regBizOtherChk')?.checked && !bizOtherTxt) {
+    if ($('regBizOtherChk')?.checked && cfg.bizOptions.Other !== false && !bizOtherTxt) {
       showToast('कृपया "Other" व्यवसाय टाइप के आगे अपना व्यवसाय लिखें।');
       $('regBizOtherText')?.focus();
       return;
@@ -5694,40 +5931,85 @@
     const pinRaw = ($('regAutoPinPreview')?.value || '').replace(/\D/g, '');
     const wsId = $('regTime')?.value;
 
-    if (!name || mobile.length !== 10 || !clientCity || !state || !address) {
-      showToast('कृपया नाम, 10 अंकों का मोबाइल नंबर, शहर, स्टेट (राज्य) और पूरा पता सही से भरें।');
+    if ((isFieldReq('mobile') && mobile.length !== 10) || (mobile.length > 0 && mobile.length !== 10)) {
+      showToast('कृपया ठीक 10 अंकों का वैध मोबाइल नंबर भरें।');
+      $('regMobile')?.focus();
+      return;
+    }
+    if (isFieldReq('name') && !nameRaw) {
+      showToast('कृपया पूरा नाम भरें।');
+      $('regName')?.focus();
+      return;
+    }
+    if (isFieldReq('studio') && !studio) {
+      showToast('कृपया स्टूडियो का नाम भरें।');
+      $('regStudio')?.focus();
+      return;
+    }
+    if (isFieldReq('address') && !address) {
+      showToast('कृपया पूरा पता भरें।');
+      $('regAddress')?.focus();
+      return;
+    }
+    if (isFieldReq('clientCity') && !clientCityRaw) {
+      showToast('कृपया शहर का नाम भरें।');
+      $('regClientCity')?.focus();
+      return;
+    }
+    if (isFieldReq('clientState') && !stateRaw) {
+      showToast('कृपया स्टेट (राज्य) चुनें।');
+      $('regClientState')?.focus();
+      return;
+    }
+    if (isFieldReq('email') && !email) {
+      showToast('कृपया ईमेल आईडी भरें।');
+      $('regEmail')?.focus();
+      return;
+    }
+    if (isFieldReq('businessType') && !bizChecked.length) {
+      showToast('कृपया कम से कम एक Business Type चुनें।');
       return;
     }
 
     if (mobile.length === 10) {
       await syncCloudRecordsForMobile(mobile);
     }
-    const prevMember = findRegByMobile(mobile);
-    const wsIdForCheck = $('regTime')?.value;
-    if (findRegByMobileAndWorkshop(mobile, wsIdForCheck)) {
+    const prevMember = mobile.length === 10 ? findRegByMobile(mobile) : null;
+    let ws = getWorkshopById(wsId);
+    if (!ws && (!cfg.showWorkshopBox || !cfg.showWsTime)) {
+      ws =
+        (cfg.defaultWorkshopId ? getWorkshopById(cfg.defaultWorkshopId) : null) ||
+        sortedWorkshops((db.workshops || []).filter(w => isWsUpcoming(w) && isWorkshopAllowedByCategory(w)))[0] ||
+        null;
+    }
+    if (!ws) {
+      showToast('कृपया वैध क्लास या वर्कशॉप चुनें।');
+      return;
+    }
+    if (mobile.length === 10 && findRegByMobileAndWorkshop(mobile, ws.id)) {
       validateMobileLive({ type: 'change' });
       openDupMobileModal(mobile);
       showToast('⚠️ आपका मोबाइल नंबर इस वर्कशॉप में पहले से ही रजिस्टर्ड है!', 4500);
       return;
     }
 
-    if (!/^\d{4}$/.test(pinRaw)) {
+    const showPinInput = !!(cfg.showCredentialsBox && cfg.showPinField);
+    if (showPinInput && !/^\d{4}$/.test(pinRaw)) {
       showToast('पासवर्ड PIN ठीक 4 अंकों का होना चाहिए (उदा. 4829)।');
       $('regAutoPinPreview')?.focus();
       return;
     }
+    const finalPin = /^\d{4}$/.test(pinRaw) ? pinRaw : gen4DigitPin();
 
-    const ws = getWorkshopById(wsId);
-    if (!ws) {
-      showToast('कृपया वैध क्लास या वर्कशॉप चुनें।');
-      return;
-    }
     const rem = Math.max(0, (Number(ws.capacity) || 0) - getBookedCount(ws.id));
     if (rem <= 0) {
       showToast('क्षमा करें, इस वर्कशॉप / मास्टर क्लास में सीटें फुल हो चुकी हैं।');
       return;
     }
 
+    const name = nameRaw || studio || (mobile ? 'Member ' + mobile.slice(-4) : 'Guest Member');
+    const clientCity = clientCityRaw || ws.city || '';
+    const finalMobile = mobile || ('9900' + String(Date.now()).slice(-6));
     const isAdminSess = !!(session && isAdminOrSuper(session.role));
     const regUniqueId = isAdminSess
       ? nextId('REG', db.registrations)
@@ -5736,7 +6018,7 @@
     const newReg = {
       id: regUniqueId,
       name,
-      mobile,
+      mobile: finalMobile,
       clientCity,
       state,
       address,
@@ -5751,8 +6033,8 @@
       city: ws.city,
       date: ws.date,
       time: ws.time,
-      userId: mobile,
-      pin: (prevMember && prevMember.pin) ? prevMember.pin : pinRaw,
+      userId: finalMobile,
+      pin: (prevMember && prevMember.pin) ? prevMember.pin : finalPin,
       status: 'Registered',
       attendanceMethod: '',
       checkinAt: '',
@@ -5807,11 +6089,13 @@
     syncRegistrationView(ws);
     renderDashboardView();
     renderWorkshopsView();
-    openPassModal(newReg.id);
+    if (cfg.allowPassFeature && cfg.autoOpenPassOnSubmit) {
+      openPassModal(newReg.id);
+    }
     if (_cloudQuotaExhausted) {
       showToast('✔ लोकल रजिस्ट्रेशन सेव! ⚠️ Firebase फ्री कोटा समाप्त होने से क्लाउड सिंक 1:30 PM IST के बाद होगा।', 5500);
     } else {
-      showToast('✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।');
+      showToast(cfg.showCredentialsBox && cfg.showPinField ? '✔ रजिस्ट्रेशन सफल! आपका User ID व 4-अंक PIN तैयार है।' : '✔ आपका रजिस्ट्रेशन सफलतापूर्वक पूरा हो गया!');
     }
   }
 
@@ -6362,7 +6646,12 @@
       box.innerHTML = '';
       return;
     }
+    const cfg = getRegMasterCfg();
     const ws = getWorkshopById(reg.workshopId);
+    const showCredBox = !!cfg.showCredentialsBox;
+    const showUid = showCredBox && cfg.showUserIdField !== false;
+    const showPin = showCredBox && cfg.showPinField !== false;
+    const allowPass = !!cfg.allowPassFeature;
     box.classList.remove('hidden');
     box.innerHTML = `
       <div class="creds-success-head">✔ आपका रजिस्ट्रेशन सफलतापूर्वक कन्फर्म हो गया है!</div>
@@ -6371,8 +6660,8 @@
           <div class="creds-grid-mini">
             <div><strong>नाम:</strong> ${esc(reg.name)}</div>
             <div><strong>रजिस्ट्रेशन ID:</strong> ${esc(reg.id)}</div>
-            <div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>
-            <div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>
+            ${showUid ? `<div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>` : ''}
+            ${showPin ? `<div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>` : ''}
             <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
             <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
             <div><strong>रजिस्ट्रेशन दिनांक:</strong> ${esc(fmtDateIN(reg.regDate || (reg.createdAt || '').slice(0, 10)))}</div>
@@ -6380,18 +6669,22 @@
             ${reg.businessType ? `<div><strong>व्यवसाय टाइप:</strong> ${esc(reg.businessType)}</div>` : ''}
           </div>
         </div>
+        ${allowPass ? `
         <div class="creds-mini-qr">
           <canvas id="regSuccessQrCanvas"></canvas>
           <div class="epass-qr-caption">QR एंट्री पास<br>${esc(reg.id)}</div>
-        </div>
+        </div>` : ''}
       </div>
-      <p class="muted-note mt-8">कृपया अपना यूज़र ID व PIN सुरक्षित रखें — लॉगिन करने व हॉल में उपस्थिति लगाने के लिए यही काम आएगा।</p>
+      ${(showUid || showPin) ? '<p class="muted-note mt-8">कृपया अपना यूज़र ID व PIN सुरक्षित रखें — लॉगिन करने व हॉल में उपस्थिति लगाने के लिए यही काम आएगा।</p>' : ''}
+      ${allowPass ? `
       <div class="card-actions-row mt-8">
         <button type="button" class="btn btn-primary btn-sm" data-open-pass="${esc(reg.id)}">🎫 ई-पास कार्ड खोलें / प्रिंट करें</button>
         <button type="button" class="btn btn-success btn-sm" data-share-pass-img="${esc(reg.id)}">💬 अपने व्हाट्सएप में रजिस्ट्रेशन पास शेयर करें (QR इमेज)</button>
-      </div>
+      </div>` : ''}
     `;
-    drawQrToCanvas($('regSuccessQrCanvas'), getRegistrationQrPayload(reg, ws), 112, 2);
+    if (allowPass && $('regSuccessQrCanvas')) {
+      drawQrToCanvas($('regSuccessQrCanvas'), getRegistrationQrPayload(reg, ws), 112, 2);
+    }
   }
 
   function openPassModal(regId) {
@@ -9652,6 +9945,146 @@
     }).join('')}
         </tbody>
       </table>
+    `;
+  }
+
+  function renderAdminRegMasterView() {
+    const wrap = $('regMasterContent');
+    if (!wrap) return;
+    const cfg = getRegMasterCfg();
+    const renderToggleRow = (key, label, checked, sub) => `
+      <label class="regm-toggle-row${sub ? ' is-sub' : ''}" style="cursor:pointer;">
+        <span>${label}</span>
+        <input type="checkbox" data-regm-bool="${esc(key)}" ${checked ? 'checked' : ''} />
+      </label>
+    `;
+
+    const fieldRowsHtml = REGM_FIELD_DEFS.map(fd => {
+      const f = (cfg.fields && cfg.fields[fd.key]) || { show: true, req: false };
+      return `<tr>
+        <td><strong>${esc(fd.label)}</strong></td>
+        <td style="text-align:center;">
+          <input type="checkbox" data-regm-field-show="${esc(fd.key)}" ${f.show ? 'checked' : ''} />
+        </td>
+        <td style="text-align:center;">
+          <input type="checkbox" data-regm-field-req="${esc(fd.key)}" ${f.req ? 'checked' : ''} ${!f.show ? 'disabled' : ''} />
+        </td>
+      </tr>`;
+    }).join('');
+
+    const bizChipsHtml = REGM_BIZ_CHIPS.map(ch => {
+      const isOn = cfg.bizOptions[ch.key] !== false;
+      return `<label class="regm-chip-toggle ${isOn ? 'is-on' : ''}">
+        <input type="checkbox" data-regm-biz="${esc(ch.key)}" ${isOn ? 'checked' : ''} />
+        <span>${esc(ch.label)}</span>
+      </label>`;
+    }).join('');
+
+    const upcomingWs = sortedWorkshops((db.workshops || []).filter(w => isWsFutureOrToday(w)));
+    const allWsForDefault = sortedWorkshops(db.workshops || []);
+    const stateOptions = Array.from(($('regClientState') && $('regClientState').options) || [])
+      .filter(o => o.value)
+      .map(o => `<option value="${esc(o.value)}" ${cfg.defaultState === o.value ? 'selected' : ''}>${esc(o.textContent)}</option>`)
+      .join('');
+
+    const catPillsHtml = (db.categories || []).map(cat => {
+      const on = cat.enabled !== false;
+      return `<button type="button" class="btn btn-sm ${on ? 'btn-success' : 'btn-outline-dark'}" data-regm-toggle-cat="${esc(cat.id)}">${on ? '✔ चालू:' : '✖ बंद:'} ${esc(cat.name)}</button>`;
+    }).join('');
+
+    const wsControlRowsHtml = (upcomingWs.length ? upcomingWs : allWsForDefault.slice(0, 10)).map(w => {
+      const open = isWsOpen(w);
+      const cat = getWorkshopCategory(w);
+      return `<tr>
+        <td><strong>${esc(fmtDateIN(w.date))}</strong><br><span class="muted-note">${esc(w.time)}</span></td>
+        <td><strong>${esc(w.city)}</strong><br><span class="muted-note">${esc(w.venue)}</span></td>
+        <td>${esc(w.title)}</td>
+        <td>${cat ? esc(cat.name) : esc(w.mode)}</td>
+        <td><span class="badge ${open ? 'badge-green' : 'badge-red'}">${open ? 'चालू (Open)' : esc(w.status || 'Closed')}</span></td>
+        <td>
+          <button type="button" class="btn btn-sm ${open ? 'btn-red' : 'btn-success'}" data-regm-toggle-ws="${esc(w.id)}">
+            ${open ? '⏸ बंद करें' : '▶ चालू करें'}
+          </button>
+        </td>
+      </tr>`;
+    }).join('');
+
+    wrap.innerHTML = `
+      <div class="regm-grid">
+        <div class="regm-card">
+          <h3 class="regm-card-title">🎛️ मुख्य नियंत्रण व सुविधा बटन (Form &amp; Facilities)</h3>
+          ${renderToggleRow('formEnabled', '<strong>ऑनलाइन रजिस्ट्रेशन फॉर्म चालू रखें (ON / OFF)</strong>', cfg.formEnabled, false)}
+          <div class="form-group mt-6 mb-8">
+            <label for="regmPausedMsgInput" style="font-size:12px;">फॉर्म बंद (OFF) रहने पर दिखने वाला संदेश:</label>
+            <input id="regmPausedMsgInput" type="text" value="${esc(cfg.pausedMessage)}" />
+          </div>
+          ${renderToggleRow('showWorkshopsListBtn', '📅 "वर्कशॉप व मास्टर क्लास सूची देखें" बटन दिखाएं', cfg.showWorkshopsListBtn, false)}
+          ${renderToggleRow('allowPassFeature', '🎫 ई-पास निकालने व QR की सुविधा चालू रखें', cfg.allowPassFeature, false)}
+          ${renderToggleRow('showQuickPassBtn', '🔍 "सीधे ई-पास निकालें" बटन दिखाएं', cfg.showQuickPassBtn, true)}
+          ${renderToggleRow('autoOpenPassOnSubmit', '🪪 रजिस्ट्रेशन होते ही ई-पास पॉपअप अपने आप खोलें', cfg.autoOpenPassOnSubmit, true)}
+          ${renderToggleRow('showRefreshBtn', '🔄 फॉर्म में "रिफ्रेश करें" बटन दिखाएं', cfg.showRefreshBtn, false)}
+          ${renderToggleRow('enableRepeatLookup', '🔁 रिपीट मेंबर ऑटो-डेटा व जानकारी सूचना दिखाएं', cfg.enableRepeatLookup, false)}
+        </div>
+
+        <div class="regm-card">
+          <h3 class="regm-card-title">📝 कौन-सा डेटा लेना है / नहीं लेना है (Fields ON / OFF)</h3>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>फ़ील्ड</th><th style="text-align:center;">दिखाएं (ON/OFF)</th><th style="text-align:center;">अनिवार्य (*)</th></tr></thead>
+              <tbody>${fieldRowsHtml}</tbody>
+            </table>
+          </div>
+          <div class="mt-8">
+            ${renderToggleRow('showEmailHint', '💡 ईमेल के नीचे हेल्प टिप दिखाएं', cfg.showEmailHint, false)}
+            <div class="form-group mt-6 mb-8">
+              <label for="regmDefaultState" style="font-size:12px;">डिफ़ॉल्ट राज्य (यदि स्टेट फ़ील्ड बंद हो):</label>
+              <select id="regmDefaultState">${stateOptions || '<option value="CHHATTISGARH">छत्तीसगढ़ (Chhattisgarh)</option>'}</select>
+            </div>
+            <div style="font-size:12.5px;font-weight:700;color:#1e3a8a;">💼 Business Type विकल्प अलग से ON / OFF करें:</div>
+            <div class="regm-chips-grid">${bizChipsHtml}</div>
+          </div>
+        </div>
+
+        <div class="regm-card">
+          <h3 class="regm-card-title">🔐 यूज़र आईडी व प्रोग्राम / वर्कशॉप नियंत्रण</h3>
+          ${renderToggleRow('showCredentialsBox', '<strong>यूज़र आईडी एवं पासवर्ड बॉक्स दिखाएं</strong>', cfg.showCredentialsBox, false)}
+          ${renderToggleRow('showUserIdField', '👤 यूज़र आईडी फ़ील्ड दिखाएं', cfg.showUserIdField, true)}
+          ${renderToggleRow('showPinField', '🔑 4-अंक पासवर्ड (PIN) व डाइस बटन दिखाएं', cfg.showPinField, true)}
+          <div style="margin:10px 0 6px;border-top:1px dashed #cbd5e1;padding-top:8px;">
+            ${renderToggleRow('showWorkshopBox', '<strong>प्रोग्राम / वर्कशॉप चयन बॉक्स दिखाएं</strong>', cfg.showWorkshopBox, false)}
+            ${renderToggleRow('showRegSysDate', '🗓️ रजिस्ट्रेशन दिनांक (सिस्टम डेट) दिखाएं', cfg.showRegSysDate, true)}
+            ${renderToggleRow('showWsCity', '🏙️ शहर / बैच चयन दिखाएं', cfg.showWsCity, true)}
+            ${renderToggleRow('showWsCategory', '📂 कैटेगरी चुनें दिखाएं', cfg.showWsCategory, true)}
+            ${renderToggleRow('showWsDate', '📅 डेट (दिनांक) दिखाएं', cfg.showWsDate, true)}
+            ${renderToggleRow('showWsTime', '⏰ समय चुनें दिखाएं', cfg.showWsTime, true)}
+            ${renderToggleRow('showWsSummary', '📋 नीचे चयनित वर्कशॉप विवरण कार्ड दिखाएं', cfg.showWsSummary, false)}
+          </div>
+          <div class="form-group mt-8 mb-0">
+            <label for="regmDefaultWsSelect" style="font-size:12px;">डिफ़ॉल्ट वर्कशॉप (यदि चयन बॉक्स/शहर बंद हो तब स्वतः यही जुड़ेगी):</label>
+            <select id="regmDefaultWsSelect">
+              <option value="">🌐 ऑटो (पहली चालू आगामी वर्कशॉप)</option>
+              ${allWsForDefault.map(w => `<option value="${esc(w.id)}" ${cfg.defaultWorkshopId === w.id ? 'selected' : ''}>${esc(w.city)} (${esc(fmtDateIN(w.date))}) — ${esc(w.title)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="regm-card mt-12">
+        <div class="regm-card-title">
+          <span>📅 किस वर्कशॉप / कैटेगरी को अभी लेना है या बंद करना है (तुरंत ON / OFF)</span>
+          <button type="button" class="btn btn-sm btn-outline-blue" data-jump="m-workshop">वर्कशॉप मास्टर खोलें →</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+          <span class="muted-note" style="align-self:center;font-weight:700;">कैटेगरी कंट्रोल:</span>
+          ${catPillsHtml}
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead><tr><th>दिनांक व समय</th><th>शहर / स्थान</th><th>कार्यक्रम</th><th>कैटेगरी</th><th>स्थिति</th><th>रजिस्ट्रेशन चालू / बंद</th></tr></thead>
+            <tbody>${wsControlRowsHtml || '<tr><td colspan="6" class="muted-note">कोई वर्कशॉप उपलब्ध नहीं है।</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
     `;
   }
 
@@ -12964,6 +13397,7 @@
     view_tx_staff: 'Transaction: Staff Payment',
     view_m_category: 'Master: Workshop Category',
     view_m_workshop: 'Master: Workshop & Master Class',
+    view_m_regmaster: 'Master: Online Registration Master',
     view_m_exphead: 'Master: Expense Head',
     view_m_price: 'Master: Pricing & Offers',
     view_m_dealer: 'Master: Dealer',
@@ -17105,6 +17539,111 @@
         flashScreen('save');
         showToast('✔ डिफ़ॉल्ट डैशबोर्ड बैनर वापस सेट हो गए।');
       });
+    });
+
+    // Online Registration Master Controls & Presets
+    const saveAndSyncRegMaster = (toastMsg, reRenderMaster) => {
+      db.registrationMaster = normalizeRegistrationMasterConfig(db.registrationMaster);
+      saveDB();
+      applyRegistrationMasterConfig();
+      syncRegistrationView(null);
+      if (reRenderMaster) renderAdminRegMasterView();
+      if (toastMsg) showToast(toastMsg);
+    };
+
+    $('regmPresetFullBtn')?.addEventListener('click', () => {
+      db.registrationMaster = getDefaultRegistrationMaster();
+      saveAndSyncRegMaster('✔ ऑनलाइन रजिस्ट्रेशन के सभी फ़ील्ड व विकल्प चालू (डिफ़ॉल्ट) हो गए।', true);
+      flashScreen('save');
+    });
+
+    $('regmPresetMinimalBtn')?.addEventListener('click', () => {
+      const minCfg = getDefaultRegistrationMaster();
+      ['studio', 'address', 'clientCity', 'clientState', 'email', 'businessType'].forEach(k => {
+        minCfg.fields[k].show = false;
+        minCfg.fields[k].req = false;
+      });
+      minCfg.showCredentialsBox = false;
+      minCfg.showWorkshopBox = false;
+      db.registrationMaster = minCfg;
+      saveAndSyncRegMaster('✔ छोटा फॉर्म (केवल नाम व मोबाइल) लागू हो गया।', true);
+      flashScreen('save');
+    });
+
+    $('regMasterContent')?.addEventListener('change', e => {
+      const t = e.target;
+      if (!t) return;
+      const cfg = getRegMasterCfg();
+      const boolKey = t.getAttribute('data-regm-bool');
+      if (boolKey && boolKey in cfg) {
+        cfg[boolKey] = !!t.checked;
+        saveAndSyncRegMaster('✔ ऑनलाइन रजिस्ट्रेशन सेटिंग अपडेट हुई।', boolKey === 'formEnabled' || boolKey === 'allowPassFeature');
+        return;
+      }
+      const fShowKey = t.getAttribute('data-regm-field-show');
+      if (fShowKey && cfg.fields[fShowKey]) {
+        cfg.fields[fShowKey].show = !!t.checked;
+        saveAndSyncRegMaster('✔ फ़ील्ड सेटिंग सेव हो गई।', true);
+        return;
+      }
+      const fReqKey = t.getAttribute('data-regm-field-req');
+      if (fReqKey && cfg.fields[fReqKey]) {
+        cfg.fields[fReqKey].req = !!t.checked;
+        saveAndSyncRegMaster('✔ अनिवार्य फ़ील्ड सेटिंग सेव हो गई।', false);
+        return;
+      }
+      const bizKey = t.getAttribute('data-regm-biz');
+      if (bizKey && bizKey in cfg.bizOptions) {
+        cfg.bizOptions[bizKey] = !!t.checked;
+        saveAndSyncRegMaster('✔ Business Type विकल्प अपडेट हुआ।', true);
+        return;
+      }
+      if (t.id === 'regmDefaultState') {
+        cfg.defaultState = t.value || 'CHHATTISGARH';
+        saveAndSyncRegMaster('✔ डिफ़ॉल्ट राज्य सेव हुआ।', false);
+        return;
+      }
+      if (t.id === 'regmDefaultWsSelect') {
+        cfg.defaultWorkshopId = t.value || '';
+        saveAndSyncRegMaster('✔ डिफ़ॉल्ट वर्कशॉप सेव हुई।', false);
+        return;
+      }
+      if (t.id === 'regmPausedMsgInput') {
+        cfg.pausedMessage = t.value.trim() || getDefaultRegistrationMaster().pausedMessage;
+        saveAndSyncRegMaster('✔ संदेश सेव हुआ।', false);
+      }
+    });
+
+    $('regMasterContent')?.addEventListener('click', e => {
+      const catBtn = e.target.closest('[data-regm-toggle-cat]');
+      if (catBtn) {
+        const cid = catBtn.getAttribute('data-regm-toggle-cat');
+        const cat = (db.categories || []).find(c => c.id === cid);
+        if (cat) {
+          cat.enabled = cat.enabled === false;
+          saveDB();
+          renderAdminRegMasterView();
+          renderDashboardView();
+          renderWorkshopsView();
+          syncRegistrationView(null);
+          showToast(`✔ कैटेगरी "${cat.name}" ${cat.enabled ? 'चालू' : 'बंद'} की गई।`);
+        }
+        return;
+      }
+      const wsBtn = e.target.closest('[data-regm-toggle-ws]');
+      if (wsBtn) {
+        const wid = wsBtn.getAttribute('data-regm-toggle-ws');
+        const ws = getWorkshopById(wid);
+        if (ws) {
+          ws.status = isWsOpen(ws) ? 'Closed' : 'Open';
+          saveDB();
+          renderAdminRegMasterView();
+          renderDashboardView();
+          renderWorkshopsView();
+          syncRegistrationView(null);
+          showToast(`✔ वर्कशॉप "${ws.city} (${ws.title})" अब ${ws.status === 'Open' ? 'चालू (Open)' : 'बंद (Closed)'} है।`);
+        }
+      }
     });
 
     $('testBrevoEmailBtn')?.addEventListener('click', () => {

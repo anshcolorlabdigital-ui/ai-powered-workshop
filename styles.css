@@ -766,6 +766,89 @@ body {
   border-radius: 8px;
 }
 
+/* ==================== ONLINE REGISTRATION MASTER ==================== */
+.regm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+  gap: 12px;
+}
+
+.regm-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+}
+
+.regm-card-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #1e3a8a;
+  border-bottom: 1px dashed #cbd5e1;
+  padding-bottom: 6px;
+  margin: 0 0 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.regm-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 7px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.regm-toggle-row.is-sub {
+  margin-left: 14px;
+  background: #f1f5f9;
+}
+
+.regm-chips-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.regm-chip-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #f8fafc;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.regm-chip-toggle.is-on {
+  background: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
+.reg-paused-banner {
+  background: #fef2f2;
+  border: 2px solid #f87171;
+  color: #991b1b;
+  border-radius: 10px;
+  padding: 16px;
+  font-size: 14.5px;
+  font-weight: 700;
+  text-align: center;
+}
+
 @media (max-width: 980px) {
   .dashboard-banner-card {
     grid-template-columns: 1fr;
