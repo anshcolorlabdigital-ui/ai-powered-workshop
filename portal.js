@@ -11873,7 +11873,6 @@
                 <span class="pg-src-pill" style="background:#dbeafe;color:#1e40af;">${esc(ll.type || 'Call')}</span>
                 ${ll.outcome ? `<span class="pg-src-pill" style="background:#dcfce7;color:#166534;">${esc(ll.outcome)}</span>` : ''}
                 ${ll.createdBy ? `<span class="muted-note">द्वारा: ${esc(ll.createdBy)}</span>` : ''}
-                <button type="button" class="pg-act-btn" data-view-fu-recording="${esc(ll.id)}" title="पूरी बातचीत व एडिट खोलें">📄 पूरी बात</button>
               </div>
               <div style="font-weight:700;color:#0f172a;white-space:pre-wrap;word-break:break-word;">${esc(fullTxt)}</div>
             `;
