@@ -5379,10 +5379,47 @@ table.party-grid-table td.pg-email {
   margin-bottom: 6px;
 }
 
+.ws-rep-list-title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 240px;
+}
+
 .ws-rep-list-title {
   font-size: 12.5px;
   font-weight: 800;
   color: #113b94;
+  white-space: nowrap;
+}
+
+.ws-rep-inline-search {
+  min-width: 240px;
+  flex: 0 1 320px;
+  max-width: 100%;
+  padding: 5px 10px;
+  border: 1.5px solid #64748b;
+  border-radius: 6px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+  background: #ffffff;
+}
+
+.ws-rep-inline-search:focus {
+  outline: none;
+  border-color: #1d4ed8;
+  box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.14);
+}
+
+@media (max-width: 760px) {
+  .ws-rep-inline-search {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
 }
 
 .ws-rep-list-controls {

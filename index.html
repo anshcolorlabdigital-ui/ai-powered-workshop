@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261218g" />
+  <link rel="stylesheet" href="styles.css?v=20261223a" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -2364,7 +2364,7 @@
           </div>
           <h2 class="section-red-heading left-align" style="font-size:17px;margin:0;">रजिस्ट्रेशन व सेल रिपोर्ट</h2>
         </div>
-        <div class="ws-rep-filter-bar" style="grid-template-columns:1.55fr 0.85fr 0.78fr 0.85fr 0.95fr 1.15fr;margin-bottom:8px;">
+        <div class="ws-rep-filter-bar" style="grid-template-columns:1.8fr 0.9fr 0.85fr 0.95fr 1.05fr;margin-bottom:8px;">
           <select id="repWorkshopFilter" aria-label="ऑल डाटा">
             <option value="all">ऑल डाटा</option>
           </select>
@@ -2383,13 +2383,15 @@
           <select id="repModeFilter" aria-label="वर्कशॉप कैटेगरी">
             <option value="all">वर्कशॉप कैटेगरी (सभी)</option>
           </select>
-          <input id="repSearchInput" type="search" placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
         </div>
         <div id="reportKpiGrid" class="ws-rep-kpi-strip"></div>
         <div id="wsReportUnpurchasedBanner" class="hidden"></div>
         <div id="wsRepDetailStrip" class="ws-rep-detail-strip"></div>
         <div class="ws-rep-list-toolbar">
-          <div class="ws-rep-list-title">📋 रजिस्ट्रेशन व सेल सूची (<span id="wsRepCountBadge">0</span>)</div>
+          <div class="ws-rep-list-title-wrap">
+            <div class="ws-rep-list-title">📋 रजिस्ट्रेशन व सेल सूची (<span id="wsRepCountBadge">0</span>)</div>
+            <input id="repSearchInput" class="ws-rep-inline-search" type="search" placeholder="🔍 फर्म, नाम, मोबाइल, शहर खोजें..." />
+          </div>
           <div class="ws-rep-list-controls">
             <select id="wsRepLimitSelect" aria-label="पंक्तियों की संख्या">
               <option value="10" selected>10 लाइन</option>
