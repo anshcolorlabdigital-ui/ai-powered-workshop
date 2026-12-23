@@ -9887,9 +9887,9 @@
       .replace(/\{mobile\}/gi, (g && g.mobile) || '');
   }
 
-  /** Build default WhatsApp greeting with Dear Sir/Ma'am, studio name, and client name. */
+  /** Build default WhatsApp greeting with Dear Sir, studio name, and client name. */
   function getDefaultFuWaGreeting(g) {
-    if (!g) return "Dear Sir/Ma'am,\n\n";
+    if (!g) return "Dear Sir,\n\n";
     const name = String(g.name || '').trim();
     const studio = String(g.studio || '').trim();
     const cleanName = (name && name !== '-') ? name : '';
@@ -9900,7 +9900,7 @@
     } else {
       identity = cleanStudio || cleanName;
     }
-    return identity ? `Dear Sir/Ma'am,\n${identity},\n\n` : "Dear Sir/Ma'am,\n\n";
+    return identity ? `Dear Sir,\n${identity},\n\n` : "Dear Sir,\n\n";
   }
 
   /** Return true when selected WhatsApp attachment is an image (by MIME, dataUrl, or extension). */
@@ -10655,12 +10655,12 @@
     return `<button type="button" class="${isOn ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-ai-purchase="${esc(reg.id)}" title="${isOn ? 'AI POWER Purchased सक्रिय (हटाने हेतु क्लिक करें)' : 'AI POWER Purchase चिह्नित करें'}">${esc(lbl)}</button>`;
   }
 
-  /** Shared Regular Client toggle button by normalized member key. */
+  /** Shared Ansh Lab Regular Client toggle button by normalized member key. */
   function buildRegularClientToggleBtnHtml(mk, isRegFlag, customLabel) {
     if (!mk) return '<span class="muted-note">-</span>';
     const isOn = !!isRegFlag;
     const lbl = customLabel || (isOn ? '✔' : 'Mark');
-    return `<button type="button" class="${isOn ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-fu-toggle-regular="${esc(mk)}" title="${isOn ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">${esc(lbl)}</button>`;
+    return `<button type="button" class="${isOn ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-fu-toggle-regular="${esc(mk)}" title="${isOn ? 'अंश लैब रेगुलर क्लाइंट सक्रिय (हटाने हेतु क्लिक करें)' : 'अंश लैब रेगुलर क्लाइंट चिह्नित करें'}">${esc(lbl)}</button>`;
   }
 
   /** True if this registration or its linked Party Master record is marked as Regular Client. */
@@ -10948,7 +10948,7 @@
       { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: absentPct },
       { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
       { tab: 'present_not_bought', title: 'उपस्थित किन्तु खरीद बाकी', num: presentNotBought, pct: '', extraCls: ' is-amber-card' },
-      { tab: 'regular_client', title: 'REGULAR CLIENT', num: regularClientCnt, pct: '', extraCls: ' is-green-card' }
+      { tab: 'regular_client', title: 'अंश लैब रेगुलर क्लाइंट', num: regularClientCnt, pct: '', extraCls: ' is-green-card' }
     ];
 
     if ($('reportKpiGrid')) {
@@ -11035,7 +11035,7 @@
               <th>Type</th>
               <th style="text-align:center;">Att.</th>
               <th class="pg-th-stack">AI POWER<br>PURCHASE</th>
-              <th class="pg-th-stack">REGULAR<br>CLIENT</th>
+              <th class="pg-th-stack">अंश लैब<br>रेगुलर क्लाइंट</th>
               <th>Address</th>
               <th>Data Source</th>
               <th>E-Mail</th>
@@ -11082,7 +11082,7 @@
                   <td class="pg-center">${attHtml}</td>
                   <td class="pg-center">${buildAiPurchaseToggleBtnHtml(r, r.purchased)}</td>
                   <td class="pg-center">
-                    <button type="button" class="${isRegClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-regular-client="${esc(r.id)}" title="${isRegClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">
+                    <button type="button" class="${isRegClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-regular-client="${esc(r.id)}" title="${isRegClient ? 'अंश लैब रेगुलर क्लाइंट सक्रिय (हटाने हेतु क्लिक करें)' : 'अंश लैब रेगुलर क्लाइंट चिह्नित करें'}">
                       ${isRegClient ? '✔' : 'Mark'}
                     </button>
                   </td>
@@ -11777,7 +11777,7 @@
       const unkCnt = groups.filter(g => g.customerCategory === 'unknown').length;
       regSel.innerHTML =
         `<option value="all">⭐ CLIENT TYPE (${groups.length})</option>` +
-        `<option value="regular">⭐ Regular Client (${regCnt})</option>` +
+        `<option value="regular">⭐ अंश लैब रेगुलर क्लाइंट (${regCnt})</option>` +
         `<option value="irregular">🔄 In-Regular Client (${irrCnt})</option>` +
         `<option value="unknown">❓ Unknown Client (${unkCnt})</option>`;
       if (Array.from(regSel.options).some(o => o.value === prevReg)) regSel.value = prevReg;
@@ -11902,7 +11902,7 @@
                         <div class="fu-status-chips-row">
                           <span class="fu-status-chip"><span>Att:</span> ${buildRegAttendanceCellHtml(g.primaryAttReg)}</span>
                           <span class="fu-status-chip"><span>AI POWER:</span> ${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased, g.isPurchased ? '✔ PURCHASED' : 'Mark')}</span>
-                          <span class="fu-status-chip"><span>REGULAR:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient, g.isRegularClient ? '✔ REGULAR' : 'Mark')}</span>
+                          <span class="fu-status-chip"><span>अंश लैब रेगुलर क्लाइंट:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient)}</span>
                           <span class="fu-status-chip fu-cnt-chip">📞 कॉल्स: <strong>${g.callCount}</strong></span>
                           <span class="fu-status-chip fu-wa-cnt-chip">💬 WhatsApp: <strong>${g.waCount}</strong></span>
                         </div>
@@ -11956,7 +11956,7 @@
                         </select>
                         <select id="fuClientTypeSelect" class="fu-client-type-sel is-${esc(clientCat)}" data-fu-client-type="${esc(g.memberKey)}" aria-label="CLIENT TYPE चुनें" title="बातचीत के अनुसार क्लाइंट टाइप चुनें (कस्टमर मास्टर में तुरंत सिंक होगा)">
                           <option value="unknown"${clientCat === 'unknown' ? ' selected' : ''}>⭐ CLIENT TYPE: ❓ Unknown (अनजान)</option>
-                          <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ Regular Client</option>
+                          <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ अंश लैब रेगुलर क्लाइंट</option>
                           <option value="irregular"${clientCat === 'irregular' ? ' selected' : ''}>⭐ CLIENT TYPE: 🔄 In-Regular Client</option>
                         </select>
                       </div>
@@ -12030,7 +12030,7 @@
                     <th>मोबाइल व शहर</th>
                     <th style="text-align:center;">Att.</th>
                     <th class="pg-th-stack">AI POWER<br>PURCHASE</th>
-                    <th class="pg-th-stack">REGULAR<br>CLIENT</th>
+                    <th class="pg-th-stack">अंश लैब<br>रेगुलर क्लाइंट</th>
                     <th>डेटा सोर्स</th>
                     <th style="text-align:center;">कॉल्स</th>
                     <th class="pg-th-stack">WhatsApp<br>मैसेज</th>
@@ -18639,8 +18639,8 @@
             mk,
             nextCat,
             nextCat === 'regular'
-              ? '⭐ रेगुलर कस्टमर मार्क किया गया! (कस्टमर मास्टर सिंक)'
-              : 'रेगुलर कस्टमर मार्क हटाया गया (अनजान कस्टमर में)।'
+              ? '⭐ अंश लैब रेगुलर क्लाइंट मार्क किया गया! (कस्टमर मास्टर सिंक)'
+              : 'अंश लैब रेगुलर क्लाइंट मार्क हटाया गया (अनजान कस्टमर में)।'
           );
         }
         return;
@@ -18651,7 +18651,7 @@
         setMemberCustomerCategoryByKey(
           mk,
           nextCat,
-          nextCat === 'regular' ? '✔ Regular Client चिह्नित किया गया!' : 'Regular Client हटाया गया।'
+          nextCat === 'regular' ? '✔ अंश लैब रेगुलर क्लाइंट चिह्नित किया गया!' : 'अंश लैब रेगुलर क्लाइंट हटाया गया।'
         );
       };
 
