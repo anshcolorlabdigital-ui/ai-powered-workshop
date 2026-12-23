@@ -5422,6 +5422,58 @@ table.party-grid-table td.pg-email {
   }
 }
 
+.fu-status-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fu-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.fu-status-chip.fu-cnt-chip {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  color: #1e40af;
+}
+
+.fu-status-chip.fu-wa-cnt-chip {
+  background: #dcfce7;
+  border-color: #86efac;
+  color: #166534;
+}
+
+.fu-dir-cnt-pill {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 800;
+  font-size: 11.5px;
+  text-align: center;
+}
+
+.fu-dir-cnt-pill.is-wa {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+
 .ws-rep-list-controls {
   display: flex;
   flex-wrap: wrap;

@@ -10126,6 +10126,8 @@
     if (isMobileUa && media.sourceType !== 'none' && !media.fileUrl) {
       const shareRes = await shareFuMediaWithSystemSheet(media, finalMsg);
       if (shareRes === 'shared') {
+        recordFollowupWhatsappLog(g, finalMsg, media);
+        if (currentView === 'r-followup') renderFollowupReportView();
         showToast('✔ WhatsApp शेयर खुला (यदि टेक्स्ट न दिखे तो Paste करें)!');
         return;
       }
@@ -10136,6 +10138,8 @@
     const copiedImg = await copyFuMediaImageToClipboard(media);
 
     window.open(waUrl, '_blank', 'noopener');
+    recordFollowupWhatsappLog(g, finalMsg, media);
+    if (currentView === 'r-followup') renderFollowupReportView();
     if (copiedImg) {
       showToast('✔ WhatsApp टेक्स्ट के साथ खुली & इमेज कॉपी हो गई — चैट में Ctrl + V दबाएं!', 5800);
     } else if (media.sourceType !== 'none' && !media.fileUrl) {
@@ -10592,6 +10596,73 @@
     return map;
   }
 
+  /** True if this followup log represents an outbound WhatsApp message. */
+  function isWhatsappFollowupLog(log) {
+    if (!log) return false;
+    return /whatsapp/i.test(String(log.type || '')) || /^whatsapp\s*sent/i.test(String(log.outcome || ''));
+  }
+
+  /** Record a WhatsApp message dispatch into db.followups and persist cleanly. */
+  function recordFollowupWhatsappLog(g, messageText, media) {
+    if (!g || !g.memberKey) return;
+    if (!Array.isArray(db.followups)) db.followups = [];
+    const now = new Date();
+    const nowDate = getTodayIsoLocal();
+    const nowTime = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    const mediaLabel = (media && media.sourceType !== 'none')
+      ? ` [+${media.code ? media.code + ': ' : ''}${media.title || media.name || 'फ़ाइल'}]`
+      : '';
+    const summarySrc = String(messageText || '').replace(/\s+/g, ' ').trim();
+    const noteSummary = (summarySrc ? summarySrc.slice(0, 95) + (summarySrc.length > 95 ? '…' : '') : 'WhatsApp संदेश भेजा गया') + mediaLabel;
+    db.followups.push({
+      id: makeUniqueFollowupId(),
+      memberKey: g.memberKey,
+      mobile: g.mobile || '',
+      memberName: g.name || '',
+      date: nowDate,
+      time: nowTime,
+      type: 'WhatsApp',
+      outcome: 'WhatsApp Sent',
+      nextDate: '',
+      note: noteSummary,
+      fullTranscript: String(messageText || '') + mediaLabel,
+      createdBy: (session && (session.name || session.userId)) || 'Admin',
+      createdAt: now.toISOString()
+    });
+    saveDB();
+  }
+
+  /** Shared P/A attendance control buttons used by Registration Report & Follow-up tables. */
+  function buildRegAttendanceCellHtml(r) {
+    if (!r || !r.id) return '<span class="muted-note">-</span>';
+    if (r.status === 'Attended') {
+      return `<button type="button" class="ws-att-btn-single is-p" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`;
+    }
+    if (r.status === 'Absent') {
+      return `<button type="button" class="ws-att-btn-single is-a" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`;
+    }
+    return `<div class="ws-att-pair" style="gap:2px;">
+        <button type="button" class="ws-att-pick-btn is-p" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
+        <button type="button" class="ws-att-pick-btn is-a" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
+      </div>`;
+  }
+
+  /** Shared AI POWER Purchase toggle button for a registration record. */
+  function buildAiPurchaseToggleBtnHtml(reg, purchasedFlag, customLabel) {
+    if (!reg || !reg.id) return '<span class="muted-note">-</span>';
+    const isOn = !!(purchasedFlag !== undefined ? purchasedFlag : reg.purchased);
+    const lbl = customLabel || (isOn ? '✔' : 'Mark');
+    return `<button type="button" class="${isOn ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-ai-purchase="${esc(reg.id)}" title="${isOn ? 'AI POWER Purchased सक्रिय (हटाने हेतु क्लिक करें)' : 'AI POWER Purchase चिह्नित करें'}">${esc(lbl)}</button>`;
+  }
+
+  /** Shared Regular Client toggle button by normalized member key. */
+  function buildRegularClientToggleBtnHtml(mk, isRegFlag, customLabel) {
+    if (!mk) return '<span class="muted-note">-</span>';
+    const isOn = !!isRegFlag;
+    const lbl = customLabel || (isOn ? '✔' : 'Mark');
+    return `<button type="button" class="${isOn ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-fu-toggle-regular="${esc(mk)}" title="${isOn ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">${esc(lbl)}</button>`;
+  }
+
   /** True if this registration or its linked Party Master record is marked as Regular Client. */
   function isRegularClientRecord(r, membersByKey) {
     if (!r) return false;
@@ -10986,14 +11057,7 @@
             .replace(/CSC\s*\/\s*Online Job/gi, 'CSC');
           const addrFull = String(r.address || cityRaw || '-').trim();
 
-          const attHtml = r.status === 'Attended'
-            ? `<button type="button" class="ws-att-btn-single is-p" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P) — बदलने के लिए क्लिक करें">P</button>`
-            : (r.status === 'Absent'
-              ? `<button type="button" class="ws-att-btn-single is-a" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="अनुपस्थित (A) — बदलने के लिए क्लिक करें">A</button>`
-              : `<div class="ws-att-pair" style="gap:2px;">
-                  <button type="button" class="ws-att-pick-btn is-p" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Attended" title="उपस्थित (P) चिह्नित करें">P</button>
-                  <button type="button" class="ws-att-pick-btn is-a" style="padding:1px 5px;font-size:10.5px;" data-mark-att="${esc(r.id)}:Absent" title="अनुपस्थित (A) चिह्नित करें">A</button>
-                </div>`);
+          const attHtml = buildRegAttendanceCellHtml(r);
 
           const memberKey = getMemberKeyForReg(r);
           const mem = membersByKey[memberKey] || null;
@@ -11016,11 +11080,7 @@
                   <td><strong>${esc(r.mobile || '-')}</strong></td>
                   <td class="pg-type" title="${esc(r.businessType || '')}">${esc(typeShort.toUpperCase() || '-')}</td>
                   <td class="pg-center">${attHtml}</td>
-                  <td class="pg-center">
-                    <button type="button" class="${r.purchased ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-ai-purchase="${esc(r.id)}" title="${r.purchased ? 'AI POWER Purchased सक्रिय (हटाने हेतु क्लिक करें)' : 'AI POWER Purchase चिह्नित करें'}">
-                      ${r.purchased ? '✔' : 'Mark'}
-                    </button>
-                  </td>
+                  <td class="pg-center">${buildAiPurchaseToggleBtnHtml(r, r.purchased)}</td>
                   <td class="pg-center">
                     <button type="button" class="${isRegClient ? 'ws-grid-tick-btn' : 'ws-grid-mark-btn'}" data-toggle-regular-client="${esc(r.id)}" title="${isRegClient ? 'Regular Client सक्रिय (हटाने हेतु क्लिक करें)' : 'Regular Client चिह्नित करें'}">
                       ${isRegClient ? '✔' : 'Mark'}
@@ -11130,7 +11190,11 @@
         const isInstalled = purchasedRegs.some(x => !!x.softwareInstalled);
         const totalPaid = purchasedRegs.reduce((s, x) => s + (x.paidAmount !== undefined ? Number(x.paidAmount) || 0 : Number(x.finalAmount) || 0), 0);
         const totalDue = purchasedRegs.reduce((s, x) => s + (Number(x.balanceAmount) || 0), 0);
+        const primaryAttReg = wsSorted.find(x => x.status === 'Attended') || wsSorted[wsSorted.length - 1] || null;
+        const primaryPurchReg = purchasedRegs[0] || wsSorted[wsSorted.length - 1] || null;
         const logs = (fuMap[g.memberKey] || []).slice().sort((a, b) => String(b.createdAt || b.date || '').localeCompare(String(a.createdAt || a.date || '')));
+        const waCount = logs.filter(isWhatsappFollowupLog).length;
+        const callCount = logs.length - waCount;
         const customerCategory = getMemberCustomerCategory(mem, g.regs);
         const isRegularClient = customerCategory === 'regular';
         const rawSrc = (mem && mem.dataSource) || firstReg.dataSource || (g.regs.length > 0 ? 'WORKSHOP REGISTRATION' : '');
@@ -11147,6 +11211,10 @@
           attendedCount,
           isPurchased,
           isInstalled,
+          primaryAttReg,
+          primaryPurchReg,
+          waCount,
+          callCount,
           customerCategory,
           isRegularClient,
           primaryPurch,
@@ -11812,6 +11880,13 @@
                     <div style="font-size:13px;color:#334155;font-weight:700;margin-top:2px;">
                       📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
                     </div>
+                    <div class="fu-status-chips-row">
+                      <span class="fu-status-chip"><span>Att:</span> ${buildRegAttendanceCellHtml(g.primaryAttReg)}</span>
+                      <span class="fu-status-chip"><span>AI POWER:</span> ${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased, g.isPurchased ? '✔ PURCHASED' : 'Mark')}</span>
+                      <span class="fu-status-chip"><span>REGULAR:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient, g.isRegularClient ? '✔ REGULAR' : 'Mark')}</span>
+                      <span class="fu-status-chip fu-cnt-chip">📞 कॉल्स: <strong>${g.callCount}</strong></span>
+                      <span class="fu-status-chip fu-wa-cnt-chip">💬 WhatsApp: <strong>${g.waCount}</strong></span>
+                    </div>
                   </div>
                   <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
                 </div>
@@ -11927,8 +12002,12 @@
                     <th class="pg-sr">#</th>
                     <th>मेंबर / स्टूडियो</th>
                     <th>मोबाइल व शहर</th>
+                    <th style="text-align:center;">Att.</th>
+                    <th class="pg-th-stack">AI POWER<br>PURCHASE</th>
+                    <th class="pg-th-stack">REGULAR<br>CLIENT</th>
                     <th>डेटा सोर्स</th>
                     <th style="text-align:center;">कॉल्स</th>
+                    <th class="pg-th-stack">WhatsApp<br>मैसेज</th>
                     <th>अंतिम जवाब</th>
                     <th style="text-align:center;">एक्शन</th>
                   </tr>
@@ -11941,8 +12020,12 @@
                       <td class="pg-sr">${fuPager.startIdx + idx + 1}</td>
                       <td class="pg-clip" title="${esc(g.name)}${g.studio ? ' — ' + esc(g.studio) : ''}"><strong>${esc(g.name)}</strong>${g.studio ? ` <span class="muted-note" style="font-size:10.5px;">(${esc(g.studio)})</span>` : ''}</td>
                       <td><strong>${esc(g.mobile || '-')}</strong> <span style="font-size:10.5px;color:#dc2626;">${esc(g.city)}</span></td>
+                      <td class="pg-center">${buildRegAttendanceCellHtml(g.primaryAttReg)}</td>
+                      <td class="pg-center">${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased)}</td>
+                      <td class="pg-center">${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient)}</td>
                       <td title="${esc(g.sourceLabel)}${showDet ? ' — ' + esc(g.sourceDetail) : ''}"><span class="pg-src-pill" style="${g.sourceStyle}">${esc(g.sourceShort)}</span>${showDet ? ` <strong>${esc(g.sourceDetail)}</strong>` : ''}</td>
-                      <td class="pg-center"><strong>${g.logs.length}</strong></td>
+                      <td class="pg-center"><span class="fu-dir-cnt-pill">${g.callCount}</span></td>
+                      <td class="pg-center"><span class="fu-dir-cnt-pill${g.waCount > 0 ? ' is-wa' : ''}">${g.waCount}</span></td>
                       <td class="pg-addr" title="${g.latestLog ? esc((g.latestLog.outcome ? g.latestLog.outcome + ' — ' : '') + g.latestLog.note) : ''}">${g.latestLog ? `<strong>${esc(fmtDateIN(g.latestLog.date))}</strong> ${g.latestLog.outcome ? esc(g.latestLog.outcome) + ' · ' : ''}${esc(g.latestLog.note)}` : '<span class="muted-note">-</span>'}</td>
                       <td class="pg-center"><button type="button" class="pg-act-btn" data-select-fu-member="${esc(g.memberKey)}">चुनें / कॉल</button></td>
                     </tr>`;
@@ -17761,6 +17844,7 @@
           saveDB();
           renderAttendanceTable();
           if (currentView === 'r-workshop') renderWorkshopReportView();
+          if (currentView === 'r-followup') renderFollowupReportView();
           showToast(st === 'Registered' ? '↺ उपस्थिति रीसेट — अब P या A चुनें' : '✔ उपस्थिति अपडेट हो गई: ' + st);
         }
         return;
@@ -18568,6 +18652,7 @@
           saveDB();
           renderWorkshopReportView();
           if (currentView === 'm-member') renderAdminMembersView();
+          if (currentView === 'r-followup') renderFollowupReportView();
           flashScreen('edit');
           showToast(reg.purchased ? '✔ AI POWER PURCHASE चिह्नित किया गया!' : 'AI POWER PURCHASE हटाया गया।');
         }
@@ -18629,7 +18714,7 @@
       }
 
       const selFuBtn = target.closest('[data-select-fu-member]');
-      if (selFuBtn) {
+      if (selFuBtn && (!target.closest('button, a') || selFuBtn.tagName === 'BUTTON')) {
         selectedFollowupMemberKey = selFuBtn.getAttribute('data-select-fu-member') || '';
         renderFollowupReportView();
         return;
