@@ -4142,6 +4142,12 @@ body.action-flash-delete .theme-card {
   min-width: 0;
 }
 
+.fu-left-col .fu-wa-panel {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
 .fu-right-col .fu-call-panel {
   flex: 1 1 auto;
   display: flex;
@@ -5969,11 +5975,45 @@ table.party-grid-table .pg-src-pill {
   background: #f8fafc;
 }
 
+.fu-party-edit-bar {
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px dashed #cbd5e1;
+}
+
+.fu-call-inline-row {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.fu-call-inline-row #fuTypeSelect {
+  width: auto;
+  min-width: 112px;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
+.fu-call-inline-row #fuNoteInput {
+  flex: 1 1 180px;
+  min-width: 150px;
+}
+
+.fu-call-inline-row #fuVoiceLang {
+  width: auto;
+  padding: 5px 7px;
+  font-size: 12px;
+}
+
 .fu-wa-compose-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 8px;
   align-items: stretch;
+  flex: 1 1 auto;
 }
 
 .fu-wa-send-big-btn {
@@ -6003,14 +6043,15 @@ table.party-grid-table .pg-src-pill {
 
 .fu-wa-msg-box {
   width: 100%;
-  min-height: 82px;
-  padding: 7px 10px;
+  min-height: 160px;
+  height: 100%;
+  padding: 8px 11px;
   border: 1.5px solid #cbd5e1;
   border-radius: 6px;
   background: #fff5f5;
   color: #0f172a;
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   resize: vertical;
 }

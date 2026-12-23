@@ -10020,48 +10020,6 @@
     `;
   }
 
-  function renderFollowupBannerJobsRow(g) {
-    const rawList = Array.isArray(g.businessTypes) && g.businessTypes.length
-      ? g.businessTypes
-      : String(g.businessType || '').split(',').map(s => s.trim()).filter(Boolean);
-    const hasTag = name => rawList.some(b => String(b || '').trim().toLowerCase() === String(name).toLowerCase());
-    const otherEntry = rawList.find(b => /^Other\s*\(/i.test(String(b || '').trim()));
-    const otherText = String(g.businessOther || (otherEntry ? otherEntry.replace(/^Other\s*\((.*)\)$/i, '$1') : '') || '').trim();
-
-    const chkStudio = hasTag('Studio');
-    const chkFlPhoto = hasTag('Freelancer Photo');
-    const chkFlVideo = hasTag('Freelancer Video');
-    const chkAlbum = hasTag('Album Designer');
-    const chkVideo = hasTag('Video Editor');
-    const chkIdCard = hasTag('ID CARD');
-    const chkCsc = hasTag('ON LINE CSC') || hasTag('Online CSC') || hasTag('CSC / Online Job');
-
-    return `
-      <div class="fu-party-jobs-bar" id="fuPartyJobsBar">
-        <div class="fu-jobs-checks">
-          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Studio" ${chkStudio ? 'checked' : ''} /><span>Studio</span></label>
-          <span class="fu-freelancer-box">
-            <span>Freelancer:</span>
-            <label><input type="checkbox" class="fu-job-chk" value="Freelancer Photo" ${chkFlPhoto ? 'checked' : ''} />PHOTO</label>
-            <label><input type="checkbox" class="fu-job-chk" value="Freelancer Video" ${chkFlVideo ? 'checked' : ''} />VIDEO</label>
-          </span>
-          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Album Designer" ${chkAlbum ? 'checked' : ''} /><span>Album Designer</span></label>
-          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="Video Editor" ${chkVideo ? 'checked' : ''} /><span>Video Editor</span></label>
-          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="ID CARD" ${chkIdCard ? 'checked' : ''} /><span>ID CARD</span></label>
-          <label class="fu-job-chip"><input type="checkbox" class="fu-job-chk" value="ON LINE CSC" ${chkCsc ? 'checked' : ''} /><span>ON LINE CSC</span></label>
-          <div class="fu-other-work-wrap">
-            <span>OTHER WORK</span>
-            <input id="fuPartyOtherWork" type="text" value="${esc(otherText)}" placeholder="अन्य कार्य लिखें..." />
-          </div>
-        </div>
-        <div class="fu-party-action-btns">
-          <button type="button" class="fu-party-action-btn is-edit" data-fu-edit-party="${esc(g.memberKey)}" title="पार्टी मास्टर खोलकर मोबाइल/पता एडिट करें">EDIT PARTY</button>
-          <button type="button" class="fu-party-action-btn is-save" data-fu-save-party="${esc(g.memberKey)}" title="टिक किए गए जॉब पार्टी मास्टर में सेव करें">SAVE PARTY</button>
-        </div>
-      </div>
-    `;
-  }
-
   /** Copy current Follow-up WhatsApp image to system clipboard preserving user gesture when prebuilt. */
   async function copyFuMediaImageToClipboard(media) {
     if (!isFuImageMedia(media) || (!media.dataUrl && !media.fileObj)) return false;
@@ -11862,7 +11820,6 @@
         }
         const activeMedia = getActiveFuSelectedMedia();
         warmFuMediaPngBlob(activeMedia);
-        const clientCat = g.customerCategory || 'unknown';
         const latestLogHtml = g.latestLog
           ? (() => {
             const ll = g.latestLog;
@@ -11898,17 +11855,12 @@
                         <div style="font-size:12px;color:#334155;font-weight:700;margin-top:1px;">
                           📍 ${esc(g.address ? g.address + ', ' : '')}${esc(g.city)}${g.state ? ' (' + esc(g.state) + ')' : ''}
                         </div>
-                        <div class="fu-status-chips-row">
-                          <span class="fu-status-chip"><span>Att:</span> ${buildRegAttendanceCellHtml(g.primaryAttReg)}</span>
-                          <span class="fu-status-chip"><span>AI POWER:</span> ${buildAiPurchaseToggleBtnHtml(g.primaryPurchReg, g.isPurchased, g.isPurchased ? '✔ PURCHASED' : 'Mark')}</span>
-                          <span class="fu-status-chip"><span>अंश लैब रेगुलर क्लाइंट:</span> ${buildRegularClientToggleBtnHtml(g.memberKey, g.isRegularClient)}</span>
-                          <span class="fu-status-chip fu-cnt-chip">📞 कॉल्स: <strong>${g.callCount}</strong></span>
-                          <span class="fu-status-chip fu-wa-cnt-chip">💬 WhatsApp: <strong>${g.waCount}</strong></span>
-                        </div>
                       </div>
                       <button type="button" class="fu-nav-arrow-btn" data-select-fu-member="${esc(nextKey)}" ${!nextKey ? 'disabled' : ''} title="अगले क्लाइंट पर जाएं">अगला ▶</button>
                     </div>
-                    ${renderFollowupBannerJobsRow(g)}
+                    <div class="fu-party-edit-bar">
+                      <button type="button" class="fu-party-action-btn is-edit" data-fu-edit-party="${esc(g.memberKey)}" title="पार्टी मास्टर खोलकर मोबाइल/पता/व्यवसाय एडिट करें">EDIT PARTY</button>
+                    </div>
                   </div>
 
                   <div class="fu-panel-box fu-wa-panel">
@@ -11945,23 +11897,16 @@
                       <input type="hidden" id="fuTargetKey" value="${esc(g.memberKey)}" />
                       <input type="hidden" id="fuTargetMobile" value="${esc(g.mobile)}" />
                       <input type="hidden" id="fuTargetName" value="${esc(g.name)}" />
-                      <div class="fu-call-top-row">
+                      <div class="fu-call-inline-row">
                         <select id="fuTypeSelect" required>
-                          <option value="Call">📞 फोन कॉल (Call)</option>
-                          <option value="WhatsApp">💬 व्हाट्सएप (WhatsApp)</option>
-                          <option value="Demo">💻 सॉफ्टवेयर डेमो</option>
-                          <option value="Install">🛠️ इंस्टॉलेशन सपोर्ट</option>
-                          <option value="Recovery">💰 किश्त रिकवरी कॉल</option>
+                          <option value="Call">📞 फोन कॉल</option>
+                          <option value="WhatsApp">💬 WhatsApp</option>
+                          <option value="Demo">💻 डेमो</option>
+                          <option value="Install">🛠️ इंस्टॉल</option>
+                          <option value="Recovery">💰 रिकवरी</option>
                         </select>
-                        <select id="fuClientTypeSelect" class="fu-client-type-sel is-${esc(clientCat)}" data-fu-client-type="${esc(g.memberKey)}" aria-label="CLIENT TYPE चुनें" title="बातचीत के अनुसार क्लाइंट टाइप चुनें (कस्टमर मास्टर में तुरंत सिंक होगा)">
-                          <option value="unknown"${clientCat === 'unknown' ? ' selected' : ''}>⭐ CLIENT TYPE: ❓ Unknown (अनजान)</option>
-                          <option value="regular"${clientCat === 'regular' ? ' selected' : ''}>⭐ CLIENT TYPE: ⭐ अंश लैब रेगुलर क्लाइंट</option>
-                          <option value="irregular"${clientCat === 'irregular' ? ' selected' : ''}>⭐ CLIENT TYPE: 🔄 In-Regular Client</option>
-                        </select>
-                      </div>
-                      <div style="display:flex;gap:5px;margin-top:6px;flex-wrap:wrap;align-items:center;">
-                        <input type="text" id="fuNoteInput" required placeholder="📞 कॉल या 🎤 बोलें दबाकर बात लिखें, या टाइप करें..." style="flex:1;min-width:160px;" />
-                        <select id="fuVoiceLang" style="width:auto;padding:5px 7px;font-size:12px;" title="बोलकर लिखने की भाषा चुनें">
+                        <input type="text" id="fuNoteInput" required placeholder="📞 कॉल या 🎤 बोलें दबाकर बात लिखें, या टाइप करें..." />
+                        <select id="fuVoiceLang" title="बोलकर लिखने की भाषा चुनें">
                           <option value="hi-IN" ${_fuVoiceLangPref === 'hi-IN' ? 'selected' : ''}>🇮🇳 हिंदी</option>
                           <option value="en-IN" ${_fuVoiceLangPref === 'en-IN' ? 'selected' : ''}>🇬🇧 English</option>
                         </select>
@@ -16984,12 +16929,6 @@
     document.addEventListener('change', async e => {
       const t = e.target;
       if (!t) return;
-      if (t.id === 'fuClientTypeSelect') {
-        const mk = t.getAttribute('data-fu-client-type') || '';
-        const val = normalizeCustomerCategory(t.value, false);
-        setMemberCustomerCategoryByKey(mk, val);
-        return;
-      }
       if (t.id === 'fuWaTextTplSelect') {
         const mk = t.getAttribute('data-fu-text-tpl') || '';
         activeFuWaTextTplId = t.value || '';
@@ -18787,44 +18726,6 @@
         } else {
           showToast('⚠️ यह पार्टी अभी पार्टी मास्टर में नहीं मिली।');
         }
-        return;
-      }
-
-      const fuSavePartyBtn = target.closest('[data-fu-save-party]');
-      if (fuSavePartyBtn) {
-        const mk = fuSavePartyBtn.getAttribute('data-fu-save-party') || '';
-        syncMembersFromRegistrations(db, true);
-        const checkedJobs = Array.from(document.querySelectorAll('#fuPartyJobsBar .fu-job-chk:checked')).map(c => c.value);
-        const otherWork = ($('fuPartyOtherWork')?.value || '').trim();
-        const nextTypes = checkedJobs.slice();
-        if (otherWork) nextTypes.push(`Other (${otherWork})`);
-        const nextTypeStr = nextTypes.join(', ');
-        const nowIso = new Date().toISOString();
-        let updatedCount = 0;
-
-        (db.members || []).forEach(m => {
-          const mmk = String(m.mobile || '').replace(/\D/g, '').slice(-10) || ('ID:' + String(m.id || ''));
-          if (mmk === mk) {
-            m.businessTypes = nextTypes.slice();
-            m.businessType = nextTypeStr;
-            m.businessOther = otherWork;
-            m.updatedAt = nowIso;
-            updatedCount++;
-          }
-        });
-        (db.registrations || []).forEach(r => {
-          if (getMemberKeyForReg(r) === mk) {
-            r.businessTypes = nextTypes.slice();
-            r.businessType = nextTypeStr;
-            r.businessOther = otherWork;
-            r.updatedAt = nowIso;
-          }
-        });
-        saveDB();
-        renderFollowupReportView();
-        if (currentView === 'm-member') renderAdminMembersView();
-        flashScreen('save');
-        showToast(updatedCount > 0 ? '✔ पार्टी के कार्य पार्टी मास्टर में सेव हो गए!' : '✔ पार्टी के कार्य सेव हो गए!');
         return;
       }
 
