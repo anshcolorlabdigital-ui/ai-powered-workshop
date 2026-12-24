@@ -9284,7 +9284,7 @@
     const roles = getRolesList().filter(r => !r.isGuest);
     selEl.innerHTML = roles
       .map(r => {
-        const tag = r.loginScope === 'admin' ? ' — एडमिन लॉगिन' : ' — यूज़र लॉगिन';
+        const tag = r.loginScope === 'admin' ? ' — एडमिन लेआउट' : ' — यूज़र लेआउट';
         return `<option value="${esc(r.key)}">${esc(r.label)}${r.lockedAllTrue ? ' 🔒' : ''}${tag}</option>`;
       })
       .join('');
@@ -9330,14 +9330,14 @@
     const roles = getRolesList();
     wrap.innerHTML = `
       <table class="data-table">
-        <thead><tr><th>क्र.</th><th>रोल का नाम (सिंक लेबल)</th><th>लॉगिन टैब / प्रकार</th><th>एक्शन</th></tr></thead>
+        <thead><tr><th>क्र.</th><th>रोल का नाम (सिंक लेबल)</th><th>पैनल लेआउट</th><th>एक्शन</th></tr></thead>
         <tbody>
           ${roles.map((r, i) => {
       const scopeLbl = r.isGuest
         ? '<span class="badge badge-gray">🌐 पब्लिक मोड (बिना लॉगिन)</span>'
         : (r.loginScope === 'admin'
-          ? `<span class="badge badge-red">🛡️ एडमिन लॉगिन${r.lockedAllTrue ? ' 🔒' : ''}</span>`
-          : '<span class="badge badge-blue">👤 यूज़र लॉगिन</span>');
+          ? `<span class="badge badge-red">🛡️ एडमिन लेआउट${r.lockedAllTrue ? ' 🔒' : ''}</span>`
+          : '<span class="badge badge-blue">👤 यूज़र लेआउट</span>');
       const canDelete = !r.isCore && !r.isGuest && !r.lockedAllTrue;
       return `<tr>
               <td>${i + 1}</td>
@@ -9393,7 +9393,7 @@
             userId: a.userId,
             password: a.password,
             roleLabel: rDef.label,
-            loginTabLabel: rDef.loginScope === 'admin' ? '🛡️ एडमिन लॉगिन' : '👤 यूज़र लॉगिन',
+            loginTabLabel: '👤 पोर्टल लॉगिन',
             mobile: a.mobile
           });
           return `<tr>
@@ -17792,24 +17792,14 @@
       });
     });
 
-    // Login Mode Tabs & Refresh & Forms
+    // Unified Portal Login Refresh & Single Form Handler (Users, Staff, Manager, Admin & Super Admin)
     $('refreshLoginFormBtn')?.addEventListener('click', () => {
       $('userPortalLoginForm')?.reset();
-      $('adminLoginForm')?.reset();
       $('portalLoginError')?.classList.add('hidden');
-      $('loginErrorMsg')?.classList.add('hidden');
       $('forgotPasswordBox')?.classList.add('hidden');
       $('forgotEmailStatus')?.classList.add('hidden');
       if ($('forgotEmailStatus')) $('forgotEmailStatus').textContent = '';
       showToast('✔ लॉगिन फॉर्म का डेटा साफ़ (रिफ्रेश) हो गया।');
-    });
-    document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const t = btn.getAttribute('data-ltab');
-        document.querySelectorAll('#loginModeTabs [data-ltab]').forEach(b => b.classList.toggle('active', b === btn));
-        $('userPortalLoginForm')?.classList.toggle('hidden', t !== 'portal');
-        $('adminLoginForm')?.classList.toggle('hidden', t !== 'admin');
-      });
     });
 
     async function pullPublicAdminStateBeforeLogin() {
@@ -17893,19 +17883,27 @@
       const errBox = $('portalLoginError');
       errBox?.classList.add('hidden');
 
-      const dlr = db.dealers.find(d => d.userId.toLowerCase() === uid.toLowerCase() && String(d.password) === pwd);
-      if (dlr) {
+      // 1. Check User Master accounts (Super Admin, Admin, Manager/Promoter, Staff, Workshop Admin, Custom Roles)
+      const adm = await tryAdminLoginCredentials(uid, pwd);
+      if (adm && !/^(dealer|डीलर)/i.test(String(adm.role || '').trim())) {
+        const permRole = resolvePermissionRoleFromUserRole(adm.role);
+        const roleLbl = formatUserMasterRoleLabel(adm.role);
         _repAutoPullAttempted = false;
-        saveSession({ role: 'Dealer', id: dlr.id, userId: dlr.userId, name: dlr.name });
+        saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
         applyThemeAndPermissions();
         navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
         if (!_cloudFullPublicColsLoaded && _cloudFs) {
           pullFromFirestore(false, true);
         }
-        showToast('✔ डीलर लॉगिन सफल: ' + dlr.name);
+        if (isAdminOrSuper(permRole) && _cloudAuth && !_cloudAuth.currentUser) {
+          showToast(`✔ ${roleLbl} लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)`, 4600);
+        } else {
+          showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
+        }
         return;
       }
 
+      // 2. Check registered Member / End User (10-digit mobile + 4-digit PIN)
       if (/^\d{10}$/.test(uid)) {
         await syncCloudRecordsForMobile(uid);
       }
@@ -17922,69 +17920,8 @@
         return;
       }
 
-      const adm = await tryAdminLoginCredentials(uid, pwd);
-      if (adm) {
-        const permRole = resolvePermissionRoleFromUserRole(adm.role);
-        if (isAdminOrSuper(permRole)) {
-          if (errBox) {
-            errBox.textContent = 'एडमिन / सुपर एडमिन कृपया ऊपर "🛡️ एडमिन लॉगिन" टैब से लॉगिन करें!';
-            errBox.classList.remove('hidden');
-          }
-          return;
-        }
-        const roleLbl = formatUserMasterRoleLabel(adm.role);
-        _repAutoPullAttempted = false;
-        saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
-        applyThemeAndPermissions();
-        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
-        if (!_cloudFullPublicColsLoaded && _cloudFs) {
-          pullFromFirestore(false, true);
-        }
-        showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
-        return;
-      }
-
       if (errBox) {
         errBox.textContent = 'गलत यूज़र ID या पासवर्ड/PIN! कृपया पुनः जाँचें।';
-        errBox.classList.remove('hidden');
-      }
-    });
-
-    $('adminLoginForm')?.addEventListener('submit', async e => {
-      e.preventDefault();
-      const uid = $('loginUserId').value.trim();
-      const pwd = $('loginPassword').value.trim();
-      const errBox = $('loginErrorMsg');
-      errBox?.classList.add('hidden');
-
-      const adm = await tryAdminLoginCredentials(uid, pwd);
-      if (adm) {
-        const permRole = resolvePermissionRoleFromUserRole(adm.role);
-        if (!isAdminOrSuper(permRole)) {
-          if (errBox) {
-            errBox.textContent = `यह लॉगिन केवल एडमिन व सुपर एडमिन के लिए है। "${formatUserMasterRoleLabel(adm.role)}" कृपया "👤 यूज़र लॉगिन" टैब से लॉगिन करें!`;
-            errBox.classList.remove('hidden');
-          }
-          return;
-        }
-        const roleLbl = formatUserMasterRoleLabel(adm.role);
-        _repAutoPullAttempted = false;
-        saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
-        applyThemeAndPermissions();
-        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
-        if (!_cloudFullPublicColsLoaded && _cloudFs) {
-          pullFromFirestore(false, true);
-        }
-        if (_cloudAuth && !_cloudAuth.currentUser) {
-          showToast(`✔ ${roleLbl} लॉगिन सफल! (पूरा क्लाउड डेटा सिंक करने हेतु बैकअप व सेटिंग्स में Firebase लॉगिन करें)`, 4600);
-        } else {
-          showToast(`✔ ${roleLbl} लॉगिन सफल: ${adm.name}`);
-        }
-        return;
-      }
-
-      if (errBox) {
-        errBox.textContent = 'गलत एडमिन ID या पासवर्ड! (प्रमोटर / स्टाफ / वर्कशॉप एडमिन कृपया "👤 यूज़र लॉगिन" टैब उपयोग करें)';
         errBox.classList.remove('hidden');
       }
     });

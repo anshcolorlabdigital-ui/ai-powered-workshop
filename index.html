@@ -1817,10 +1817,10 @@
                   <input id="roleLabelInput" type="text" required placeholder="जैसे: प्रमोटर, सुपरवाइजर, ऑपरेटर" />
                 </div>
                 <div class="form-group">
-                  <label for="roleLoginScopeInput">लॉगिन प्रकार (किस टैब से लॉगिन हो)</label>
+                  <label for="roleLoginScopeInput">पैनल लेआउट (यूज़र / एडमिन साइडबार)</label>
                   <select id="roleLoginScopeInput">
-                    <option value="user">👤 यूज़र लॉगिन (परमिशन के अनुसार)</option>
-                    <option value="admin">🛡️ एडमिन लॉगिन (एडमिन पैनल)</option>
+                    <option value="user">👤 यूज़र लेआउट (परमिशन के अनुसार)</option>
+                    <option value="admin">🛡️ एडमिन लेआउट (एडमिन साइड पैनल)</option>
                   </select>
                 </div>
                 <div class="form-group" style="align-self:end;">
@@ -2433,28 +2433,24 @@
         <div class="admin-login-wrapper" style="max-width:540px;">
           <div class="theme-card">
             <div class="card-header-bar">
-              <h3>🔐 पोर्टल लॉगिन (यूज़र लॉगिन / एडमिन लॉगिन)</h3>
+              <h3>🔐 पोर्टल लॉगिन (यूज़र लॉगिन)</h3>
               <button id="refreshLoginFormBtn" type="button" class="btn btn-sm btn-outline-blue"
                 title="लॉगिन फॉर्म का भरा डेटा साफ़ करें">🔄 रिफ्रेश करें</button>
             </div>
-            <div class="subtabs-bar" id="loginModeTabs">
-              <button class="subtab-btn active" data-ltab="portal" type="button">👤 यूज़र लॉगिन</button>
-              <button class="subtab-btn" data-ltab="admin" type="button">🛡️ एडमिन लॉगिन</button>
-            </div>
 
-            <!-- Tab A: User Login (End User / Dealer / Promoter / Staff / Workshop Admin) -->
+            <!-- Single Unified Login Form for All Users, Staff, Manager, Admin & Super Admin -->
             <form id="userPortalLoginForm" class="styled-form">
               <div class="form-group">
-                <label for="portalUserId">यूज़र आईडी (मोबाइल / प्रमोटर / स्टाफ / वर्कशॉप एडमिन ID) *</label>
-                <input id="portalUserId" type="text" required placeholder="जैसे: 9876543212 या अपना User ID" />
+                <label for="portalUserId">यूज़र आईडी (मोबाइल नंबर या एडमिन / सुपर एडमिन / मैनेजर / स्टाफ ID) *</label>
+                <input id="portalUserId" type="text" required placeholder="जैसे: मोबाइल नंबर या User ID (admin)" />
               </div>
               <div class="form-group">
                 <label for="portalPassword">पासवर्ड / PIN *</label>
-                <input id="portalPassword" type="password" required placeholder="4-अंक PIN या पासवर्ड दर्ज करें" />
+                <input id="portalPassword" type="password" required placeholder="पासवर्ड या 4-अंक PIN दर्ज करें" />
               </div>
               <div id="portalLoginError" class="error-banner hidden"></div>
               <div class="card-actions-row">
-                <button type="submit" class="btn btn-primary">लॉगिन करें</button>
+                <button type="submit" class="btn btn-primary">🔐 लॉगिन करें</button>
                 <button id="forgotPasswordBtn" class="btn btn-outline-dark" type="button">❓ पासवर्ड भूल गए?</button>
               </div>
 
@@ -2490,25 +2486,7 @@
               </div>
 
               <div class="setup-hint-box">
-                <strong>यूज़र लॉगिन (सभी यूज़र):</strong> एंड यूज़र <code>9876543212</code> / <code>1234</code> | प्रमोटर, स्टाफ व वर्कशॉप एडमिन भी यहीं लॉगिन करें।
-              </div>
-            </form>
-
-            <!-- Tab B: Admin & Super Admin Only -->
-            <form id="adminLoginForm" class="styled-form hidden">
-              <div class="form-group">
-                <label for="loginUserId">एडमिन / सुपर एडमिन यूज़र आईडी *</label>
-                <input id="loginUserId" type="text" required placeholder="जैसे: admin" />
-              </div>
-              <div class="form-group">
-                <label for="loginPassword">एडमिन पासवर्ड *</label>
-                <input id="loginPassword" type="password" required placeholder="पासवर्ड दर्ज करें" />
-              </div>
-              <div id="loginErrorMsg" class="error-banner hidden"></div>
-              <button type="submit" class="btn btn-primary btn-block">🛡️ एडमिन लॉगिन करें</button>
-              <div class="setup-hint-box">
-                <strong>केवल एडमिन व सुपर एडमिन:</strong> डिफ़ॉल्ट सुपर एडमिन ID <code>admin</code> | पासवर्ड
-                <code>admin123</code> (अन्य सभी यूज़र "👤 यूज़र लॉगिन" टैब से लॉगिन करें)
+                <strong>एकल लॉगिन (सभी के लिए):</strong> सुपर एडमिन (<code>admin</code> / <code>admin123</code>), एडमिन, मैनेजर, स्टाफ, वर्कशॉप एडमिन और एंड यूज़र (<code>9876543212</code> / <code>1234</code>) सभी यहीं से लॉगिन करें।
               </div>
             </form>
           </div>
@@ -3042,7 +3020,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261224a"></script>
+  <script src="portal.js?v=20261224b"></script>
 </body>
 
 </html>
