@@ -361,56 +361,6 @@
         dash_slide_launching: true,
         dash_slide_ws_offer: true
       },
-      Dealer: {
-        view_dashboard: true,
-        view_software: true,
-        view_workshops: true,
-        view_registration: true,
-        view_add_user: true,
-        view_help: true,
-        view_attendance: true,
-        att_bypass_location: false,
-        view_tx_sale: true,
-        view_tx_received: false,
-        view_tx_expense: false,
-        view_tx_staff: false,
-        view_m_category: false,
-        view_m_workshop: false,
-        view_m_exphead: false,
-        view_m_price: false,
-        view_m_dealer: false,
-        view_m_developer: false,
-        view_m_partner: false,
-        view_m_staff: false,
-        view_m_datasource: false,
-        view_m_admin: false,
-        view_m_member: false,
-        view_m_customer: false,
-        view_m_whatsapp: false,
-        view_m_permissions: false,
-        view_r_workshop: true,
-        view_r_followup: true,
-        view_r_staff: false,
-        view_r_financial: false,
-        view_r_ledger: false,
-        view_r_credentials: false,
-        view_user: true,
-        view_backup: false,
-        eu_view_pass: false,
-        eu_view_software: true,
-        eu_change_pin: false,
-        dlr_view_sales: true,
-        dlr_view_ledger: true,
-        dlr_change_pass: true,
-        manage_installments: true,
-        view_dash_banner: true,
-        view_dash_carousel: true,
-        dash_slide_features: true,
-        dash_slide_benefits: true,
-        dash_slide_mrp: true,
-        dash_slide_launching: true,
-        dash_slide_ws_offer: true
-      },
       Admin: {
         view_dashboard: true,
         view_software: true,
@@ -1868,10 +1818,12 @@
     out.settings.sampleFutureClearedV1 = true;
     if (!out.settings.upiId) out.settings.upiId = '9111999801@ybl';
     out.admins = Array.isArray(out.admins) && out.admins.length
-      ? out.admins.filter(Boolean).map(a => Object.assign({}, a, {
-        userId: String(a.userId || a.username || 'admin'),
-        password: String(a.password || a.pass || 'admin123')
-      }))
+      ? out.admins
+        .filter(a => a && !/^(dealer|डीलर)/i.test(String(a.role || '').trim()))
+        .map(a => Object.assign({}, a, {
+          userId: String(a.userId || a.username || 'admin'),
+          password: String(a.password || a.pass || 'admin123')
+        }))
       : def.admins;
 
     // Ensure default admin/admin123 works even on previously saved localStorage data
@@ -3481,7 +3433,6 @@
       { key: 'Public', label: 'पब्लिक मोड (Public)', loginScope: 'guest', isCore: true, isGuest: true, lockedAllTrue: false },
       { key: 'End User', label: 'यूज़र (End User)', loginScope: 'user', isCore: true, isGuest: false, lockedAllTrue: false },
       { key: 'Promoter', label: 'प्रमोटर (Promoter)', loginScope: 'user', isCore: true, isGuest: false, lockedAllTrue: false },
-      { key: 'Dealer', label: 'डीलर (Dealer)', loginScope: 'user', isCore: true, isGuest: false, lockedAllTrue: false },
       { key: 'Staff', label: 'स्टाफ (Staff)', loginScope: 'user', isCore: false, isGuest: false, lockedAllTrue: false },
       { key: 'Workshop Admin', label: 'वर्कशॉप एडमिन', loginScope: 'user', isCore: false, isGuest: false, lockedAllTrue: false },
       { key: 'Admin', label: 'एडमिन (Admin)', loginScope: 'admin', isCore: true, isGuest: false, lockedAllTrue: false },
@@ -3506,7 +3457,10 @@
     const defPerms = getDefaultRolePermissions();
     const curPerms = (t.rolePermissions && typeof t.rolePermissions === 'object') ? t.rolePermissions : {};
 
-    let list = Array.isArray(t.roles) && t.roles.length ? t.roles.filter(r => r && r.key) : [];
+    const isRemovedDealerRole = k => /^(dealer|डीलर(\s*\(dealer\))?)$/i.test(String(k || '').trim());
+    let list = Array.isArray(t.roles) && t.roles.length
+      ? t.roles.filter(r => r && r.key && !isRemovedDealerRole(r.key))
+      : [];
     if (!list.length) {
       list = defList.map(r => Object.assign({}, r));
     } else {
@@ -3531,7 +3485,7 @@
     }
 
     Object.keys(curPerms).forEach(k => {
-      if (k && !list.some(r => r.key === k)) {
+      if (k && !isRemovedDealerRole(k) && !list.some(r => r.key === k)) {
         list.push({
           key: k,
           label: k,
@@ -3575,7 +3529,6 @@
     else if (low.includes('workshop') || low.includes('वर्कशॉप')) aliasKey = 'Workshop Admin';
     else if (low.includes('promoter') || low.includes('प्रमोटर')) aliasKey = 'Promoter';
     else if (low.includes('staff') || low.includes('स्टाफ')) aliasKey = 'Staff';
-    else if (low.includes('dealer') || low.includes('डीलर')) aliasKey = 'Dealer';
     else if (low === 'end user' || low === 'user' || low.includes('एंड यूज़र') || low === 'यूज़र') aliasKey = 'End User';
     else if (low === 'public' || low === 'guest' || low.includes('पब्लिक')) aliasKey = 'Public';
     else if (low === 'admin' || low === 'एडमिन' || low.includes('admin')) aliasKey = 'Admin';
@@ -3943,7 +3896,7 @@
 
   const DEFAULT_DASH_BANNER_SRC = 'banner.jpg?v=20261223l';
   const DEFAULT_DASH_SIDE_BANNER_SRC = 'ai-power-banner.jpg?v=20261223l';
-  const DEFAULT_DASH_EVENT_BANNER_SRC = 'workshop-event-banner.jpg?v=20261223l';
+  const DEFAULT_DASH_EVENT_BANNER_SRC = 'workshop-event-banner.jpg?v=20261224a';
 
   function setBannerImageWithFallback(imgEl, src, fallbackSrc) {
     if (!imgEl) return;
@@ -9432,6 +9385,7 @@
         <thead><tr><th>नाम</th><th>User ID</th><th>पासवर्ड</th><th>रोल / शहर</th><th>एक्शन</th></tr></thead>
         <tbody>
           ${db.admins
+        .filter(a => a && !/^(dealer|डीलर)/i.test(String(a.role || '').trim()))
         .map(a => {
           const rDef = getRoleDef(a.role);
           const waHref = buildUserCredsWaHref({
@@ -10843,7 +10797,7 @@
         ${sideHtml}
         <div class="perm-detail-pane">
           <div class="perm-search-bar">
-            <input id="permQuickSearchInput" type="search" class="compact-input" placeholder="🔍 कोई भी परमिशन खोजें (जैसे: MRP, डीलर, रिपोर्ट, पासवर्ड)..." />
+            <input id="permQuickSearchInput" type="search" class="compact-input" placeholder="🔍 कोई भी परमिशन खोजें (जैसे: MRP, रजिस्ट्रेशन, फॉलोअप, पासवर्ड)..." />
           </div>
           ${panelsHtml}
           <p id="permSearchEmptyMsg" class="muted-note hidden" style="padding:14px;">खोज के अनुसार कोई परमिशन नहीं मिली।</p>
@@ -18030,7 +17984,7 @@
       }
 
       if (errBox) {
-        errBox.textContent = 'गलत एडमिन ID या पासवर्ड! (डीलर / प्रमोटर / स्टाफ कृपया "👤 यूज़र लॉगिन" टैब उपयोग करें)';
+        errBox.textContent = 'गलत एडमिन ID या पासवर्ड! (प्रमोटर / स्टाफ / वर्कशॉप एडमिन कृपया "👤 यूज़र लॉगिन" टैब उपयोग करें)';
         errBox.classList.remove('hidden');
       }
     });
