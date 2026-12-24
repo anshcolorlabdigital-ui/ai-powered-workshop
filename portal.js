@@ -1429,6 +1429,8 @@
   let _fuWaLocalFileState = null;
   let _fuPrebuiltPngCache = { key: '', blob: null, promise: null };
   let _waMasterDraftFile = null;
+  let _bootHadSavedStorage = false;
+  let _bootInitialPullTimedOut = false;
 
   function loadDB() {
     let raw = null;
@@ -1448,6 +1450,7 @@
     }
 
     if (!raw) {
+      _bootHadSavedStorage = typeof window === 'undefined' || !/^https?:$/i.test((window.location && window.location.protocol) || '');
       const def = createDefaultData();
       recoverFollowupsFromTinyBackup(def);
       persistLocalSnapshot(def);
@@ -1455,9 +1458,11 @@
     }
 
     try {
+      _bootHadSavedStorage = true;
       const parsed = JSON.parse(raw);
       return migrateDB(parsed);
     } catch (e) {
+      _bootHadSavedStorage = typeof window === 'undefined' || !/^https?:$/i.test((window.location && window.location.protocol) || '');
       const def = createDefaultData();
       recoverFollowupsFromTinyBackup(def);
       persistLocalSnapshot(def);
@@ -1850,6 +1855,7 @@
   let _cloudAuth = null;
   let _cloudPushTimer = null;
   let _isApplyingCloudPull = false;
+  let _pendingCloudPushQueued = false;
   let _cloudInitialPullOk = false;
   let _cloudFullPublicColsLoaded = false;
   let _cloudQuotaExhausted = false;
@@ -1857,6 +1863,8 @@
   let _cloudLastRegCount = null;
   let _lastPullAt = 0;
   let _lastPubStateSig = '';
+  let _lastPermsSig = '';
+  const _lastBannerSigs = {};
   const _sessionBootIso = new Date().toISOString();
   const PENDING_CLOUD_KEY = 'ai_power_pending_cloud_v1';
   const _cloudKnownIds = {};
@@ -2240,20 +2248,136 @@
     return Object.values(map);
   }
 
-  function applyPublicStateSnapshot(d, includePricing) {
+  const BANNER_SETTING_DOC_MAP = {
+    dashboardBannerDataUrl: 'banner_main',
+    dashboardSideBannerDataUrl: 'banner_side',
+    dashboardEventBannerDataUrl: 'banner_event'
+  };
+
+  function stripLargeSettingsForState(settingsObj) {
+    const out = Object.assign({}, settingsObj || {});
+    Object.keys(BANNER_SETTING_DOC_MAP).forEach(k => {
+      delete out[k];
+    });
+    return out;
+  }
+
+  function getCleanRolesForCloud(rolesArr) {
+    return (Array.isArray(rolesArr) ? rolesArr : []).map(r => {
+      if (!r || typeof r !== 'object') return r;
+      const copy = Object.assign({}, r);
+      delete copy._localPendingSync;
+      return copy;
+    });
+  }
+
+  function buildPublicStateCloudPayload(src) {
+    const t = src || {};
+    return {
+      settings: stripLargeSettingsForState(t.settings),
+      pricing: t.pricing || {},
+      workshopPricing: t.workshopPricing || {},
+      items: t.items || [],
+      roles: getCleanRolesForCloud(t.roles),
+      rolePermissions: t.rolePermissions || {},
+      registrationMaster: t.registrationMaster || getDefaultRegistrationMaster(),
+      partySources: t.partySources || [],
+      waTextTemplates: t.waTextTemplates || []
+    };
+  }
+
+  function buildPermissionsCloudPayload(src) {
+    const t = src || {};
+    const permsSrc = t.rolePermissions || {};
+    return {
+      roles: getCleanRolesForCloud(t.roles),
+      rolePermissions: permsSrc,
+      rolePermsUpdatedAt: String((t.settings && t.settings.rolePermsUpdatedAt) || t.rolePermsUpdatedAt || '')
+    };
+  }
+
+  function hasLocalPendingRoleOrPermSync() {
+    return !!(
+      (db.settings && db.settings.rolePermsPendingSync) ||
+      (db.roles || []).some(r => r && r._localPendingSync)
+    );
+  }
+
+  function markRolesPendingSync(specificRoleKey) {
+    db.settings = db.settings || {};
+    db.settings.rolePermsUpdatedAt = new Date().toISOString();
+    db.settings.rolePermsPendingSync = true;
+    const roles = getRolesList();
+    if (specificRoleKey) {
+      const target = roles.find(r => r && r.key === specificRoleKey);
+      if (target && !target.lockedAllTrue) target._localPendingSync = true;
+    } else {
+      roles.forEach(r => {
+        if (r && !r.lockedAllTrue) r._localPendingSync = true;
+      });
+    }
+  }
+
+  function applyPublicStateSnapshot(d, includePricing, permsDocData, bannerDocsMap) {
     if (!d || typeof d !== 'object') return;
     const prevAdmins = Array.isArray(db.admins) ? db.admins : [];
     const prevRoles = Array.isArray(db.roles) ? db.roles : [];
+    const prevSettings = Object.assign({}, db.settings || {});
     const localPendingRoleKeys = new Set(
       prevRoles.filter(r => r && r.key && r._localPendingSync).map(r => r.key)
     );
     const localUsedRoleKeys = new Set(
       prevAdmins.filter(a => a && a.role && a._localPendingSync).map(a => String(a.role))
     );
+    const hasLocalPendingPerms = !!prevSettings.rolePermsPendingSync || localPendingRoleKeys.size > 0;
+    const localPermsAt = String(prevSettings.rolePermsUpdatedAt || '');
+    const statePermsAt = String((d.settings && d.settings.rolePermsUpdatedAt) || '');
+    const docPermsAt = String((permsDocData && (permsDocData.rolePermsUpdatedAt || permsDocData.updatedAt)) || '');
+    const usePermsDoc = !!(
+      permsDocData &&
+      typeof permsDocData === 'object' &&
+      (permsDocData.rolePermissions || Array.isArray(permsDocData.roles)) &&
+      (!statePermsAt || !docPermsAt || docPermsAt >= statePermsAt)
+    );
+    const cloudPermsAt = usePermsDoc ? (docPermsAt || statePermsAt) : statePermsAt;
+    const cloudRolesSrc = usePermsDoc && Array.isArray(permsDocData.roles) && permsDocData.roles.length
+      ? permsDocData.roles
+      : d.roles;
+    const cloudRolePermsSrc = usePermsDoc && permsDocData.rolePermissions && typeof permsDocData.rolePermissions === 'object'
+      ? permsDocData.rolePermissions
+      : d.rolePermissions;
+    const keepLocalPermsOverCloud = hasLocalPendingPerms || (
+      localPermsAt && (!cloudPermsAt || localPermsAt > cloudPermsAt)
+    );
 
     if (d.settings) {
       db.settings = Object.assign({}, db.settings, d.settings);
     }
+    db.settings = db.settings || {};
+
+    // Restore banners safely: prefer split banner_* docs unless local unsaved banner edit is pending
+    Object.entries(BANNER_SETTING_DOC_MAP).forEach(([field, docId]) => {
+      if (prevSettings.bannersPendingSync) {
+        if (prevSettings[field] !== undefined) db.settings[field] = prevSettings[field];
+        return;
+      }
+      if (bannerDocsMap && Object.prototype.hasOwnProperty.call(bannerDocsMap, docId)) {
+        const bDoc = bannerDocsMap[docId];
+        db.settings[field] = (bDoc && typeof bDoc.dataUrl === 'string') ? bDoc.dataUrl : '';
+      } else if (!(d.settings && typeof d.settings[field] === 'string' && d.settings[field]) && typeof prevSettings[field] === 'string' && prevSettings[field] && !d.settings.bannersMigratedV1) {
+        db.settings[field] = prevSettings[field];
+      }
+    });
+    if (prevSettings.bannersPendingSync) db.settings.bannersPendingSync = true;
+    if (prevSettings.partySourcesPendingSync) db.settings.partySourcesPendingSync = true;
+    if (keepLocalPermsOverCloud) {
+      db.settings.rolePermsPendingSync = !!prevSettings.rolePermsPendingSync;
+      if (localPermsAt) db.settings.rolePermsUpdatedAt = localPermsAt;
+    } else {
+      db.settings.rolePermsPendingSync = false;
+      if (cloudPermsAt) db.settings.rolePermsUpdatedAt = cloudPermsAt;
+    }
+
     if (d.registrationMaster && typeof d.registrationMaster === 'object') {
       db.registrationMaster = normalizeRegistrationMasterConfig(d.registrationMaster);
     }
@@ -2269,8 +2393,8 @@
       ensureItemsInitialized(db);
     }
 
-    if (Array.isArray(d.roles) && d.roles.length) {
-      const mergedRoles = d.roles.map(cr => {
+    if (!keepLocalPermsOverCloud && Array.isArray(cloudRolesSrc) && cloudRolesSrc.length) {
+      const mergedRoles = cloudRolesSrc.map(cr => {
         if (!cr || !cr.key) return null;
         const lr = prevRoles.find(x => x && x.key === cr.key);
         if (lr && lr._localPendingSync) return Object.assign({}, lr);
@@ -2286,12 +2410,12 @@
       db.roles = mergedRoles;
     }
 
-    if (d.rolePermissions && typeof d.rolePermissions === 'object') {
+    if (!keepLocalPermsOverCloud && cloudRolePermsSrc && typeof cloudRolePermsSrc === 'object') {
       if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
-      Object.keys(d.rolePermissions).forEach(r => {
+      Object.keys(cloudRolePermsSrc).forEach(r => {
         if (r === 'Super Admin' || localPendingRoleKeys.has(r)) return;
-        if (d.rolePermissions[r] && typeof d.rolePermissions[r] === 'object') {
-          db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, d.rolePermissions[r]);
+        if (cloudRolePermsSrc[r] && typeof cloudRolePermsSrc[r] === 'object') {
+          db.rolePermissions[r] = Object.assign({}, db.rolePermissions[r] || {}, cloudRolePermsSrc[r]);
         }
       });
     }
@@ -2310,7 +2434,7 @@
     if (Array.isArray(d.waTextTemplates)) {
       db.waTextTemplates = mergeCloudDocsById(db.waTextTemplates || [], d.waTextTemplates).filter(x => x && !x.deleted);
     }
-    if (Array.isArray(d.waMediaTemplates)) {
+    if (Array.isArray(d.waMediaTemplates) && d.waMediaTemplates.length) {
       db.waMediaTemplates = mergeCloudDocsById(db.waMediaTemplates || [], d.waMediaTemplates).filter(x => x && !x.deleted);
     }
     ensureRolesInitialized(db);
@@ -2339,25 +2463,36 @@
         let cloudHadMatchingVerifiers = false;
         let quotaHit = false;
         _cloudLastColError = '';
-        _isApplyingCloudPull = true;
+        let pubStateRaw = null;
+        let pubPermsRaw = null;
+        const pubBannerMap = {};
         try {
-          const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
-          if (pubStateDoc.exists) {
-            const d = pubStateDoc.data() || {};
-            cloudHadMatchingVerifiers = Array.isArray(d.settings && d.settings.adminAuthVerifiers);
-            applyPublicStateSnapshot(d, true);
-            _lastPubStateSig = docSig({
-              settings: db.settings || {},
-              pricing: db.pricing || {},
-              workshopPricing: db.workshopPricing || {},
-              items: db.items || [],
-              roles: db.roles || [],
-              rolePermissions: db.rolePermissions || {},
-              registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
-              partySources: db.partySources || [],
-              waTextTemplates: db.waTextTemplates || [],
-              waMediaTemplates: db.waMediaTemplates || []
-            });
+          const pubSnap = await _cloudFs.collection('portal_public').get();
+          pubSnap.forEach(doc => {
+            if (doc.id === 'state') pubStateRaw = doc.data() || {};
+            else if (doc.id === 'permissions') pubPermsRaw = doc.data() || {};
+            else if (Object.values(BANNER_SETTING_DOC_MAP).includes(doc.id)) {
+              const bd = doc.data() || {};
+              pubBannerMap[doc.id] = bd;
+              _lastBannerSigs[doc.id] = docSig({ dataUrl: typeof bd.dataUrl === 'string' ? bd.dataUrl : '' });
+            }
+          });
+          if (!pubStateRaw) {
+            const pubStateDoc = await _cloudFs.collection('portal_public').doc('state').get();
+            if (pubStateDoc.exists) pubStateRaw = pubStateDoc.data() || {};
+          }
+          if (pubStateRaw) {
+            cloudHadMatchingVerifiers = Array.isArray(pubStateRaw.settings && pubStateRaw.settings.adminAuthVerifiers);
+            _lastPubStateSig = docSig(buildPublicStateCloudPayload(pubStateRaw));
+            if (pubPermsRaw) {
+              _lastPermsSig = docSig(buildPermissionsCloudPayload(pubPermsRaw));
+            }
+            _isApplyingCloudPull = true;
+            try {
+              applyPublicStateSnapshot(pubStateRaw, true, pubPermsRaw, pubBannerMap);
+            } finally {
+              _isApplyingCloudPull = false;
+            }
           }
         } catch (stateErr) {
           if (isFirestoreQuotaErr(stateErr)) {
@@ -2382,11 +2517,16 @@
             recordCloudSigs(col, docs);
             if (col === 'registrations') _cloudLastRegCount = docs.length;
             if (docs.length) {
-              if (col === 'waTemplates') {
-                applyWaTemplateDocsList(db, docs);
-              } else {
-                db[col] = mergeCloudDocsById(db[col], docs);
-                if (col === 'members') deduplicateMembersList(db);
+              _isApplyingCloudPull = true;
+              try {
+                if (col === 'waTemplates') {
+                  applyWaTemplateDocsList(db, docs);
+                } else {
+                  db[col] = mergeCloudDocsById(db[col], docs);
+                  if (col === 'members') deduplicateMembersList(db);
+                }
+              } finally {
+                _isApplyingCloudPull = false;
               }
             }
           } catch (colErr) {
@@ -2418,52 +2558,52 @@
           await syncCloudRecordsForMobile(session.mobile);
         }
 
+        let needPushPublicNow = false;
         if (isFbAdminPull) {
           db.settings = db.settings || {};
           const nextCounts = computeWsPublicCountsMap();
           const countsChanged = docSig(nextCounts) !== docSig(db.settings.wsPublicCounts || {});
           if (countsChanged) db.settings.wsPublicCounts = nextCounts;
-          if (countsChanged || !cloudHadMatchingVerifiers || !verifiersMatchAdmins(db.admins, db.settings.adminAuthVerifiers)) {
-            refreshLocalAdminVerifiers();
-            try {
-              const stPayload = {
-                settings: db.settings || {},
-                pricing: db.pricing || {},
-                workshopPricing: db.workshopPricing || {},
-                items: db.items || [],
-                roles: db.roles || [],
-                rolePermissions: db.rolePermissions || {},
-                registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
-                partySources: db.partySources || [],
-                waTextTemplates: db.waTextTemplates || [],
-                waMediaTemplates: db.waMediaTemplates || [],
-                updatedAt: new Date().toISOString()
-              };
-              await _cloudFs.collection('portal_public').doc('state').set(stPayload, { merge: true });
-              _lastPubStateSig = docSig({
-                settings: stPayload.settings,
-                pricing: stPayload.pricing,
-                workshopPricing: stPayload.workshopPricing,
-                items: stPayload.items,
-                roles: stPayload.roles,
-                rolePermissions: stPayload.rolePermissions,
-                registrationMaster: stPayload.registrationMaster,
-                partySources: stPayload.partySources,
-                waTextTemplates: stPayload.waTextTemplates,
-                waMediaTemplates: stPayload.waMediaTemplates
-              });
-            } catch (vPushErr) { }
+          const hasPendingPerms = hasLocalPendingRoleOrPermSync();
+          const hasPendingBanners = !!db.settings.bannersPendingSync;
+          const hasPendingAdmins = (db.admins || []).some(a => a && a._localPendingSync);
+          const hasPendingPartySrc = !!db.settings.partySourcesPendingSync;
+          const needsPubPermsDoc = !pubPermsRaw || hasPendingPerms;
+          const legacyStateHadBanners = !!(pubStateRaw && pubStateRaw.settings && (
+            pubStateRaw.settings.dashboardBannerDataUrl ||
+            pubStateRaw.settings.dashboardSideBannerDataUrl ||
+            pubStateRaw.settings.dashboardEventBannerDataUrl
+          ));
+          if (
+            countsChanged ||
+            !cloudHadMatchingVerifiers ||
+            !verifiersMatchAdmins(db.admins, db.settings.adminAuthVerifiers) ||
+            hasPendingPerms ||
+            hasPendingBanners ||
+            hasPendingAdmins ||
+            hasPendingPartySrc ||
+            needsPubPermsDoc ||
+            legacyStateHadBanners
+          ) {
+            needPushPublicNow = true;
           }
         }
-        syncMembersFromRegistrations(db, true);
-        (db.members || []).forEach(m => {
-          if (m && m.dataSource) m.dataSource = normalizePartyDataSource(m.dataSource);
-        });
-        (db.registrations || []).forEach(r => {
-          if (r && r.dataSource) r.dataSource = normalizePartyDataSource(r.dataSource);
-        });
-        persistLocalSnapshot(db);
-        _isApplyingCloudPull = false;
+        _isApplyingCloudPull = true;
+        try {
+          syncMembersFromRegistrations(db, true);
+          (db.members || []).forEach(m => {
+            if (m && m.dataSource) m.dataSource = normalizePartyDataSource(m.dataSource);
+          });
+          (db.registrations || []).forEach(r => {
+            if (r && r.dataSource) r.dataSource = normalizePartyDataSource(r.dataSource);
+          });
+          persistLocalSnapshot(db);
+        } finally {
+          _isApplyingCloudPull = false;
+        }
+        if (needPushPublicNow) {
+          await pushToFirestore(false, false);
+        }
         await flushPendingCloudQueue();
         if (_cloudLastColError && /followups/i.test(_cloudLastColError)) {
           _cloudSyncState = 'perm_error';
@@ -2474,7 +2614,10 @@
         }
         const hasUnsyncedFollowups = _cloudFullPublicColsLoaded && _cloudKnownIds.followups &&
           (db.followups || []).some(f => f && f.id && !_cloudKnownIds.followups.has(String(f.id)));
-        if (hasUnsyncedFollowups) scheduleCloudPush();
+        if (hasUnsyncedFollowups || _pendingCloudPushQueued) {
+          _pendingCloudPushQueued = false;
+          scheduleCloudPush();
+        }
         applyThemeAndPermissions();
         if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
           navigateTo(getFirstAllowedView(), true);
@@ -2526,35 +2669,81 @@
       if (isFbAdmin) {
         db.settings = db.settings || {};
         db.settings.wsPublicCounts = computeWsPublicCountsMap();
-        db.settings.partySourcesPendingSync = false;
-        db.roles = (db.roles || []).map(r => (r && r._localPendingSync ? Object.assign({}, r, { _localPendingSync: false }) : r));
-        db.admins = (db.admins || []).map(a => (a && a._localPendingSync ? Object.assign({}, a, { _localPendingSync: false }) : a));
         refreshLocalAdminVerifiers();
-        const cleanRoles = (db.roles || []).map(r => {
-          const copy = Object.assign({}, r);
-          delete copy._localPendingSync;
-          return copy;
-        });
-        const pubObj = {
-          settings: db.settings || {},
-          pricing: db.pricing || {},
-          workshopPricing: db.workshopPricing || {},
-          items: db.items || [],
-          roles: cleanRoles,
-          rolePermissions: db.rolePermissions || {},
-          registrationMaster: db.registrationMaster || getDefaultRegistrationMaster(),
-          partySources: db.partySources || [],
-          waTextTemplates: db.waTextTemplates || [],
-          waMediaTemplates: db.waMediaTemplates || []
-        };
-        const pubSig = docSig(pubObj);
-        if (forceAll || !_cloudInitialPullOk || pubSig !== _lastPubStateSig) {
-          await _cloudFs.collection('portal_public').doc('state').set(
-            Object.assign({}, pubObj, { updatedAt: new Date().toISOString() }),
-            { merge: true }
+        const nowIso = new Date().toISOString();
+
+        // 1. Upload individual banner docs FIRST so removing legacy state banner bloat never drops banners
+        let allBannersOk = true;
+        const bannerEntries = Object.entries(BANNER_SETTING_DOC_MAP);
+        for (let b = 0; b < bannerEntries.length; b++) {
+          const [field, docId] = bannerEntries[b];
+          const val = typeof db.settings[field] === 'string' ? db.settings[field] : '';
+          const bPayload = { dataUrl: val };
+          const bSig = docSig(bPayload);
+          const hasRemoteDoc = Object.prototype.hasOwnProperty.call(_lastBannerSigs, docId);
+          if (forceAll || db.settings.bannersPendingSync || (!hasRemoteDoc && val) || (hasRemoteDoc && bSig !== _lastBannerSigs[docId])) {
+            try {
+              await _cloudFs.collection('portal_public').doc(docId).set({
+                dataUrl: val,
+                updatedAt: nowIso
+              });
+              _lastBannerSigs[docId] = bSig;
+            } catch (bErr) {
+              allBannersOk = false;
+              if (isFirestoreQuotaErr(bErr)) throw bErr;
+              _cloudLastColError = docId + ': ' + ((bErr && (bErr.code || bErr.message)) || 'Banner write failed');
+            }
+          }
+        }
+        if (allBannersOk) {
+          db.settings.bannersPendingSync = false;
+          db.settings.bannersMigratedV1 = true;
+        }
+
+        // 2. Upload dedicated lightweight permissions doc + lightweight state doc (~25 KB total)
+        const permsObj = buildPermissionsCloudPayload(db);
+        const permsSig = docSig(permsObj);
+        const needPermsWrite = forceAll || !_cloudInitialPullOk || permsSig !== _lastPermsSig || hasLocalPendingRoleOrPermSync();
+        if (needPermsWrite) {
+          await _cloudFs.collection('portal_public').doc('permissions').set(
+            Object.assign({}, permsObj, { updatedAt: nowIso })
           );
+          _lastPermsSig = permsSig;
+        }
+
+        const prevPartyPending = !!db.settings.partySourcesPendingSync;
+        const prevRolePermsPending = !!db.settings.rolePermsPendingSync;
+        db.settings.partySourcesPendingSync = false;
+        db.settings.rolePermsPendingSync = false;
+        const pubObj = buildPublicStateCloudPayload(db);
+        const pubSig = docSig(pubObj);
+        const fvDelete = (typeof window !== 'undefined' && window.firebase && window.firebase.firestore && window.firebase.firestore.FieldValue && window.firebase.firestore.FieldValue.delete)
+          ? window.firebase.firestore.FieldValue.delete()
+          : null;
+        if (forceAll || !_cloudInitialPullOk || pubSig !== _lastPubStateSig || prevPartyPending || prevRolePermsPending) {
+          const stateToWrite = Object.assign({}, pubObj, { updatedAt: nowIso });
+          if (fvDelete) {
+            stateToWrite.settings = Object.assign({}, stateToWrite.settings);
+            if (allBannersOk) {
+              Object.keys(BANNER_SETTING_DOC_MAP).forEach(k => { stateToWrite.settings[k] = fvDelete; });
+            }
+            stateToWrite.waMediaTemplates = fvDelete;
+          }
+          try {
+            await _cloudFs.collection('portal_public').doc('state').set(stateToWrite, { merge: true });
+          } catch (stateWriteErr) {
+            // Restore pending flags if cloud write failed so local changes are NEVER overwritten on next pull
+            db.settings.partySourcesPendingSync = prevPartyPending;
+            db.settings.rolePermsPendingSync = prevRolePermsPending;
+            throw stateWriteErr;
+          }
           _lastPubStateSig = pubSig;
         }
+
+        // Clear _localPendingSync ONLY after Firestore writes actually succeeded
+        db.roles = (db.roles || []).map(r => (r && r._localPendingSync ? Object.assign({}, r, { _localPendingSync: false }) : r));
+        db.admins = (db.admins || []).map(a => (a && a._localPendingSync ? Object.assign({}, a, { _localPendingSync: false }) : a));
+        persistLocalSnapshot(db);
       }
 
       let syncedRegsCnt = 0;
@@ -2700,10 +2889,11 @@
       _cloudQuotaExhausted = false;
       _cloudSyncState = isFbAdmin ? 'synced' : 'public_synced';
       updateCloudSyncBadges(isFbAdmin ? '☁️ Cloud Live (Admin)' : '☁️ Cloud Synced', 'badge-green');
+      syncPermCloudStatusBanner();
       if (showFeedback) {
         showToast(
-          totalWritten > 0
-            ? `✔ क्लाउड सिंक सफल! (${totalWritten} बदलाव अपलोड; कुल ${(db.registrations || []).length} रजिस्ट्रेशन)`
+          totalWritten > 0 || isFbAdmin
+            ? `✔ क्लाउड सिंक सफल! (${totalWritten} रिकॉर्ड अपलोड; कुल ${(db.registrations || []).length} रजिस्ट्रेशन)`
             : `✔ क्लाउड पहले से अप-टू-डेट है (${(db.registrations || []).length} रजिस्ट्रेशन सिंक)`
         );
       }
@@ -2714,18 +2904,24 @@
         _cloudSyncState = 'quota';
         updateCloudSyncBadges('⚠️ Cloud कोटा पूर्ण (1:30 PM रीसेट / Blaze)', 'badge-amber');
       } else {
-        updateCloudSyncBadges('⚠️ Cloud Auth आवश्यक (Local Safe)', 'badge-amber');
+        _cloudLastColError = (e && (e.code || e.message || String(e))) || 'Cloud write failed';
+        updateCloudSyncBadges(/permission/i.test(_cloudLastColError) ? '⚠️ Cloud Auth आवश्यक (Local Safe)' : '⚠️ Cloud Write Error (Local Safe)', 'badge-amber');
       }
+      syncPermCloudStatusBanner();
       return false;
     }
   }
 
   function scheduleCloudPush() {
-    if (_isApplyingCloudPull || !_cloudFs) return;
+    if (!_cloudFs) return;
+    if (_isApplyingCloudPull) {
+      _pendingCloudPushQueued = true;
+      return;
+    }
     clearTimeout(_cloudPushTimer);
     _cloudPushTimer = setTimeout(() => {
       pushToFirestore(false);
-    }, 600);
+    }, 500);
   }
 
   async function initFirebaseCloudSync() {
@@ -2733,12 +2929,23 @@
       updateCloudSyncBadges('💾 लोकल मोड (Offline/File)', 'badge-blue');
       return;
     }
+    const splashTimer = setTimeout(() => {
+      if (!_bootHadSavedStorage && !_cloudInitialPullOk) {
+        _bootInitialPullTimedOut = true;
+        syncDashCarouselVisibility();
+      }
+    }, 3500);
     try {
       updateCloudSyncBadges('⏳ Cloud जुड़ रहा है...', 'badge-blue');
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
       await loadScriptOnce('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js');
-      if (!window.firebase) return;
+      if (!window.firebase) {
+        clearTimeout(splashTimer);
+        _bootInitialPullTimedOut = true;
+        syncDashCarouselVisibility();
+        return;
+      }
       if (!window.firebase.apps.length) {
         window.firebase.initializeApp(FIREBASE_WEB_CONFIG);
       }
@@ -2749,9 +2956,13 @@
         if (stEl) {
           stEl.textContent = user ? '✅ Firebase Auth लॉगिन सक्रिय: ' + (user.email || 'Admin') : 'ℹ️ पब्लिक रीड/रजिस्ट्रेशन सक्रिय · एडमिन फुल राइट के लिए Firebase Email/Password से लॉगिन करें।';
         }
+        syncPermCloudStatusBanner();
         pullFromFirestore(false);
       });
     } catch (e) {
+      clearTimeout(splashTimer);
+      _bootInitialPullTimedOut = true;
+      syncDashCarouselVisibility();
       updateCloudSyncBadges('💾 लोकल मोड (Cloud Offline)', 'badge-amber');
     }
   }
@@ -3940,7 +4151,10 @@
     const isAdminOrDealer = !!(session && isPrivilegedDeskRole(session.role));
     const map = getSlideAllowedMap();
     const allowedIndices = [0, 1, 2].filter(i => map[i]);
-    const permAllows = allowedIndices.length > 0;
+    const awaitingInitialCloudPerms = !_bootHadSavedStorage && !_cloudInitialPullOk && !_bootInitialPullTimedOut &&
+      typeof window !== 'undefined' && /^https?:$/i.test((window.location && window.location.protocol) || '') &&
+      (!session || session.role === 'End User');
+    const permAllows = allowedIndices.length > 0 && !awaitingInitialCloudPerms;
 
     if (hideBtn) hideBtn.classList.toggle('hidden', !isAdminOrDealer);
 
@@ -4860,7 +5074,7 @@
       $('swPricingCard').classList.toggle('hidden', !hasAnyVisiblePrice);
     }
     if ($('swMainModulesCard')) {
-      $('swMainModulesCard').classList.toggle('hidden', !(hasPermission('dash_slide_features') || hasPermission('dash_slide_benefits')));
+      $('swMainModulesCard').classList.toggle('hidden', !hasPermission('dash_slide_features'));
     }
 
     const dlrBox = $('swDealerMyPriceBox');
@@ -10727,7 +10941,41 @@
     $('umUsersPanel')?.classList.toggle('hidden', activeUserMgmtTab !== 'users' || !canUsers);
   }
 
+  function syncPermCloudStatusBanner() {
+    const el = $('permCloudSyncBanner');
+    if (!el) return;
+    el.classList.remove('hidden', 'is-synced', 'is-local-only', 'is-error');
+    const hasPending = hasLocalPendingRoleOrPermSync();
+    if (!_cloudFs) {
+      el.classList.add('is-local-only');
+      el.innerHTML = '💾 लोकल/ऑफ़लाइन मोड — परमिशन इस ब्राउज़र में सेव हो रही हैं।';
+      return;
+    }
+    const fbUser = _cloudAuth && _cloudAuth.currentUser;
+    if (fbUser) {
+      el.classList.add(hasPending && _cloudLastColError ? 'is-error' : 'is-synced');
+      el.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span>✅ <strong>क्लाउड लाइव सिंक सक्रिय (${esc(fbUser.email || 'Admin')})</strong> — यहाँ बदली गई परमिशन पब्लिक मोड व सभी डिवाइस पर तुरंत सेव होंगी।${hasPending ? ' <em style="color:#b45309;">(⏳ क्लाउड पर भेजा जा रहा है...)</em>' : ''}</span>
+          <button type="button" id="permSyncNowBtn" class="btn btn-sm btn-outline-blue">☁️ अभी Cloud सिंक जांचें</button>
+        </div>
+        ${_cloudLastColError && hasPending ? `<div style="margin-top:4px;color:#b91c1c;">⚠️ पिछली क्लाउड त्रुटि: ${esc(_cloudLastColError)}</div>` : ''}
+      `;
+      return;
+    }
+    el.classList.add('is-local-only');
+    el.innerHTML = `
+      <div>⚠️ <strong>महत्वपूर्ण चेतावनी — Firebase क्लाउड लॉगिन सक्रिय नहीं है!</strong> बिना Firebase लॉगिन के परमिशन बदलाव <em>केवल इसी ब्राउज़र</em> में रहेंगे और पब्लिक मोड / अन्य डिवाइस पर वापस पुराने दिखेंगे।${hasPending ? ' <strong style="color:#b91c1c;">(आपके पास कुछ लोकल बदलाव सिंक होने बाकी हैं!)</strong>' : ''}</div>
+      <div class="perm-fb-quick-row">
+        <input id="permFbEmail" type="email" placeholder="Firebase Admin ईमेल" value="${esc($('fbAdminEmailInput')?.value || '')}" />
+        <input id="permFbPass" type="password" placeholder="Firebase Admin पासवर्ड" />
+        <button id="permFbLoginBtn" type="button" class="btn btn-primary btn-sm">🔐 Firebase से जोड़ें व Cloud में सेव करें</button>
+      </div>
+    `;
+  }
+
   function renderPermissionsMatrix() {
+    syncPermCloudStatusBanner();
     const wrap = $('rolePermissionsMatrixWrap');
     if (!wrap) return;
     const roleDefs = getRolesList();
@@ -16615,7 +16863,7 @@
         if (!target.isGuest && !target.lockedAllTrue) {
           target.loginScope = scopeVal === 'admin' ? 'admin' : 'user';
         }
-        target._localPendingSync = !(_cloudAuth && _cloudAuth.currentUser);
+        markRolesPendingSync(target.key);
         ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
@@ -16642,10 +16890,11 @@
           isCore: false,
           isGuest: false,
           lockedAllTrue: false,
-          _localPendingSync: !(_cloudAuth && _cloudAuth.currentUser)
+          _localPendingSync: true
         });
         if (!db.rolePermissions) db.rolePermissions = getDefaultRolePermissions();
         db.rolePermissions[newKey] = createDefaultRolePermMap(loginScope);
+        markRolesPendingSync(newKey);
         ensureRolesInitialized(db);
         saveDB();
         resetRoleManageForm();
@@ -16676,6 +16925,7 @@
         askConfirm(`⚠️ क्या आप वाकई रोल "${rDef.label}" को हटाना चाहते हैं? (परमिशन कॉलम भी हट जाएगा)`, () => {
           db.roles = (db.roles || []).filter(x => x.key !== key);
           if (db.rolePermissions) delete db.rolePermissions[key];
+          markRolesPendingSync();
           ensureRolesInitialized(db);
           saveDB();
           resetRoleManageForm();
@@ -17049,9 +17299,7 @@
       if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
       const nextVal = !!chk.checked;
       db.rolePermissions[roleKey][key] = nextVal;
-      if (roleDef && !(_cloudAuth && _cloudAuth.currentUser)) {
-        roleDef._localPendingSync = true;
-      }
+      markRolesPendingSync(roleKey);
 
       const allPermsChks = Array.from(document.querySelectorAll('.perm-check'));
       if (key === 'view_dash_carousel') {
@@ -17069,9 +17317,16 @@
 
       saveDB();
       applyThemeAndPermissions();
+      syncPermCloudStatusBanner();
       if (currentView === 'dashboard') renderDashboardView();
       else if (currentView === 'software') renderSoftwareView();
-      showToast(`✔ ${roleDef ? roleDef.label : roleKey} परमिशन तुरंत सेव हुई (${nextVal ? 'चालू' : 'बंद'})।`);
+      const hasFb = !!(_cloudAuth && _cloudAuth.currentUser);
+      showToast(
+        !_cloudFs || hasFb
+          ? `✔ ${roleDef ? roleDef.label : roleKey} परमिशन सेव हुई (${nextVal ? 'चालू' : 'बंद'})`
+          : `⚠️ ${roleDef ? roleDef.label : roleKey} केवल लोकल में सेव (${nextVal ? 'चालू' : 'बंद'}) — क्लाउड सिंक हेतु ऊपर Firebase लॉगिन करें`,
+        !_cloudFs || hasFb ? 2800 : 4800
+      );
     });
     $('rolePermissionsMatrixWrap')?.addEventListener('click', e => {
       const grpBtn = e.target.closest('[data-perm-group]');
@@ -17087,7 +17342,7 @@
     });
 
     $('saveRolePermissionsBtn')?.addEventListener('click', () => {
-      askConfirm('क्या आप सभी रोल की परमिशन सेव करना चाहते हैं? (सुपर एडमिन हमेशा फुल चालू रहेगा)', () => {
+      askConfirm('क्या आप सभी रोल की परमिशन सेव करना चाहते हैं? (सुपर एडमिन हमेशा फुल चालू रहेगा)', async () => {
         document.querySelectorAll('.perm-check').forEach(chk => {
           const role = chk.getAttribute('data-perm-role');
           const key = chk.getAttribute('data-perm-key');
@@ -17096,17 +17351,30 @@
           const roleKey = roleDef ? roleDef.key : role;
           if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
           db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
-          if (roleDef && !roleDef.lockedAllTrue && !(_cloudAuth && _cloudAuth.currentUser)) {
-            roleDef._localPendingSync = true;
-          }
         });
+        markRolesPendingSync();
         ensureRolesInitialized(db);
-        saveDB();
+        persistLocalSnapshot(db);
         applyThemeAndPermissions();
         if (currentView === 'dashboard') renderDashboardView();
         else if (currentView === 'software') renderSoftwareView();
+        syncPermCloudStatusBanner();
         flashScreen('edit');
-        showToast('✔ सभी रोल की परमिशन सफलतापूर्वक सेव हो गईं।');
+
+        if (_cloudFs && _cloudAuth && _cloudAuth.currentUser) {
+          clearTimeout(_cloudPushTimer);
+          const ok = await pushToFirestore(false, false);
+          syncPermCloudStatusBanner();
+          if (ok) {
+            showToast('✔ सभी रोल की परमिशन लोकल और Cloud (Live पब्लिक मोड) दोनों में सफलतापूर्वक सेव हो गईं!', 4200);
+          } else {
+            showToast('⚠️ परमिशन लोकल में सेव हैं, पर Cloud पर सेव नहीं हो सकीं: ' + (_cloudLastColError || 'त्रुटि'), 5500);
+          }
+        } else if (_cloudFs) {
+          showToast('⚠️ केवल इसी ब्राउज़र (लोकल) में सेव हुआ! पब्लिक मोड पर लागू करने हेतु ऊपर "Firebase से जोड़ें" बटन से लॉगिन करें।', 5500);
+        } else {
+          showToast('✔ सभी रोल की परमिशन सफलतापूर्वक सेव हो गईं।');
+        }
       });
     });
 
@@ -17437,7 +17705,7 @@
         const res = await compressImageToDataUrl(file, maxDim, 0.84);
         const dataUrl = (res && res.dataUrl) || '';
         if (!dataUrl) throw new Error('खाली इमेज डेटा');
-        db.settings = Object.assign({}, db.settings || {}, { [settingKey]: dataUrl });
+        db.settings = Object.assign({}, db.settings || {}, { [settingKey]: dataUrl, bannersPendingSync: true });
         saveDB();
         applyDashboardBannerFromSettings();
         renderCompanyProfileTab();
@@ -17485,7 +17753,8 @@
           dashboardBannerDataUrl: '',
           dashboardSideBannerDataUrl: '',
           dashboardEventBannerDataUrl: '',
-          dashboardEventBannerEnabled: true
+          dashboardEventBannerEnabled: true,
+          bannersPendingSync: true
         });
         saveDB();
         applyDashboardBannerFromSettings();
@@ -17991,31 +18260,57 @@
       showToast('✔ आपकी प्रोफ़ाइल (ईमेल / स्टूडियो / पता) सफलतापूर्वक अपडेट हो गई!');
     });
 
-    $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true, true));
-    $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
-    $('fbAdminAuthBtn')?.addEventListener('click', async () => {
-      const em = ($('fbAdminEmailInput')?.value || '').trim();
-      const pw = ($('fbAdminPassInput')?.value || '').trim();
-      const stEl = $('fbAdminAuthStatus');
+    async function signInFirebaseAdminWithCreds(em, pw, statusEl, forcePushPending) {
       if (!em || !pw) {
         showToast('कृपया Firebase Admin ईमेल व पासवर्ड दर्ज करें।');
-        return;
+        return false;
       }
       if (!_cloudAuth) {
         showToast('Firebase क्लाउड केवल https:// लाइव साइट (या ऑनलाइन मोड) पर उपलब्ध है।');
-        return;
+        return false;
       }
       try {
         await _cloudAuth.signInWithEmailAndPassword(em, pw);
-        if (stEl) stEl.textContent = '✅ Firebase Auth सफल (' + em + ') — अब फुल एडमिन सिंक चालू है!';
-        showToast('✔ Firebase क्लाउड लॉगिन सफल!');
-        if (Date.now() - _lastPullAt > 2500) {
-          await pullFromFirestore(true);
+        if (statusEl) statusEl.textContent = '✅ Firebase Auth सफल (' + em + ') — अब फुल एडमिन सिंक चालू है!';
+        if (_cloudPullPromise) {
+          await _cloudPullPromise;
+        } else if (Date.now() - _lastPullAt > 2500) {
+          await pullFromFirestore(false);
         }
+        if (hasLocalPendingRoleOrPermSync() || (db.settings && db.settings.bannersPendingSync)) {
+          await pushToFirestore(true, false);
+        } else if (forcePushPending) {
+          showToast('✔ Firebase क्लाउड लॉगिन सफल व सभी परमिशन Cloud पर सिंक हैं!', 4200);
+        } else {
+          showToast('✔ Firebase क्लाउड लॉगिन सफल!');
+        }
+        syncPermCloudStatusBanner();
+        return true;
       } catch (err) {
-        if (stEl) stEl.textContent = '❌ लॉगिन त्रुटि: ' + (err && err.message ? err.message : 'अमान्य विवरण');
+        if (statusEl) statusEl.textContent = '❌ लॉगिन त्रुटि: ' + (err && err.message ? err.message : 'अमान्य विवरण');
         showToast('❌ Firebase Auth विफल: ' + (err && err.message ? err.message : 'त्रुटि'), 4500);
+        return false;
       }
+    }
+
+    $('permCloudSyncBanner')?.addEventListener('click', async e => {
+      if (e.target.closest('#permFbLoginBtn')) {
+        const em = ($('permFbEmail')?.value || '').trim();
+        const pw = ($('permFbPass')?.value || '').trim();
+        if ($('fbAdminEmailInput') && em) $('fbAdminEmailInput').value = em;
+        await signInFirebaseAdminWithCreds(em, pw, $('fbAdminAuthStatus'), true);
+      } else if (e.target.closest('#permSyncNowBtn')) {
+        await pushToFirestore(true, false);
+        syncPermCloudStatusBanner();
+      }
+    });
+
+    $('cloudPullNowBtn')?.addEventListener('click', () => pullFromFirestore(true, true));
+    $('cloudPushNowBtn')?.addEventListener('click', () => pushToFirestore(true, false));
+    $('fbAdminAuthBtn')?.addEventListener('click', () => {
+      const em = ($('fbAdminEmailInput')?.value || '').trim();
+      const pw = ($('fbAdminPassInput')?.value || '').trim();
+      signInFirebaseAdminWithCreds(em, pw, $('fbAdminAuthStatus'), false);
     });
 
     $('dlrChangePassForm')?.addEventListener('submit', e => {
