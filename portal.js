@@ -11358,8 +11358,143 @@
     return `${pager.startIdx + 1}–${pager.startIdx + pager.shown.length} / ${pager.total}`;
   }
 
+  /** Format a Date into compact 12-hour clock string with seconds (e.g. 04:05:59 PM). */
+  function formatLocalTime12h(dt) {
+    if (!(dt instanceof Date) || isNaN(dt.getTime())) return '-';
+    let h = dt.getHours();
+    const m = String(dt.getMinutes()).padStart(2, '0');
+    const s = String(dt.getSeconds()).padStart(2, '0');
+    const ap = h >= 12 ? 'PM' : 'AM';
+    h = h % 12;
+    if (h === 0) h = 12;
+    return `${String(h).padStart(2, '0')}:${m}:${s} ${ap}`;
+  }
+
+  /** Parse registration createdAt / regDate / date into chronological timestamp & display labels. */
+  function getRegTimestampInfo(r) {
+    const rawCreated = String((r && r.createdAt) || '').trim();
+    const rawDate = String((r && (r.regDate || r.date)) || '').trim().slice(0, 10);
+    let dt = null;
+    let hasTime = false;
+
+    if (rawCreated) {
+      const hasExplicitTz = /([zZ]|[+-]\d{2}:?\d{2})$/.test(rawCreated);
+      if (hasExplicitTz) {
+        const parsed = new Date(rawCreated);
+        if (!isNaN(parsed.getTime())) {
+          dt = parsed;
+          hasTime = true;
+        }
+      } else {
+        const m = rawCreated.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+        if (m) {
+          hasTime = m[4] !== undefined;
+          dt = new Date(
+            Number(m[1]),
+            Number(m[2]) - 1,
+            Number(m[3]),
+            hasTime ? Number(m[4]) : 23,
+            hasTime ? Number(m[5]) : 59,
+            hasTime ? Number(m[6] || 0) : 59
+          );
+        } else {
+          const parsed = new Date(rawCreated);
+          if (!isNaN(parsed.getTime())) {
+            dt = parsed;
+            hasTime = /\d{1,2}:\d{2}/.test(rawCreated);
+          }
+        }
+      }
+    }
+
+    if (!dt && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+      const [y, mo, d] = rawDate.split('-').map(Number);
+      dt = new Date(y, mo - 1, d, 23, 59, 59);
+    }
+
+    if (!dt || isNaN(dt.getTime())) {
+      return {
+        tsMs: Number.MAX_SAFE_INTEGER,
+        isoDate: rawDate || '',
+        shortDate: rawDate ? `${rawDate.slice(8, 10)}-${rawDate.slice(5, 7)}-${rawDate.slice(2, 4)}` : '-',
+        fullDate: rawDate ? fmtDateIN(rawDate) : '-',
+        time12: '-',
+        hasTime: false
+      };
+    }
+
+    const yyyy = String(dt.getFullYear());
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    const isoDate = `${yyyy}-${mm}-${dd}`;
+    return {
+      tsMs: dt.getTime(),
+      isoDate,
+      shortDate: `${dd}-${mm}-${yyyy.slice(-2)}`,
+      fullDate: `${dd}-${mm}-${yyyy}`,
+      time12: hasTime ? formatLocalTime12h(dt) : '-',
+      hasTime
+    };
+  }
+
+  /** Compute per-workshop chronological registration rank (#1..N) and Top-5 early discount eligibility. */
+  function getWorkshopRegRankMap(regs) {
+    const src = Array.isArray(regs) ? regs : (db.registrations || []);
+    const byWs = {};
+    src.forEach((r, idx) => {
+      if (!r || !r.id) return;
+      const wsKey = String(r.workshopId || '__direct__').trim() || '__direct__';
+      if (!byWs[wsKey]) byWs[wsKey] = [];
+      byWs[wsKey].push({ reg: r, idx, info: getRegTimestampInfo(r) });
+    });
+
+    const rankMap = {};
+    Object.keys(byWs).forEach(wsKey => {
+      const earlyCalc = getPricingCalc(getPricingSourceForWs(wsKey === '__direct__' ? 'global' : wsKey));
+      const earlyLimit = Math.max(1, Number(earlyCalc && earlyCalc.offerEarlyCount) || 5);
+      const list = byWs[wsKey].slice().sort((a, b) => {
+        if (a.info.tsMs !== b.info.tsMs) return a.info.tsMs - b.info.tsMs;
+        const na = (String(a.reg.id || '').match(/(\d+)$/) || [])[1];
+        const nb = (String(b.reg.id || '').match(/(\d+)$/) || [])[1];
+        if (na && nb && Number(na) !== Number(nb)) return Number(na) - Number(nb);
+        return a.idx - b.idx;
+      });
+      list.forEach((entry, pos) => {
+        const rank = pos + 1;
+        rankMap[entry.reg.id] = {
+          rank,
+          total: list.length,
+          earlyLimit,
+          isEarlyEligible: rank <= earlyLimit,
+          info: entry.info
+        };
+      });
+    });
+    return rankMap;
+  }
+
+  /** Sort Total Registration rows using the selected time/default order. */
+  function sortWorkshopReportRows(rows, rankMap) {
+    const mode = $('wsRepSortSelect')?.value || 'time_asc';
+    const list = (Array.isArray(rows) ? rows : []).slice();
+    if (mode === 'default') return list;
+    const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const dir = mode === 'time_desc' ? -1 : 1;
+    return list.sort((a, b) => {
+      const ra = rMap[a.id];
+      const rb = rMap[b.id];
+      const ta = ra ? ra.info.tsMs : getRegTimestampInfo(a).tsMs;
+      const tb = rb ? rb.info.tsMs : getRegTimestampInfo(b).tsMs;
+      if (ta !== tb) return (ta - tb) * dir;
+      const ka = ra ? ra.rank : 999999;
+      const kb = rb ? rb.rank : 999999;
+      if (ka !== kb) return (ka - kb) * dir;
+      return String(a.id || '').localeCompare(String(b.id || '')) * dir;
+    });
+  }
+
   /** Render the fixed Details & Log History strip above the Registration & Sales list. */
-  function renderWorkshopReportDetailStrip(selectedReg, membersByKey) {
+  function renderWorkshopReportDetailStrip(selectedReg, membersByKey, rankMap) {
     const strip = $('wsRepDetailStrip');
     if (!strip) return;
     if (!selectedReg) {
@@ -11370,6 +11505,9 @@
       `;
       return;
     }
+
+    const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const selRank = rMap[selectedReg.id] || { rank: 1, total: 1, earlyLimit: 5, isEarlyEligible: true, info: getRegTimestampInfo(selectedReg) };
 
     const mk = getMemberKeyForReg(selectedReg);
     const mem = membersByKey ? membersByKey[mk] : null;
@@ -11382,19 +11520,18 @@
     const allPartyRegs = (db.registrations || [])
       .filter(x => getMemberKeyForReg(x) === mk)
       .slice()
-      .sort((a, b) => {
-        const da = normalizeExcelDate(a.regDate || a.createdAt || a.date) || '9999-12-31';
-        const dbDt = normalizeExcelDate(b.regDate || b.createdAt || b.date) || '9999-12-31';
-        return da.localeCompare(dbDt);
-      });
+      .sort((a, b) => getRegTimestampInfo(a).tsMs - getRegTimestampInfo(b).tsMs);
 
     const regDatesHtml = allPartyRegs.slice(0, 3).map((x, idx) => {
       const n = idx + 1;
       const ord = n === 1 ? '1st' : (n === 2 ? '2nd' : (n === 3 ? '3rd' : `${n}th`));
       const ws = getWorkshopById(x.workshopId);
-      const dt = fmtDateIN(x.regDate || x.date || (x.createdAt || '').slice(0, 10)) || '-';
+      const rk = rMap[x.id];
+      const tInfo = (rk && rk.info) || getRegTimestampInfo(x);
+      const timeTag = tInfo.hasTime ? ` ${tInfo.time12}` : '';
+      const rankTag = rk ? ` · #${rk.rank}${rk.isEarlyEligible ? ' 🏆 Top ' + rk.earlyLimit : ''}` : '';
       const wsTag = x.workshopId ? `${x.workshopId}-${(ws && ws.city) || x.city || ''}` : 'Direct';
-      return `<div><strong>${ord} Reg. Date :</strong> ${esc(dt)} <span style="color:#1e40af;">(${esc(wsTag)})</span></div>`;
+      return `<div><strong>${ord} Reg. :</strong> ${esc(tInfo.fullDate)}${esc(timeTag)} <span style="color:${rk && rk.isEarlyEligible ? '#b45309' : '#1e40af'};font-weight:700;">(${esc(wsTag)}${esc(rankTag)})</span></div>`;
     }).join('');
 
     const logs = (db.followups || [])
@@ -11412,6 +11549,7 @@
         <div class="ws-rep-detail-head-red">Details &amp; Log History</div>
         <div style="font-weight:800;color:#1e3a8a;font-size:12.5px;">${esc(String(selectedReg.name || '-').toUpperCase())}</div>
         <div style="font-weight:700;color:#334155;font-size:11px;">${esc(partyCity)}${selectedReg.mobile ? ' · ' + esc(selectedReg.mobile) : ''}</div>
+        <div style="font-size:10.5px;font-weight:800;color:${selRank.isEarlyEligible ? '#b45309' : '#475569'};margin-top:2px;">⏱️ ${esc(selRank.info.fullDate)} · ${esc(selRank.info.time12)} · क्रम #${selRank.rank}/${selRank.total}${selRank.isEarlyEligible ? ` (🏆 प्रथम ${selRank.earlyLimit})` : ''}</div>
       </div>
       <div class="ws-rep-detail-col">
         <div><strong>DATA SOURCE :</strong> <span style="color:#0f172a;font-weight:700;">${esc(srcDisplay)}</span></div>
@@ -11427,15 +11565,17 @@
     `;
   }
 
-  function getFilteredWorkshopReportRows(membersByKey) {
+  function getFilteredWorkshopReportRows(membersByKey, rankMap) {
     const visitStats = getMemberVisitStatsMap();
     const mMap = membersByKey || getMembersByMobMap();
-    return getWorkshopReportScopedRows().filter(r => {
+    const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const filtered = getWorkshopReportScopedRows().filter(r => {
       const mk = getMemberKeyForReg(r);
       const vCnt = visitStats.countByKey[mk] || 1;
       if (wrSubTab === 'present') return r.status === 'Attended';
       if (wrSubTab === 'absent') return r.status === 'Absent';
       if (wrSubTab === 'purchased') return !!r.purchased;
+      if (wrSubTab === 'first_five') return !!(rMap[r.id] && rMap[r.id].isEarlyEligible);
       if (wrSubTab === 'emi') return isInstallmentSaleRecord(r);
       if (wrSubTab === 'fullpaid') return !!r.purchased && !isInstallmentSaleRecord(r);
       if (wrSubTab === 'installed') return !!r.purchased && !!r.softwareInstalled;
@@ -11447,6 +11587,7 @@
       if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
       return true;
     });
+    return sortWorkshopReportRows(filtered, rMap);
   }
 
   /** Reset all Registration & Sales Report filters to default (all records). */
@@ -11553,8 +11694,10 @@
       }
     }
 
+    const rankMap = getWorkshopRegRankMap(db.registrations);
     const scopeRegs = getWorkshopReportScopedRows();
     const total = scopeRegs.length;
+    const firstFiveCnt = scopeRegs.filter(r => rankMap[r.id] && rankMap[r.id].isEarlyEligible).length;
     const present = scopeRegs.filter(r => r.status === 'Attended').length;
     const absent = scopeRegs.filter(r => r.status === 'Absent').length;
     const bookedCnt = scopeRegs.filter(r => !!r.purchased).length;
@@ -11572,6 +11715,7 @@
 
     const kpiItems = [
       { tab: 'all', title: 'कुल रजिस्ट्रेशन', num: total, pct: '' },
+      { tab: 'first_five', title: '🏆 प्रथम 5 रजिस्टर्ड', num: firstFiveCnt, pct: '', extraCls: ' is-gold-card' },
       { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
       { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: absentPct },
       { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
@@ -11596,7 +11740,7 @@
       if (fk) fuCountByKey[fk] = (fuCountByKey[fk] || 0) + 1;
     });
 
-    const rows = getFilteredWorkshopReportRows(membersByKey);
+    const rows = getFilteredWorkshopReportRows(membersByKey, rankMap);
     const wsLimitRaw = $('wsRepLimitSelect')?.value || '10';
     const wsPager = paginateReportRows(rows, wsLimitRaw, workshopRepPage);
     workshopRepPage = wsPager.page;
@@ -11606,7 +11750,7 @@
 
     let activeRow = shownRows.find(r => r.id === selectedWorkshopRepRegId) || shownRows[0] || rows[0] || null;
     selectedWorkshopRepRegId = activeRow ? activeRow.id : '';
-    renderWorkshopReportDetailStrip(activeRow, membersByKey);
+    renderWorkshopReportDetailStrip(activeRow, membersByKey, rankMap);
 
     const wrap = $('wsReportBody');
     if (!wrap) return;
@@ -11660,6 +11804,7 @@
               <th>Firm / Studio</th>
               <th>Party Name</th>
               <th>Mobile No.</th>
+              <th class="pg-th-stack">Reg. Time<br>&amp; Order</th>
               <th>Type</th>
               <th style="text-align:center;">Att.</th>
               <th class="pg-th-stack">AI POWER<br>PURCHASE</th>
@@ -11699,13 +11844,23 @@
           const srcDet = (mem && mem.sourceDetail) || r.sourceDetail || r.workshopId || 'Direct';
           const showDet = srcDet && srcDet.toLowerCase() !== srcMeta.label.toLowerCase();
           const emailVal = String((mem && mem.email) || r.email || '').trim();
-
           const isSelected = r.id === selectedWorkshopRepRegId;
-          return `<tr data-wsrep-select="${esc(r.id)}" class="${isSelected ? 'is-selected-row' : ''}" style="cursor:pointer;">
+          const rankMeta = rankMap[r.id] || { rank: idx + 1, total: rows.length, earlyLimit: 5, isEarlyEligible: false, info: getRegTimestampInfo(r) };
+          const rankCls = rankMeta.isEarlyEligible ? ' is-top5' : '';
+          const rowCls = [isSelected ? 'is-selected-row' : '', rankMeta.isEarlyEligible ? 'is-top5-row' : ''].filter(Boolean).join(' ');
+
+          return `<tr data-wsrep-select="${esc(r.id)}" class="${rowCls}" style="cursor:pointer;">
                   <td class="pg-sr">${wsPager.startIdx + idx + 1}</td>
                   <td class="pg-clip" title="${esc(firmTitle)} · ${esc(cityRaw)} (${esc(stateShort)})"><strong>${esc(firmTitle)}</strong> <span class="muted-note" style="font-size:10px;">${esc(cityShort)}${stateShort ? ' (' + esc(stateShort) + ')' : ''}</span></td>
                   <td class="pg-clip" title="${esc(r.name || '')} · ${esc(r.workshopId || 'Direct')}"><strong>${esc(String(r.name || '-').toUpperCase())}</strong> <span class="muted-note" style="font-size:10px;">${esc(r.workshopId || 'Direct')}${visitTot > 1 ? ` 🔁${visitNo}/${visitTot}` : ''}</span></td>
                   <td><strong>${esc(r.mobile || '-')}</strong></td>
+                  <td class="pg-time" title="रजिस्ट्रेशन दिनांक: ${esc(rankMeta.info.fullDate)} · समय: ${esc(rankMeta.info.time12)} · क्रम #${rankMeta.rank}/${rankMeta.total}${rankMeta.isEarlyEligible ? ` (🏆 प्रथम ${rankMeta.earlyLimit} स्पेशल डिस्काउंट पात्र)` : ''}">
+                    <div class="ws-time-top-line">
+                      <span class="ws-time-rank-pill${rankCls}">${rankMeta.isEarlyEligible ? '🏆 ' : ''}#${rankMeta.rank}</span>
+                      <span class="ws-time-clock">${esc(rankMeta.info.time12)}</span>
+                    </div>
+                    <div class="muted-note" style="font-size:10px;">${esc(rankMeta.info.shortDate)}${rankMeta.isEarlyEligible ? ` · <span class="ws-top5-tag">प्रथम ${rankMeta.earlyLimit}</span>` : ''}</div>
+                  </td>
                   <td class="pg-type" title="${esc(r.businessType || '')}">${esc(typeShort.toUpperCase() || '-')}</td>
                   <td class="pg-center">${attHtml}</td>
                   <td class="pg-center">${buildAiPurchaseToggleBtnHtml(r, r.purchased)}</td>
@@ -13513,8 +13668,20 @@
       const dt = new Date(Math.round((val - 25569) * 86400 * 1000));
       return dt.toISOString().slice(0, 19);
     }
-    const iso = normalizeExcelDate(val);
-    return iso ? iso + 'T10:00:00' : '';
+    const raw = String(val).trim();
+    const tMatch = raw.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)?/i);
+    const iso = normalizeExcelDate(raw);
+    if (!iso) return '';
+    if (tMatch) {
+      let hr = Number(tMatch[1]) || 0;
+      const min = String(Number(tMatch[2]) || 0).padStart(2, '0');
+      const sec = String(Number(tMatch[3]) || 0).padStart(2, '0');
+      const ap = (tMatch[4] || '').toUpperCase();
+      if (ap === 'PM' && hr < 12) hr += 12;
+      else if (ap === 'AM' && hr === 12) hr = 0;
+      return `${iso.trim()}T${String(hr).padStart(2, '0')}:${min}:${sec}`;
+    }
+    return iso.trim() + 'T10:00:00';
   }
 
   function toBoolVal(val) {
@@ -13774,12 +13941,16 @@
       label: '📝 रजिस्ट्रेशन व उपस्थिति',
       dated: true,
       getRows(bounds) {
-        const list = filterListByBounds('registrations', db.registrations, bounds);
-        const headers = ['ID', 'RegisteredDate', 'Name', 'Mobile', 'ClientCity', 'State', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
+        const rankMap = getWorkshopRegRankMap(db.registrations);
+        const list = sortWorkshopReportRows(filterListByBounds('registrations', db.registrations, bounds), rankMap);
+        const headers = ['ID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'Name', 'Mobile', 'ClientCity', 'State', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
         const rows = list.map(r => {
           const ws = getWorkshopById(r.workshopId);
+          const rk = rankMap[r.id];
+          const tInfo = (rk && rk.info) || getRegTimestampInfo(r);
           return [
-            r.id || '', normalizeExcelDate(r.regDate || r.createdAt), r.name || '', r.mobile || '', r.clientCity || '', r.state || extractStateFromRecord(r, ws), r.address || '', r.email || '', r.studio || '', r.businessType || '',
+            r.id || '', tInfo.isoDate || normalizeExcelDate(r.regDate || r.createdAt), tInfo.time12, rk ? rk.rank : '', (rk && rk.isEarlyEligible) ? 'Yes (Top 5)' : 'NO',
+            r.name || '', r.mobile || '', r.clientCity || '', r.state || extractStateFromRecord(r, ws), r.address || '', r.email || '', r.studio || '', r.businessType || '',
             r.workshopId || '', ws ? ws.title : '', r.mode || '', r.city || '', r.date || '', r.time || '',
             r.userId || r.mobile || '', r.pin || '', r.status || 'Registered', r.attendanceMethod || '',
             r.checkinAt || '', !!r.purchased, !!r.softwareInstalled, Number(r.finalAmount) || 0,
@@ -15380,14 +15551,18 @@
       ]);
       filename = `customer-master-${activeCustomerMasterTab}.csv`;
     } else if (kind === 'workshop') {
-      headers = ['RegID', 'RegisteredDate', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
-      rows = getFilteredWorkshopReportRows().map(r => {
+      const rankMap = getWorkshopRegRankMap(db.registrations);
+      headers = ['RegID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
+      rows = getFilteredWorkshopReportRows(null, rankMap).map(r => {
         const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
         const schedPaid = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
         const totPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
         const bookAmt = r.purchased ? Math.max(0, totPaid - schedPaid) : 0;
+        const rk = rankMap[r.id];
+        const tInfo = (rk && rk.info) || getRegTimestampInfo(r);
         return [
-          r.id, normalizeExcelDate(r.regDate || r.createdAt), r.studio || '', r.name, r.mobile,
+          r.id, tInfo.isoDate || normalizeExcelDate(r.regDate || r.createdAt), tInfo.time12, rk ? `#${rk.rank}/${rk.total}` : '', (rk && rk.isEarlyEligible) ? `Yes (Top ${rk.earlyLimit})` : 'NO',
+          r.studio || '', r.name, r.mobile,
           r.clientCity || r.city || '', extractStateFromRecord(r, getWorkshopById(r.workshopId)),
           r.businessType || '', r.workshopId || 'Direct', r.date || '', r.status || 'Registered',
           r.purchased ? 'Yes' : 'NO', r.purchased ? Math.round(bookAmt) : '',
@@ -17455,6 +17630,7 @@
     $('repStateFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
     $('repModeFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
     $('repVisitFilter')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
+    $('wsRepSortSelect')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
     $('wsRepLimitSelect')?.addEventListener('change', () => { workshopRepPage = 1; renderWorkshopReportView(); });
     $('credSearchInput')?.addEventListener('input', renderCredentialsReportView);
 
