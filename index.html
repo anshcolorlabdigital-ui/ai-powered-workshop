@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261224c" />
+  <link rel="stylesheet" href="styles.css?v=20261225a" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -401,6 +401,18 @@
 
       <!-- ==================== 3B. DEDICATED ONLINE REGISTRATION VIEW ==================== -->
       <section id="view-registration" class="view-section">
+        <!-- Attached First Banner for Direct Registration Landing Mode -->
+        <div id="regDirectBannerCard" class="dashboard-banner-card direct-reg-banner-card mb-12 hidden">
+          <div class="banner-side-stage" id="regDirectSideBannerStage">
+            <img id="regDirectSideBannerImg" src="ai-power-banner.jpg?v=20261223l"
+              alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio"
+              class="dash-side-banner-img" />
+          </div>
+          <img id="regDirectBannerImg" src="banner.jpg?v=20261223l"
+            alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — ESSY &amp; FAST Special Offer"
+            class="dashboard-banner-img" />
+        </div>
+
         <div class="view-header-bar">
           <div>
             <h2 class="section-red-heading left-align">ऑनलाइन रजिस्ट्रेशन फॉर्म (Online Registration)</h2>
@@ -618,6 +630,10 @@
           </form>
 
           <div id="regLastSuccessCreds" class="selected-ws-box mt-12 hidden"></div>
+        </div>
+
+        <div id="directModeFooterAuthWrap" class="direct-reg-footer-auth hidden">
+          <button id="directModeLoginBtn" type="button" class="direct-reg-auth-link" data-view="login">🔐 स्टाफ / एडमिन लॉगिन</button>
         </div>
       </section>
 
@@ -2435,8 +2451,11 @@
           <div class="theme-card">
             <div class="card-header-bar">
               <h3>🔐 पोर्टल लॉगिन (यूज़र लॉगिन)</h3>
-              <button id="refreshLoginFormBtn" type="button" class="btn btn-sm btn-outline-blue"
-                title="लॉगिन फॉर्म का भरा डेटा साफ़ करें">🔄 रिफ्रेश करें</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button id="loginBackToRegBtn" type="button" class="btn btn-sm btn-outline-dark hidden" data-view="registration">← रजिस्ट्रेशन फॉर्म पर वापस जाएँ</button>
+                <button id="refreshLoginFormBtn" type="button" class="btn btn-sm btn-outline-blue"
+                  title="लॉगिन फॉर्म का भरा डेटा साफ़ करें">🔄 रिफ्रेश करें</button>
+              </div>
             </div>
 
             <!-- Single Unified Login Form for All Users, Staff, Manager, Admin & Super Admin -->
@@ -3017,7 +3036,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261224d"></script>
+  <script src="portal.js?v=20261225a"></script>
 </body>
 
 </html>

@@ -68,6 +68,7 @@
     { group: 'dashboard', key: 'dash_slide_ws_offer', label: '  ↳ वर्कशॉप डे स्पेशल ऑफर (Workshop Day Special Offer)' },
     // 2. ऑनलाइन रजिस्ट्रेशन
     { group: 'registration', key: 'view_registration', label: 'ऑनलाइन रजिस्ट्रेशन फॉर्म (Registration Form)' },
+    { group: 'registration', key: 'public_direct_reg_only', isModeFlag: true, label: '🚀 डायरेक्ट केवल रजिस्ट्रेशन मोड (केवल पहला बैनर + रजिस्ट्रेशन फॉर्म दिखे, बाकी सब हाइड)' },
     // 3. सॉफ्टवेयर एवं कीमत
     { group: 'software', key: 'view_software', label: 'सॉफ्टवेयर जानकारी व कीमत (Software & Price)' },
     // 4. आगामी वर्कशॉप
@@ -116,6 +117,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: false,
         view_help: true,
         view_attendance: true,
@@ -166,6 +168,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: false,
         view_help: true,
         view_attendance: true,
@@ -216,6 +219,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: true,
         view_help: true,
         view_attendance: true,
@@ -266,6 +270,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: true,
         view_help: true,
         view_attendance: true,
@@ -316,6 +321,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: true,
         view_help: true,
         view_attendance: true,
@@ -366,6 +372,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: true,
         view_help: true,
         view_attendance: true,
@@ -417,6 +424,7 @@
         view_software: true,
         view_workshops: true,
         view_registration: true,
+        public_direct_reg_only: false,
         view_add_user: true,
         view_help: true,
         view_attendance: true,
@@ -2619,7 +2627,9 @@
           scheduleCloudPush();
         }
         applyThemeAndPermissions();
-        if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
+        if (isDirectRegOnlyModeActive() && currentView !== 'registration' && currentView !== 'login') {
+          navigateTo('registration', true);
+        } else if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
           navigateTo(getFirstAllowedView(), true);
         } else {
           renderCurrentView();
@@ -3812,7 +3822,22 @@
     return !!(session && (usesAdminSidebarLayout(session.role) || isAdminOrSuper(session.role) || hasPermission('view_r_workshop')));
   }
 
+  function isDirectRegOnlyModeActive() {
+    if (session && usesAdminSidebarLayout(session.role)) return false;
+    const activeRole = session ? session.role : 'Public';
+    const def = getRoleDef(activeRole);
+    if (def && def.lockedAllTrue) return false;
+    const roleKey = def ? def.key : activeRole;
+    return !!(db.rolePermissions && db.rolePermissions[roleKey] && db.rolePermissions[roleKey].public_direct_reg_only);
+  }
+
+  function getHomeViewForCurrentSession() {
+    if (isDirectRegOnlyModeActive()) return 'registration';
+    return hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView();
+  }
+
   function getFirstAllowedView() {
+    if (isDirectRegOnlyModeActive()) return 'registration';
     const keys = Object.keys(VIEW_PERM_MAP);
     for (let i = 0; i < keys.length; i++) {
       if (hasPermission(VIEW_PERM_MAP[keys[i]])) return keys[i];
@@ -3824,6 +3849,12 @@
     if (!permKey || permKey === 'public') return true;
     const activeRole = session ? session.role : 'Public';
     const def = getRoleDef(activeRole);
+    const rowMeta = PERMISSION_ROWS.find(r => r.key === permKey);
+    if (rowMeta && rowMeta.isModeFlag) {
+      if (!def || def.lockedAllTrue || def.loginScope === 'admin') return false;
+      const roleMap = (db.rolePermissions && db.rolePermissions[def.key]) || {};
+      return !!roleMap[permKey];
+    }
     if (def && def.lockedAllTrue) return true;
     const roleMap = (db.rolePermissions && db.rolePermissions[def ? def.key : activeRole]) || {};
     if (activeRole === 'Admin' && permKey in roleMap === false) return true;
@@ -3884,6 +3915,10 @@
       }
     }
     document.body.classList.add(themeCls);
+    const isDirectRegMode = isDirectRegOnlyModeActive();
+    document.body.classList.toggle('direct-reg-only-mode', isDirectRegMode);
+    $('directModeFooterAuthWrap')?.classList.toggle('hidden', !isDirectRegMode);
+    $('loginBackToRegBtn')?.classList.toggle('hidden', !isDirectRegMode);
 
     if ($('sidebarRoleTitle')) $('sidebarRoleTitle').textContent = roleTitle;
     if ($('sidebarUserWelcome')) $('sidebarUserWelcome').textContent = welcomeLine;
@@ -4126,10 +4161,16 @@
     const sideSrc = customSideSrc || DEFAULT_DASH_SIDE_BANNER_SRC;
     const eventSrc = customEventSrc || DEFAULT_DASH_EVENT_BANNER_SRC;
     const isSingle = s.dashboardBannerStyle === 'single';
-    const card = $('dashBannerCard');
-    if (card) card.classList.toggle('is-single-banner', isSingle);
-    setBannerImageWithFallback($('dashSideBannerImg'), sideSrc, DEFAULT_DASH_SIDE_BANNER_SRC);
-    setBannerImageWithFallback($('dashBannerImg'), mainSrc, DEFAULT_DASH_BANNER_SRC);
+
+    [
+      { card: $('dashBannerCard'), side: $('dashSideBannerImg'), main: $('dashBannerImg') },
+      { card: $('regDirectBannerCard'), side: $('regDirectSideBannerImg'), main: $('regDirectBannerImg') }
+    ].forEach(pair => {
+      if (pair.card) pair.card.classList.toggle('is-single-banner', isSingle);
+      setBannerImageWithFallback(pair.side, sideSrc, DEFAULT_DASH_SIDE_BANNER_SRC);
+      setBannerImageWithFallback(pair.main, mainSrc, DEFAULT_DASH_BANNER_SRC);
+    });
+    $('regDirectBannerCard')?.classList.toggle('hidden', !isDirectRegOnlyModeActive());
 
     const eventCard = $('dashEventBannerCard');
     const eventEnabled = s.dashboardEventBannerEnabled !== false;
@@ -4220,7 +4261,10 @@
   }
 
   function navigateTo(viewName, skipHashUpdate) {
-    let target = viewName || 'dashboard';
+    let target = viewName || getHomeViewForCurrentSession();
+    if (isDirectRegOnlyModeActive() && target !== 'registration' && target !== 'login') {
+      target = 'registration';
+    }
     if (target === 'm-admin') {
       if (hasPermission('view_m_admin')) {
         activeUserMgmtTab = 'users';
@@ -6826,8 +6870,8 @@
         <div style="flex:1;min-width:240px;">
           <div class="creds-grid-mini">
             <div><strong>नाम:</strong> ${esc(reg.name)}</div>
+            ${showUid ? `<div><strong>मोबाइल / यूज़र ID:</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>` : `<div><strong>मोबाइल नंबर:</strong> <span class="mono-pill">${esc(reg.mobile || reg.userId || '-')}</span></div>`}
             <div><strong>रजिस्ट्रेशन ID:</strong> ${esc(reg.id)}</div>
-            ${showUid ? `<div><strong>यूज़र ID (मोबाइल):</strong> <span class="mono-pill">${esc(reg.userId)}</span></div>` : ''}
             ${showPin ? `<div><strong>4-अंक पासवर्ड (PIN):</strong> <span class="mono-pill">${esc(reg.pin)}</span></div>` : ''}
             <div><strong>कार्यक्रम:</strong> ${esc(ws ? ws.title : reg.city)}</div>
             <div><strong>कार्यक्रम दिनांक:</strong> ${esc(fmtDateIN(reg.date))} · ${esc(reg.time)}</div>
@@ -11026,9 +11070,13 @@
                     <td><strong>${esc(row.label)}</strong></td>
                     ${roleDefs
           .map(rDef => {
-            const isSuper = !!rDef.lockedAllTrue;
-            const checked = isSuper ? true : !!(db.rolePermissions[rDef.key] && db.rolePermissions[rDef.key][row.key]);
-            return `<td style="text-align:center;"><input type="checkbox" class="perm-check" data-perm-role="${esc(rDef.key)}" data-perm-key="${esc(row.key)}" ${checked ? 'checked' : ''} ${isSuper ? 'disabled title="सुपर एडमिन में सभी परमिशन हमेशा चालू (लॉक) रहती हैं"' : ''} /></td>`;
+            const isModeLockedAdmin = !!(row.isModeFlag && (rDef.lockedAllTrue || rDef.loginScope === 'admin'));
+            const isSuperTrueLock = !!(!row.isModeFlag && rDef.lockedAllTrue);
+            const checked = isModeLockedAdmin ? false : (isSuperTrueLock ? true : !!(db.rolePermissions[rDef.key] && db.rolePermissions[rDef.key][row.key]));
+            const lockTitle = isModeLockedAdmin
+              ? 'एडमिन व सुपर एडमिन पर डायरेक्ट रजिस्ट्रेशन लॉक लागू नहीं होता'
+              : (isSuperTrueLock ? 'सुपर एडमिन में सभी परमिशन हमेशा चालू (लॉक) रहती हैं' : '');
+            return `<td style="text-align:center;"><input type="checkbox" class="perm-check" data-perm-role="${esc(rDef.key)}" data-perm-key="${esc(row.key)}" ${checked ? 'checked' : ''} ${(isSuperTrueLock || isModeLockedAdmin) ? `disabled title="${lockTitle}"` : ''} /></td>`;
           })
           .join('')}
                   </tr>
@@ -13589,6 +13637,7 @@
     view_software: 'Software Info & Pricing',
     view_workshops: 'Workshop & Master Class List',
     view_registration: 'Online Registration Form',
+    public_direct_reg_only: 'Direct Registration Only Mode (First Banner + Form)',
     view_add_user: 'Add Member / Admin Booking',
     view_help: 'Help / Request / Suggestion',
     view_attendance: 'Attendance Page View',
@@ -15413,7 +15462,7 @@
         saveSession(null);
         db = loadDB();
         applyThemeAndPermissions();
-        navigateTo('dashboard');
+        navigateTo(getHomeViewForCurrentSession());
         showToast('आप सफलतापूर्वक लॉगआउट हो गए हैं।');
       } else {
         navigateTo('login');
@@ -15426,7 +15475,7 @@
       saveSession(null);
       db = loadDB();
       applyThemeAndPermissions();
-      navigateTo('dashboard');
+      navigateTo(getHomeViewForCurrentSession());
       showToast('लॉगआउट सफल।');
     };
     $('sidebarBottomLogoutBtn')?.addEventListener('click', logoutHandler);
@@ -17290,7 +17339,13 @@
       if (!role || !key) return;
       const roleDef = getRoleDef(role);
       const roleKey = roleDef ? roleDef.key : role;
-      if (roleDef && roleDef.lockedAllTrue) {
+      const rowMeta = PERMISSION_ROWS.find(r => r.key === key);
+      if (rowMeta && rowMeta.isModeFlag && roleDef && (roleDef.lockedAllTrue || roleDef.loginScope === 'admin')) {
+        chk.checked = false;
+        showToast('🔒 एडमिन/सुपर एडमिन पर डायरेक्ट रजिस्ट्रेशन लॉक लागू नहीं होता।');
+        return;
+      }
+      if (!(rowMeta && rowMeta.isModeFlag) && roleDef && roleDef.lockedAllTrue) {
         chk.checked = true;
         showToast('🔒 सुपर एडमिन की कोई भी परमिशन बंद नहीं की जा सकती।');
         return;
@@ -17349,8 +17404,13 @@
           if (!role || !key) return;
           const roleDef = getRoleDef(role);
           const roleKey = roleDef ? roleDef.key : role;
+          const rowMeta = PERMISSION_ROWS.find(r => r.key === key);
           if (!db.rolePermissions[roleKey]) db.rolePermissions[roleKey] = createDefaultRolePermMap(roleDef ? roleDef.loginScope : 'user');
-          db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
+          if (rowMeta && rowMeta.isModeFlag) {
+            db.rolePermissions[roleKey][key] = (roleDef && (roleDef.lockedAllTrue || roleDef.loginScope === 'admin')) ? false : !!chk.checked;
+          } else {
+            db.rolePermissions[roleKey][key] = (roleDef && roleDef.lockedAllTrue) ? true : !!chk.checked;
+          }
         });
         markRolesPendingSync();
         ensureRolesInitialized(db);
@@ -20130,7 +20190,7 @@
       applyThemeAndPermissions();
       startCarouselTimer();
       const initialHash = (window.location.hash || '').replace(/^#/, '');
-      const fallbackHome = hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView();
+      const fallbackHome = getHomeViewForCurrentSession();
       navigateTo(initialHash || fallbackHome, true);
     } catch (e) {
       console.error('init render error:', e);

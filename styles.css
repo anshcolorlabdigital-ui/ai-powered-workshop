@@ -6271,3 +6271,57 @@ table.party-grid-table .pg-src-pill {
   font-size: 12px;
   min-width: 170px;
 }
+
+/* ==================== DIRECT REGISTRATION ONLY LANDING MODE ==================== */
+body.direct-reg-only-mode aside.sidebar,
+body.direct-reg-only-mode .mobile-topbar,
+body.direct-reg-only-mode header.hero-banner,
+body.direct-reg-only-mode #groupTopSubNavBar,
+body.direct-reg-only-mode #view-registration .view-header-bar {
+  display: none !important;
+}
+
+body.direct-reg-only-mode .main-shell {
+  margin-left: 0 !important;
+  min-height: 100vh;
+}
+
+body.direct-reg-only-mode .content-area {
+  padding: 12px 14px 28px !important;
+}
+
+body.direct-reg-only-mode .direct-reg-banner-card {
+  max-width: 960px;
+  margin: 0 auto 14px;
+}
+
+body.direct-reg-only-mode #view-registration .registration-panel {
+  max-width: 780px !important;
+  margin: 0 auto !important;
+}
+
+body.direct-reg-only-mode #view-login .login-card-wrap {
+  margin: 18px auto;
+}
+
+.direct-reg-footer-auth {
+  text-align: center;
+  margin-top: 16px;
+}
+
+.direct-reg-auth-link {
+  background: transparent;
+  border: 1px solid transparent;
+  color: #94a3b8;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 10px;
+  border-radius: 6px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.direct-reg-auth-link:hover {
+  color: #334155;
+  border-color: #cbd5e1;
+}
