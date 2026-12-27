@@ -11478,18 +11478,30 @@
     saveDB();
   }
 
-  /** Shared P/A attendance control buttons with recorded check-in time for Registration Report & Follow-up. */
-  function buildRegAttendanceCellHtml(r) {
+  /** Shared P/A attendance control buttons with check-in time & First-5 Early Attendance rank. */
+  function buildRegAttendanceCellHtml(r, attRankMeta) {
     if (!r || !r.id) return '<span class="muted-note">-</span>';
     const attInfo = r.checkinAt ? getAttTimestampInfo(r) : null;
     const hasAttTime = !!(attInfo && attInfo.hasTime);
+    const attMeta = r.status === 'Attended'
+      ? (attRankMeta || getWorkshopAttRankMap(db.registrations)[r.id] || null)
+      : null;
+    const earlyTag = attMeta
+      ? (attMeta.isEarlyEligible
+        ? `<span class="ws-att-early-pill" title="⚡ प्रथम ${attMeta.earlyLimit} अर्ली अटेंडेंस पात्र (क्रम #${attMeta.rank}/${attMeta.total})">⚡#${attMeta.rank}</span>`
+        : `<span class="ws-att-seq-num" title="उपस्थिति क्रम #${attMeta.rank}/${attMeta.total}">#${attMeta.rank}</span>`)
+      : '';
     const timeTitle = hasAttTime
       ? ` · समय: ${attInfo.fullDate} ${attInfo.time12}${r.attendanceMethod ? ' (' + r.attendanceMethod + ')' : ''}`
       : '';
+    const earlyTitle = attMeta ? ` · उपस्थिति क्रम #${attMeta.rank}/${attMeta.total}${attMeta.isEarlyEligible ? ` (⚡ प्रथम ${attMeta.earlyLimit} अर्ली अटेंडेंस)` : ''}` : '';
     if (r.status === 'Attended') {
       return `<div class="ws-att-cell-wrap">
-        <button type="button" class="ws-att-btn-single is-p" style="padding:1px 7px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P)${esc(timeTitle)} — बदलने के लिए क्लिक करें">P</button>
-        ${hasAttTime ? `<div class="ws-att-time-sub" title="उपस्थिति समय: ${esc(attInfo.fullDate)} · ${esc(attInfo.time12)}">${esc(attInfo.timeShort12)}</div>` : ''}
+        <div class="ws-att-top-row">
+          <button type="button" class="ws-att-btn-single is-p" style="padding:1px 6px;font-size:11px;" data-mark-att="${esc(r.id)}:Registered" title="उपस्थित (P)${esc(timeTitle + earlyTitle)} — बदलने के लिए क्लिक करें">P</button>
+          ${earlyTag}
+        </div>
+        ${hasAttTime ? `<div class="ws-att-time-sub" title="उपस्थिति समय: ${esc(attInfo.fullDate)} · ${esc(attInfo.time12)}${esc(earlyTitle)}">${esc(attInfo.timeShort12)}${attMeta && attMeta.isEarlyEligible ? ' · अर्ली' : ''}</div>` : ''}
       </div>`;
     }
     if (r.status === 'Absent') {
@@ -11680,15 +11692,16 @@
     return parseIsoOrLocalTimestamp(r && r.checkinAt, '');
   }
 
-  /** Compute per-workshop chronological registration rank (#1..N) and Top-5 early discount eligibility. */
-  function getWorkshopRegRankMap(regs) {
+  /** Shared per-workshop chronological ranking helper for registration & early attendance. */
+  function computePerWorkshopTimeRankMap(regs, includeFn, infoFn) {
     const src = Array.isArray(regs) ? regs : (db.registrations || []);
     const byWs = {};
     src.forEach((r, idx) => {
       if (!r || !r.id) return;
+      if (typeof includeFn === 'function' && !includeFn(r)) return;
       const wsKey = String(r.workshopId || '__direct__').trim() || '__direct__';
       if (!byWs[wsKey]) byWs[wsKey] = [];
-      byWs[wsKey].push({ reg: r, idx, info: getRegTimestampInfo(r) });
+      byWs[wsKey].push({ reg: r, idx, info: infoFn(r) });
     });
 
     const rankMap = {};
@@ -11716,20 +11729,35 @@
     return rankMap;
   }
 
+  /** Compute per-workshop chronological registration rank (#1..N) and Top-5 early discount eligibility. */
+  function getWorkshopRegRankMap(regs) {
+    return computePerWorkshopTimeRankMap(regs, null, getRegTimestampInfo);
+  }
+
+  /** Compute per-workshop chronological attendance check-in rank (#1..N) and First-5 Early Attendance marking. */
+  function getWorkshopAttRankMap(regs) {
+    return computePerWorkshopTimeRankMap(regs, r => r && r.status === 'Attended', getAttTimestampInfo);
+  }
+
   /** Sort Total Registration rows using the selected time/default order. */
-  function sortWorkshopReportRows(rows, rankMap) {
-    const mode = $('wsRepSortSelect')?.value || 'time_asc';
+  function sortWorkshopReportRows(rows, rankMap, attRankMap) {
+    const rawMode = $('wsRepSortSelect')?.value || 'time_asc';
+    const mode = (wrSubTab === 'first_five_att' && rawMode === 'time_asc') ? 'att_time_asc' : rawMode;
     const list = (Array.isArray(rows) ? rows : []).slice();
     if (mode === 'default') return list;
     const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const aMap = attRankMap || getWorkshopAttRankMap(db.registrations);
     if (mode === 'att_time_asc') {
       return list.sort((a, b) => {
         const aAtt = a.status === 'Attended' ? 0 : (a.status === 'Absent' ? 1 : 2);
         const bAtt = b.status === 'Attended' ? 0 : (b.status === 'Absent' ? 1 : 2);
         if (aAtt !== bAtt) return aAtt - bAtt;
-        const aa = getAttTimestampInfo(a).tsMs;
-        const bb = getAttTimestampInfo(b).tsMs;
+        const aa = (aMap[a.id] && aMap[a.id].info.tsMs) || getAttTimestampInfo(a).tsMs;
+        const bb = (aMap[b.id] && aMap[b.id].info.tsMs) || getAttTimestampInfo(b).tsMs;
         if (aa !== bb) return aa - bb;
+        const aka = aMap[a.id] ? aMap[a.id].rank : 999999;
+        const akb = aMap[b.id] ? aMap[b.id].rank : 999999;
+        if (aka !== akb) return aka - akb;
         const ra = rMap[a.id];
         const rb = rMap[b.id];
         return (ra ? ra.info.tsMs : getRegTimestampInfo(a).tsMs) - (rb ? rb.info.tsMs : getRegTimestampInfo(b).tsMs);
@@ -11750,7 +11778,7 @@
   }
 
   /** Render the fixed Details & Log History strip above the Registration & Sales list. */
-  function renderWorkshopReportDetailStrip(selectedReg, membersByKey, rankMap) {
+  function renderWorkshopReportDetailStrip(selectedReg, membersByKey, rankMap, attRankMap) {
     const strip = $('wsRepDetailStrip');
     if (!strip) return;
     if (!selectedReg) {
@@ -11763,10 +11791,15 @@
     }
 
     const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const aMap = attRankMap || getWorkshopAttRankMap(db.registrations);
     const selRank = rMap[selectedReg.id] || { rank: 1, total: 1, earlyLimit: 5, isEarlyEligible: true, info: getRegTimestampInfo(selectedReg) };
+    const selAttRank = selectedReg.status === 'Attended' ? (aMap[selectedReg.id] || null) : null;
     const selAttInfo = selectedReg.checkinAt ? getAttTimestampInfo(selectedReg) : null;
-    const selAttHtml = (selAttInfo && selAttInfo.hasTime && (selectedReg.status === 'Attended' || selectedReg.status === 'Absent'))
-      ? `<div style="font-size:10.5px;font-weight:800;color:${selectedReg.status === 'Attended' ? '#15803d' : '#b91c1c'};margin-top:1px;">${selectedReg.status === 'Attended' ? '✔ उपस्थिति' : '✖ अनुपस्थित'}: ${esc(selAttInfo.fullDate)} · ${esc(selAttInfo.time12)}</div>`
+    const selAttRankTag = selAttRank
+      ? ` · क्रम #${selAttRank.rank}/${selAttRank.total}${selAttRank.isEarlyEligible ? ` (⚡ प्रथम ${selAttRank.earlyLimit} अर्ली अटेंडेंस)` : ''}`
+      : '';
+    const selAttHtml = (selectedReg.status === 'Attended' || selectedReg.status === 'Absent') && ((selAttInfo && selAttInfo.hasTime) || selAttRankTag)
+      ? `<div style="font-size:10.5px;font-weight:800;color:${selectedReg.status === 'Attended' ? '#15803d' : '#b91c1c'};margin-top:1px;">${selectedReg.status === 'Attended' ? '✔ उपस्थिति' : '✖ अनुपस्थित'}:${(selAttInfo && selAttInfo.hasTime) ? ` ${esc(selAttInfo.fullDate)} · ${esc(selAttInfo.time12)}` : ''}${esc(selAttRankTag)}</div>`
       : '';
 
     const mk = getMemberKeyForReg(selectedReg);
@@ -11826,10 +11859,11 @@
     `;
   }
 
-  function getFilteredWorkshopReportRows(membersByKey, rankMap) {
+  function getFilteredWorkshopReportRows(membersByKey, rankMap, attRankMap) {
     const visitStats = getMemberVisitStatsMap();
     const mMap = membersByKey || getMembersByMobMap();
     const rMap = rankMap || getWorkshopRegRankMap(db.registrations);
+    const aMap = attRankMap || getWorkshopAttRankMap(db.registrations);
     const filtered = getWorkshopReportScopedRows().filter(r => {
       const mk = getMemberKeyForReg(r);
       const vCnt = visitStats.countByKey[mk] || 1;
@@ -11837,6 +11871,7 @@
       if (wrSubTab === 'absent') return r.status === 'Absent';
       if (wrSubTab === 'purchased') return !!r.purchased;
       if (wrSubTab === 'first_five') return !!(rMap[r.id] && rMap[r.id].isEarlyEligible);
+      if (wrSubTab === 'first_five_att') return !!(aMap[r.id] && aMap[r.id].isEarlyEligible);
       if (wrSubTab === 'emi') return isInstallmentSaleRecord(r);
       if (wrSubTab === 'fullpaid') return !!r.purchased && !isInstallmentSaleRecord(r);
       if (wrSubTab === 'installed') return !!r.purchased && !!r.softwareInstalled;
@@ -11848,7 +11883,7 @@
       if (wrSubTab === 'rescheduled') return r.status === 'Rescheduled' || !!r.rescheduledFrom;
       return true;
     });
-    return sortWorkshopReportRows(filtered, rMap);
+    return sortWorkshopReportRows(filtered, rMap, aMap);
   }
 
   /** Reset all Registration & Sales Report filters to default (all records). */
@@ -11956,9 +11991,11 @@
     }
 
     const rankMap = getWorkshopRegRankMap(db.registrations);
+    const attRankMap = getWorkshopAttRankMap(db.registrations);
     const scopeRegs = getWorkshopReportScopedRows();
     const total = scopeRegs.length;
     const firstFiveCnt = scopeRegs.filter(r => rankMap[r.id] && rankMap[r.id].isEarlyEligible).length;
+    const firstFiveAttCnt = scopeRegs.filter(r => attRankMap[r.id] && attRankMap[r.id].isEarlyEligible).length;
     const present = scopeRegs.filter(r => r.status === 'Attended').length;
     const absent = scopeRegs.filter(r => r.status === 'Absent').length;
     const bookedCnt = scopeRegs.filter(r => !!r.purchased).length;
@@ -11977,6 +12014,7 @@
     const kpiItems = [
       { tab: 'all', title: 'कुल रजिस्ट्रेशन', num: total, pct: '' },
       { tab: 'first_five', title: '🏆 प्रथम 5 रजिस्टर्ड', num: firstFiveCnt, pct: '', extraCls: ' is-gold-card' },
+      { tab: 'first_five_att', title: '⚡ प्रथम 5 अर्ली अटेंडेंस', num: firstFiveAttCnt, pct: '', extraCls: ' is-early-att-card' },
       { tab: 'present', title: 'उपस्थित (Present)', num: present, pct: presentPct },
       { tab: 'absent', title: 'अनुपस्थित (Absent)', num: absent, pct: absentPct },
       { tab: 'purchased', title: 'कुल बुकिंग', num: bookedCnt, pct: bookedPct },
@@ -12001,7 +12039,7 @@
       if (fk) fuCountByKey[fk] = (fuCountByKey[fk] || 0) + 1;
     });
 
-    const rows = getFilteredWorkshopReportRows(membersByKey, rankMap);
+    const rows = getFilteredWorkshopReportRows(membersByKey, rankMap, attRankMap);
     const wsLimitRaw = $('wsRepLimitSelect')?.value || '10';
     const wsPager = paginateReportRows(rows, wsLimitRaw, workshopRepPage);
     workshopRepPage = wsPager.page;
@@ -12011,7 +12049,7 @@
 
     let activeRow = shownRows.find(r => r.id === selectedWorkshopRepRegId) || shownRows[0] || rows[0] || null;
     selectedWorkshopRepRegId = activeRow ? activeRow.id : '';
-    renderWorkshopReportDetailStrip(activeRow, membersByKey, rankMap);
+    renderWorkshopReportDetailStrip(activeRow, membersByKey, rankMap, attRankMap);
 
     const wrap = $('wsReportBody');
     if (!wrap) return;
@@ -12091,7 +12129,8 @@
             .replace(/CSC\s*\/\s*Online Job/gi, 'CSC');
           const addrFull = String(r.address || cityRaw || '-').trim();
 
-          const attHtml = buildRegAttendanceCellHtml(r);
+          const attRankMeta = r.status === 'Attended' ? (attRankMap[r.id] || null) : null;
+          const attHtml = buildRegAttendanceCellHtml(r, attRankMeta);
 
           const memberKey = getMemberKeyForReg(r);
           const mem = membersByKey[memberKey] || null;
@@ -14204,19 +14243,21 @@
       dated: true,
       getRows(bounds) {
         const rankMap = getWorkshopRegRankMap(db.registrations);
-        const list = sortWorkshopReportRows(filterListByBounds('registrations', db.registrations, bounds), rankMap);
-        const headers = ['ID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'Name', 'Mobile', 'ClientCity', 'State', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'AttendanceTime', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
+        const attRankMap = getWorkshopAttRankMap(db.registrations);
+        const list = sortWorkshopReportRows(filterListByBounds('registrations', db.registrations, bounds), rankMap, attRankMap);
+        const headers = ['ID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'Name', 'Mobile', 'ClientCity', 'State', 'Address', 'Email', 'Studio', 'BusinessType', 'WorkshopID', 'WorkshopTitle', 'Mode', 'WorkshopCity', 'WorkshopDate', 'Time', 'UserID', 'PIN', 'Status', 'AttendanceMethod', 'CheckinAt', 'AttendanceTime', 'AttOrder', 'First5EarlyAttendance', 'Purchased', 'SoftwareInstalled', 'FinalAmount', 'PaidAmount', 'BalanceAmount', 'PayMode', 'DealerID', 'CommissionAmount', 'LicenseKey', 'RescheduledFrom', 'Note', 'CreatedAt', 'InstallmentScheduleJSON'];
         const rows = list.map(r => {
           const ws = getWorkshopById(r.workshopId);
           const rk = rankMap[r.id];
           const tInfo = (rk && rk.info) || getRegTimestampInfo(r);
           const attInfo = r.checkinAt ? getAttTimestampInfo(r) : null;
+          const attRk = attRankMap[r.id];
           return [
             r.id || '', tInfo.isoDate || normalizeExcelDate(r.regDate || r.createdAt), tInfo.time12, rk ? rk.rank : '', (rk && rk.isEarlyEligible) ? 'Yes (Top 5)' : 'NO',
             r.name || '', r.mobile || '', r.clientCity || '', r.state || extractStateFromRecord(r, ws), r.address || '', r.email || '', r.studio || '', r.businessType || '',
             r.workshopId || '', ws ? ws.title : '', r.mode || '', r.city || '', r.date || '', r.time || '',
             r.userId || r.mobile || '', r.pin || '', r.status || 'Registered', r.attendanceMethod || '',
-            r.checkinAt || '', (attInfo && attInfo.hasTime) ? attInfo.time12 : '', !!r.purchased, !!r.softwareInstalled, Number(r.finalAmount) || 0,
+            r.checkinAt || '', (attInfo && attInfo.hasTime) ? attInfo.time12 : '', attRk ? attRk.rank : '', (attRk && attRk.isEarlyEligible) ? `Yes (Early #${attRk.rank})` : 'NO', !!r.purchased, !!r.softwareInstalled, Number(r.finalAmount) || 0,
             r.paidAmount !== undefined ? Number(r.paidAmount) : (r.purchased ? Number(r.finalAmount) || 0 : 0),
             Number(r.balanceAmount) || 0, r.payMode || '', r.dealerId || '', Number(r.commissionAmount) || 0,
             r.licenseKey || '', r.rescheduledFrom || '', r.note || '', r.createdAt || '',
@@ -15815,8 +15856,9 @@
       filename = `customer-master-${activeCustomerMasterTab}.csv`;
     } else if (kind === 'workshop') {
       const rankMap = getWorkshopRegRankMap(db.registrations);
-      headers = ['RegID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'AttendanceTime', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
-      rows = getFilteredWorkshopReportRows(null, rankMap).map(r => {
+      const attRankMap = getWorkshopAttRankMap(db.registrations);
+      headers = ['RegID', 'RegisteredDate', 'RegisteredTime', 'RegOrder', 'First5Discount', 'FirmName', 'Name', 'Mobile', 'ClientCity', 'State', 'Type', 'WorkshopID', 'WorkshopDate', 'Attendance', 'AttendanceTime', 'AttOrder', 'First5EarlyAttendance', 'SoftwarePurchase', 'BookingAmount', 'PaidAmount', 'DueAmount', 'SoftwareInstall', 'LicenseKey'];
+      rows = getFilteredWorkshopReportRows(null, rankMap, attRankMap).map(r => {
         const sched = Array.isArray(r.installmentSchedule) ? r.installmentSchedule : [];
         const schedPaid = sched.reduce((s, inst) => s + (inst && inst.paid ? (Number(inst.amount) || 0) : 0), 0);
         const totPaid = r.paidAmount !== undefined ? Number(r.paidAmount) || 0 : (r.purchased ? Number(r.finalAmount) || 0 : 0);
@@ -15824,12 +15866,13 @@
         const rk = rankMap[r.id];
         const tInfo = (rk && rk.info) || getRegTimestampInfo(r);
         const attInfo = r.checkinAt ? getAttTimestampInfo(r) : null;
+        const attRk = attRankMap[r.id];
         return [
           r.id, tInfo.isoDate || normalizeExcelDate(r.regDate || r.createdAt), tInfo.time12, rk ? `#${rk.rank}/${rk.total}` : '', (rk && rk.isEarlyEligible) ? `Yes (Top ${rk.earlyLimit})` : 'NO',
           r.studio || '', r.name, r.mobile,
           r.clientCity || r.city || '', extractStateFromRecord(r, getWorkshopById(r.workshopId)),
           r.businessType || '', r.workshopId || 'Direct', r.date || '', r.status || 'Registered',
-          (attInfo && attInfo.hasTime) ? attInfo.time12 : '',
+          (attInfo && attInfo.hasTime) ? attInfo.time12 : '', attRk ? `#${attRk.rank}/${attRk.total}` : '', (attRk && attRk.isEarlyEligible) ? `Yes (Early #${attRk.rank})` : 'NO',
           r.purchased ? 'Yes' : 'NO', r.purchased ? Math.round(bookAmt) : '',
           r.purchased ? Math.round(totPaid) : '', r.purchased ? Math.round(Number(r.balanceAmount) || 0) : '',
           r.purchased ? (r.softwareInstalled ? 'Yes' : 'NO') : '', r.licenseKey || ''

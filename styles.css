@@ -6417,3 +6417,35 @@ table.ws-rep-grid-table td.pg-time {
 .ws-att-time-sub.is-absent {
   color: #b91c1c;
 }
+
+.ws-rep-kpi-box.is-early-att-card {
+  background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
+  border: 2px solid #16a34a;
+  color: #14532d;
+}
+
+.ws-att-top-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.ws-att-early-pill {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: #fef08a;
+  border: 1px solid #d97706;
+  color: #92400e;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.ws-att-seq-num {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #475569;
+  line-height: 1;
+}
