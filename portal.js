@@ -80,6 +80,7 @@
     // 7. उपस्थिति (Attendance)
     { group: 'attendance', key: 'view_attendance', label: 'उपस्थिति (Attendance) पेज देखें' },
     { group: 'attendance', key: 'att_bypass_location', label: 'बिना लोकेशन ट्रेस किए मोबाइल नं. से उपस्थिति (Attendance by Mobile Only)' },
+    { group: 'attendance', key: 'public_direct_att_only', isModeFlag: true, label: '🚀 डायरेक्ट केवल उपस्थिति (Attendance) मोड (केवल पहला बैनर + उपस्थिति मोबाइल नं. दिखे, बाकी सब हाइड)' },
     // 8. मास्टर सेटअप
     { group: 'master', key: 'view_m_category', label: 'मास्टर: वर्कशॉप कैटेगरी मास्टर' },
     { group: 'master', key: 'view_m_workshop', label: 'मास्टर: वर्कशॉप मास्टर / मास्टर क्लास' },
@@ -121,6 +122,7 @@
         view_add_user: false,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: false,
         view_tx_sale: false,
         view_tx_received: false,
@@ -172,6 +174,7 @@
         view_add_user: false,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: false,
         view_tx_sale: false,
         view_tx_received: false,
@@ -223,6 +226,7 @@
         view_add_user: true,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: false,
         view_tx_sale: true,
         view_tx_received: false,
@@ -274,6 +278,7 @@
         view_add_user: true,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: false,
         view_tx_sale: false,
         view_tx_received: false,
@@ -325,6 +330,7 @@
         view_add_user: true,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: false,
         view_tx_sale: false,
         view_tx_received: false,
@@ -376,6 +382,7 @@
         view_add_user: true,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: true,
         view_tx_sale: true,
         view_tx_received: true,
@@ -428,6 +435,7 @@
         view_add_user: true,
         view_help: true,
         view_attendance: true,
+        public_direct_att_only: false,
         att_bypass_location: true,
         view_tx_sale: true,
         view_tx_received: true,
@@ -2627,8 +2635,9 @@
           scheduleCloudPush();
         }
         applyThemeAndPermissions();
-        if (isDirectRegOnlyModeActive() && currentView !== 'registration' && currentView !== 'login') {
-          navigateTo('registration', true);
+        const directTarget = getDirectLandingViewOrNull();
+        if (directTarget && currentView !== directTarget && currentView !== 'login') {
+          navigateTo(directTarget, true);
         } else if (VIEW_PERM_MAP[currentView] && !hasPermission(VIEW_PERM_MAP[currentView])) {
           navigateTo(getFirstAllowedView(), true);
         } else {
@@ -3822,22 +3831,39 @@
     return !!(session && (usesAdminSidebarLayout(session.role) || isAdminOrSuper(session.role) || hasPermission('view_r_workshop')));
   }
 
-  function isDirectRegOnlyModeActive() {
+  function hasRoleModeFlag(flagKey) {
     if (session && usesAdminSidebarLayout(session.role)) return false;
     const activeRole = session ? session.role : 'Public';
     const def = getRoleDef(activeRole);
     if (def && def.lockedAllTrue) return false;
     const roleKey = def ? def.key : activeRole;
-    return !!(db.rolePermissions && db.rolePermissions[roleKey] && db.rolePermissions[roleKey].public_direct_reg_only);
+    return !!(db.rolePermissions && db.rolePermissions[roleKey] && db.rolePermissions[roleKey][flagKey]);
+  }
+
+  function isDirectAttOnlyModeActive() {
+    return hasRoleModeFlag('public_direct_att_only');
+  }
+
+  function isDirectRegOnlyModeActive() {
+    if (isDirectAttOnlyModeActive()) return false;
+    return hasRoleModeFlag('public_direct_reg_only');
+  }
+
+  function getDirectLandingViewOrNull() {
+    if (isDirectAttOnlyModeActive()) return 'attendance';
+    if (isDirectRegOnlyModeActive()) return 'registration';
+    return null;
   }
 
   function getHomeViewForCurrentSession() {
-    if (isDirectRegOnlyModeActive()) return 'registration';
+    const directView = getDirectLandingViewOrNull();
+    if (directView) return directView;
     return hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView();
   }
 
   function getFirstAllowedView() {
-    if (isDirectRegOnlyModeActive()) return 'registration';
+    const directView = getDirectLandingViewOrNull();
+    if (directView) return directView;
     const keys = Object.keys(VIEW_PERM_MAP);
     for (let i = 0; i < keys.length; i++) {
       if (hasPermission(VIEW_PERM_MAP[keys[i]])) return keys[i];
@@ -3915,10 +3941,19 @@
       }
     }
     document.body.classList.add(themeCls);
-    const isDirectRegMode = isDirectRegOnlyModeActive();
+    const isDirectAttMode = isDirectAttOnlyModeActive();
+    const isDirectRegMode = !isDirectAttMode && isDirectRegOnlyModeActive();
+    const isAnyDirectMode = isDirectAttMode || isDirectRegMode;
+    document.body.classList.toggle('direct-att-only-mode', isDirectAttMode);
     document.body.classList.toggle('direct-reg-only-mode', isDirectRegMode);
+    document.body.classList.toggle('direct-landing-only-mode', isAnyDirectMode);
     $('directModeFooterAuthWrap')?.classList.toggle('hidden', !isDirectRegMode);
-    $('loginBackToRegBtn')?.classList.toggle('hidden', !isDirectRegMode);
+    $('attDirectModeFooterAuthWrap')?.classList.toggle('hidden', !isDirectAttMode);
+    if ($('loginBackToRegBtn')) {
+      $('loginBackToRegBtn').classList.toggle('hidden', !isAnyDirectMode);
+      $('loginBackToRegBtn').setAttribute('data-view', isDirectAttMode ? 'attendance' : 'registration');
+      $('loginBackToRegBtn').textContent = isDirectAttMode ? '← उपस्थिति पर वापस जाएँ' : '← रजिस्ट्रेशन फॉर्म पर वापस जाएँ';
+    }
 
     if ($('sidebarRoleTitle')) $('sidebarRoleTitle').textContent = roleTitle;
     if ($('sidebarUserWelcome')) $('sidebarUserWelcome').textContent = welcomeLine;
@@ -4164,13 +4199,15 @@
 
     [
       { card: $('dashBannerCard'), side: $('dashSideBannerImg'), main: $('dashBannerImg') },
-      { card: $('regDirectBannerCard'), side: $('regDirectSideBannerImg'), main: $('regDirectBannerImg') }
+      { card: $('regDirectBannerCard'), side: $('regDirectSideBannerImg'), main: $('regDirectBannerImg') },
+      { card: $('attDirectBannerCard'), side: $('attDirectSideBannerImg'), main: $('attDirectBannerImg') }
     ].forEach(pair => {
       if (pair.card) pair.card.classList.toggle('is-single-banner', isSingle);
       setBannerImageWithFallback(pair.side, sideSrc, DEFAULT_DASH_SIDE_BANNER_SRC);
       setBannerImageWithFallback(pair.main, mainSrc, DEFAULT_DASH_BANNER_SRC);
     });
     $('regDirectBannerCard')?.classList.toggle('hidden', !isDirectRegOnlyModeActive());
+    $('attDirectBannerCard')?.classList.toggle('hidden', !isDirectAttOnlyModeActive());
 
     const eventCard = $('dashEventBannerCard');
     const eventEnabled = s.dashboardEventBannerEnabled !== false;
@@ -4262,8 +4299,9 @@
 
   function navigateTo(viewName, skipHashUpdate) {
     let target = viewName || getHomeViewForCurrentSession();
-    if (isDirectRegOnlyModeActive() && target !== 'registration' && target !== 'login') {
-      target = 'registration';
+    const directView = getDirectLandingViewOrNull();
+    if (directView && target !== directView && target !== 'login') {
+      target = directView;
     }
     if (target === 'm-admin') {
       if (hasPermission('view_m_admin')) {
@@ -7216,7 +7254,7 @@
   }
 
   function canDirectMobileAttendance() {
-    return !!(session && hasPermission('att_bypass_location'));
+    return hasPermission('att_bypass_location');
   }
 
   function syncAttendanceCardModeUI() {
@@ -7244,11 +7282,73 @@
 
   function renderAttendanceView() {
     syncAttendanceCardModeUI();
+    if (!$('geoCheckinMobile')?.value) {
+      hideAttUnregQuickBox();
+    }
   }
 
   function renderAttendanceTable() {
     // Bottom attendance desk report table intentionally removed as per user request.
     return;
+  }
+
+  function getDefaultWorkshopForTodayAttendance(todayOnly) {
+    const todayIso = getTodayIsoLocal();
+    const list = db.workshops || [];
+    const todayOffline = list.find(w => String(w.date || '') === todayIso && isWsOpen(w) && isCategoryOffline(w));
+    if (todayOffline) return todayOffline;
+    const todayAny = list.find(w => String(w.date || '') === todayIso && isWsOpen(w));
+    if (todayAny || todayOnly) return todayAny || null;
+    return sortedWorkshops(list).find(w => isWsOpen(w) && isWsUpcoming(w))
+      || sortedWorkshops(list).find(w => isWsOpen(w))
+      || sortedWorkshops(list)[0]
+      || null;
+  }
+
+  function hideAttUnregQuickBox() {
+    $('attUnregQuickBox')?.classList.add('hidden');
+  }
+
+  function openAttUnregQuickBox(mobile, prefillRec, preferredWs, customMsg) {
+    const box = $('attUnregQuickBox');
+    if (!box) return;
+    const noticeEl = $('attUnregNoticeText');
+    if (noticeEl) {
+      noticeEl.textContent = customMsg || `⚠️ मोबाइल नंबर ${mobile} अभी रजिस्टर्ड नहीं है! नीचे अपना नाम व विवरण भरें — आपका रजिस्ट्रेशन और उपस्थिति (Present) एक साथ दर्ज हो जाएगी।`;
+    }
+    if ($('attUnregMobile')) $('attUnregMobile').value = mobile || '';
+    if ($('attUnregName')) $('attUnregName').value = (prefillRec && prefillRec.name) || '';
+    if ($('attUnregStudio')) $('attUnregStudio').value = (prefillRec && prefillRec.studio) || '';
+    if ($('attUnregCity')) $('attUnregCity').value = (prefillRec && prefillRec.clientCity) || (preferredWs && preferredWs.city) || '';
+    if ($('attUnregAddress')) $('attUnregAddress').value = (prefillRec && prefillRec.address) || '';
+
+    const bizSel = Array.isArray(prefillRec && prefillRec.businessTypes) && prefillRec.businessTypes.length
+      ? prefillRec.businessTypes
+      : (prefillRec && prefillRec.businessType ? String(prefillRec.businessType).split(',').map(s => s.trim()) : ['Studio']);
+    document.querySelectorAll('.att-biz-chk').forEach(chk => {
+      chk.checked = bizSel.some(b => b.toLowerCase() === chk.value.toLowerCase());
+    });
+
+    const wsSel = $('attUnregWorkshopId');
+    if (wsSel) {
+      const targetWs = preferredWs || getDefaultWorkshopForTodayAttendance(false);
+      const openUpcoming = sortedWorkshops((db.workshops || []).filter(w => isWsOpen(w) && isWsUpcoming(w)));
+      const opts = openUpcoming.length ? openUpcoming : sortedWorkshops(db.workshops || []);
+      wsSel.innerHTML = opts.length
+        ? opts.map(w => `<option value="${esc(w.id)}">${esc(fmtDateIN(w.date))} · ${esc(w.city)} — ${esc(w.title)}</option>`).join('')
+        : '<option value="">कोई सक्रिय वर्कशॉप नहीं</option>';
+      if (targetWs && Array.from(wsSel.options).some(o => o.value === targetWs.id)) {
+        wsSel.value = targetWs.id;
+      }
+    }
+
+    const resEl = $('geoCheckinResult');
+    if (resEl) {
+      resEl.classList.add('hidden');
+      resEl.innerHTML = '';
+    }
+    box.classList.remove('hidden');
+    $('attUnregName')?.focus();
   }
 
   function findRegByMobileForCheckin(mobile) {
@@ -7302,124 +7402,51 @@
     modal.classList.remove('hidden');
   }
 
-  async function performGeoCheckin(simulated) {
-    const mobile = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '');
+  function showAttendanceFailReason(shortHeadline, reasonHtml, btn, defaultBtnTxt, badgeOverride) {
     const resEl = $('geoCheckinResult');
-    const btn = $('geoCheckinBtn');
-    const directMode = canDirectMobileAttendance();
-    const defaultBtnTxt = directMode
-      ? '✔ उपस्थिति दर्ज करें (बिना लोकेशन)'
-      : '📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज करें';
-    if (!resEl) return;
-    resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning', 'geo-res-big', 'is-success', 'is-error', 'is-loading');
-
-    const failWithReason = (shortHeadline, reasonHtml) => {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = defaultBtnTxt;
-      }
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = defaultBtnTxt;
+    }
+    if (resEl) {
+      resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning', 'geo-res-big', 'is-success', 'is-error', 'is-loading');
       resEl.className = 'status-box geo-res-big is-error';
       resEl.innerHTML = `<div class="geo-res-big-title">❌ ${esc(shortHeadline)}</div><div>${reasonHtml}</div>`;
-      showGeoResultPopup(
-        false,
-        shortHeadline,
-        'FAILED — फिर से ट्राई करें',
-        `<div class="geo-modal-reason">${reasonHtml}</div>`
-      );
-    };
-
-    if (mobile.length !== 10) {
-      failWithReason(
-        'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
-        'कृपया सही <strong>10 अंकों का मोबाइल नंबर</strong> दर्ज करें।'
-      );
-      return;
     }
+    showGeoResultPopup(
+      false,
+      shortHeadline,
+      badgeOverride || 'FAILED — फिर से ट्राई करें',
+      `<div class="geo-modal-reason">${reasonHtml}</div>`
+    );
+  }
 
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = directMode ? '⏳ उपस्थिति दर्ज हो रही है...' : '⏳ लोकेशन जाँच हो रही है...';
-    }
-    resEl.className = 'status-box geo-res-big is-loading';
-    resEl.textContent = directMode
-      ? '⏳ मोबाइल नंबर जाँचा जा रहा है (बिना लोकेशन जाँच)...'
-      : '📡 आपकी मोबाइल GPS लोकेशन जाँची जा रही है, कृपया 2–5 सेकंड रुकें...';
+  async function verifyLocationAndMarkAttendance(reg, ws, opts) {
+    const cfg = Object.assign({
+      simulated: false,
+      directMode: canDirectMobileAttendance(),
+      btnEl: $('geoCheckinBtn'),
+      defaultBtnTxt: canDirectMobileAttendance() ? '✔ उपस्थिति दर्ज करें (बिना लोकेशन)' : '📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज करें',
+      isNewCombined: false
+    }, opts || {});
+    const resEl = $('geoCheckinResult');
+    const mobile = String(reg.mobile || '').replace(/\D/g, '');
 
-    await syncCloudRecordsForMobile(mobile);
-    let reg = findRegByMobileForCheckin(mobile);
-    if (!reg) {
-      if (directMode) {
-        const todayIso = getTodayIsoLocal();
-        const targetWs =
-          (db.workshops || []).find(w => String(w.date || '') === todayIso && isWsOpen(w) && isCategoryOffline(w)) ||
-          sortedWorkshops(db.workshops || []).find(w => isWsOpen(w)) ||
-          sortedWorkshops(db.workshops || [])[0] ||
-          null;
-        if (!targetWs) {
-          failWithReason('उपस्थिति दर्ज नहीं हुई!', 'कोई सक्रिय वर्कशॉप उपलब्ध नहीं मिली।');
-          return;
-        }
-        const mem = (db.members || []).find(m => String(m.mobile || '').replace(/\D/g, '').slice(-10) === mobile);
-        const nowIso = new Date().toISOString();
-        reg = {
-          id: nextId('REG', db.registrations),
-          name: (mem && mem.name) ? mem.name : ('मोबाइल एंट्री (' + mobile + ')'),
-          mobile,
-          clientCity: (mem && mem.clientCity) || targetWs.city || '',
-          state: (mem && mem.state) || '',
-          address: (mem && mem.address) || (mem && mem.clientCity) || targetWs.city || '',
-          email: (mem && mem.email) || '',
-          studio: (mem && mem.studio) || '',
-          businessType: (mem && mem.businessType) || 'Studio',
-          workshopId: targetWs.id,
-          mode: targetWs.mode || 'Offline',
-          city: targetWs.city || '',
-          date: targetWs.date || todayIso,
-          time: targetWs.time || '',
-          userId: mobile,
-          pin: (mem && mem.pin) || gen4DigitPin(),
-          status: 'Registered',
-          attendanceMethod: '',
-          checkinAt: '',
-          purchased: false,
-          finalAmount: 0,
-          paidAmount: 0,
-          balanceAmount: 0,
-          payMode: '',
-          dealerId: '',
-          commissionAmount: 0,
-          licenseKey: '',
-          rescheduledFrom: '',
-          note: 'डायरेक्ट मोबाइल उपस्थिति एंट्री',
-          regDate: todayIso,
-          createdAt: nowIso,
-          updatedAt: nowIso
-        };
-        db.registrations.push(reg);
-        syncMembersFromRegistrations(db, true);
-        if (_cloudFs) {
-          try {
-            await _cloudFs.collection('registrations').doc(String(reg.id)).set(reg, { merge: true });
-            if (!_cloudKnownIds.registrations) _cloudKnownIds.registrations = new Set();
-            _cloudKnownIds.registrations.add(String(reg.id));
-            clearPendingCloudId('registrations', String(reg.id));
-          } catch (cErr) {
-            addPendingCloudIds('registrations', [reg]);
-          }
-        }
-      } else {
-        failWithReason(
-          'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
-          `यह मोबाइल नंबर (<strong>${esc(mobile)}</strong>) किसी भी वर्कशॉप / मास्टर क्लास में रजिस्टर्ड नहीं मिला। कृपया नंबर जाँचें या पहले ऑनलाइन रजिस्ट्रेशन करें।`
+    const onBlocked = (headline, reasonHtml) => {
+      if (cfg.isNewCombined) {
+        hideAttUnregQuickBox();
+        if ($('geoCheckinMobile') && mobile) $('geoCheckinMobile').value = mobile;
+        showAttendanceFailReason(
+          'रजिस्ट्रेशन पूरा हुआ · उपस्थिति के लिए लोकेशन आवश्यक है',
+          `<div style="color:#15803d;font-weight:800;margin-bottom:4px;">✔ आपका नया रजिस्ट्रेशन (${esc(reg.name)} · ID: ${esc(reg.id)} · PIN: ${esc(reg.pin)}) सेव हो गया है!</div>` + reasonHtml,
+          cfg.btnEl,
+          cfg.defaultBtnTxt,
+          'REGISTERED · LOCATION REQUIRED'
         );
-        return;
+      } else {
+        showAttendanceFailReason(headline, reasonHtml, cfg.btnEl, cfg.defaultBtnTxt);
       }
-    }
-    const ws = getWorkshopById(reg.workshopId);
-    if (!ws) {
-      failWithReason('उपस्थिति दर्ज नहीं हुई!', 'वर्कशॉप विवरण नहीं मिल पाया। कृपया एडमिन से संपर्क करें।');
-      return;
-    }
+    };
 
     const finalize = async (lat, lng, methodLabel, skipGeoVerify) => {
       const targetLat = Number(ws.lat);
@@ -7427,19 +7454,8 @@
       const radius = Number(ws.radiusMeters) || 300;
       const dist = skipGeoVerify ? 0 : haversineMeters(lat, lng, targetLat, targetLng);
 
-      if (!skipGeoVerify && isCategoryOffline(ws) && dist > radius && !simulated) {
-        const todayIso = getTodayIsoLocal();
-        const todayWs = String(ws.date || '') < todayIso
-          ? (db.workshops || []).find(w => String(w.date || '') === todayIso && isWsOpen(w) && isCategoryOffline(w))
-          : null;
-        if (todayWs) {
-          failWithReason(
-            'आज के मुंगेली वर्कशॉप में रजिस्ट्रेशन नहीं मिला!',
-            `आपका मोबाइल नंबर (<strong>${esc(mobile)}</strong>) पुरानी वर्कशॉप (<strong>${esc(ws.city)} · ${esc(fmtDateIN(ws.date))}</strong>) में दर्ज है, आज की <strong>${esc(todayWs.city)} (${esc(fmtDateIN(todayWs.date))})</strong> वर्कशॉप में नहीं! कृपया पहले आज के बैच में <strong>ऑनलाइन रजिस्ट्रेशन</strong> करें या एडमिन डेस्क से जुड़वाएँ।`
-          );
-          return;
-        }
-        failWithReason(
+      if (!skipGeoVerify && isCategoryOffline(ws) && dist > radius && !cfg.simulated) {
+        onBlocked(
           'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
           `आपकी वर्तमान लोकेशन <strong>"${esc(ws.venue || ws.city)}"</strong> हॉल से लगभग <strong>${Math.round(dist)} मीटर दूर</strong> है (अनुमत दायरा: <strong>${radius} मीटर</strong>)। कृपया वर्कशॉप हॉल के अंदर आकर फिर से ट्राई करें।`
         );
@@ -7456,11 +7472,17 @@
       let cloudSyncedNow = !_cloudFs;
       if (_cloudFs) {
         try {
-          await _cloudFs.collection('registrations').doc(String(reg.id)).update({
-            status: reg.status,
-            attendanceMethod: reg.attendanceMethod,
-            checkinAt: reg.checkinAt
-          });
+          const ref = _cloudFs.collection('registrations').doc(String(reg.id));
+          if (cfg.isNewCombined) {
+            await ref.set(JSON.parse(JSON.stringify(reg)), { merge: true });
+          } else {
+            await ref.update({
+              status: reg.status,
+              attendanceMethod: reg.attendanceMethod,
+              checkinAt: reg.checkinAt,
+              updatedAt: reg.updatedAt
+            });
+          }
           if (!_cloudKnownIds.registrations) _cloudKnownIds.registrations = new Set();
           if (!_cloudLastSig.registrations) _cloudLastSig.registrations = {};
           _cloudKnownIds.registrations.add(String(reg.id));
@@ -7474,12 +7496,13 @@
         }
       }
       saveDB();
+      hideAttUnregQuickBox();
 
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = defaultBtnTxt;
+      if (cfg.btnEl) {
+        cfg.btnEl.disabled = false;
+        cfg.btnEl.textContent = cfg.defaultBtnTxt;
       }
-      if (skipGeoVerify && $('geoCheckinMobile')) {
+      if ((skipGeoVerify || cfg.isNewCombined) && $('geoCheckinMobile')) {
         $('geoCheckinMobile').value = '';
       }
 
@@ -7492,19 +7515,27 @@
         ? (cloudSyncedNow ? '<span style="color:#15803d;font-weight:800;">☁️ क्लाउड सिंक: ✔ तुरंत सेव</span>' : '<span style="color:#b45309;font-weight:700;">⚠️ फोन पर सेव (क्लाउड सिंक लंबित)</span>')
         : '';
 
-      resEl.className = 'status-box geo-res-big is-success';
-      resEl.innerHTML =
-        `<div class="geo-res-big-title">✅ उपस्थिति सफलतापूर्वक दर्ज हो गई!</div>` +
-        `<div><strong>${esc(reg.name)}</strong> (${esc(reg.mobile)}) — <strong style="color:#15803d;">✔ PRESENT (उपस्थित)</strong><br>` +
-        `${esc(ws.title || ws.city)} · ${esc(fmtDateIN(ws.date))} · ${distBadge}समय: ${esc(timeStr)}${cloudNote ? '<br>' + cloudNote : ''}</div>`;
+      const titleMain = cfg.isNewCombined
+        ? 'रजिस्ट्रेशन व उपस्थिति (PRESENT) दोनों सफलतापूर्वक दर्ज हो गए!'
+        : 'आपकी उपस्थिति सफलतापूर्वक दर्ज हो गई!';
+
+      if (resEl) {
+        resEl.classList.remove('hidden');
+        resEl.className = 'status-box geo-res-big is-success';
+        resEl.innerHTML =
+          `<div class="geo-res-big-title">✅ ${esc(titleMain)}</div>` +
+          `<div><strong>${esc(reg.name)}</strong> (${esc(reg.mobile)}) — <strong style="color:#15803d;">✔ PRESENT (उपस्थित)</strong>${cfg.isNewCombined ? ` · ID: <code>${esc(reg.id)}</code> · PIN: <code>${esc(reg.pin)}</code>` : ''}<br>` +
+          `${esc(ws.title || ws.city)} · ${esc(fmtDateIN(ws.date))} · ${distBadge}समय: ${esc(timeStr)}${cloudNote ? '<br>' + cloudNote : ''}</div>`;
+      }
 
       showGeoResultPopup(
         true,
-        'आपकी उपस्थिति सफलतापूर्वक दर्ज हो गई!',
-        '✔ PRESENT (उपस्थित)',
+        titleMain,
+        cfg.isNewCombined ? '✔ REGISTERED & PRESENT' : '✔ PRESENT (उपस्थित)',
         `<div class="geo-modal-details">` +
         `<div><strong>👤 नाम:</strong> ${esc(reg.name)}</div>` +
         `<div><strong>📱 मोबाइल:</strong> ${esc(reg.mobile)}</div>` +
+        `${cfg.isNewCombined ? `<div><strong>🎟️ रजिस्ट्रेशन ID / PIN:</strong> ${esc(reg.id)} · PIN: <strong>${esc(reg.pin)}</strong></div>` : ''}` +
         `${reg.clientCity ? `<div><strong>📍 शहर:</strong> ${esc(reg.clientCity)}</div>` : ''}` +
         `<div><strong>🎓 वर्कशॉप:</strong> ${esc(ws.title || ws.city)} (${esc(fmtDateIN(ws.date))})</div>` +
         `<div><strong>🏛️ स्थान:</strong> ${esc(ws.venue || ws.city)}</div>` +
@@ -7515,26 +7546,23 @@
 
       if (currentView === 'dashboard') renderDashboardView();
       if (currentView === 'r-workshop') renderWorkshopReportView();
-      showToast('✔ आपकी उपस्थिति (Attendance) सफलतापूर्वक दर्ज हो गई!');
+      showToast(cfg.isNewCombined ? '✔ आपका रजिस्ट्रेशन और उपस्थिति दोनों दर्ज हो गए!' : '✔ आपकी उपस्थिति (Attendance) सफलतापूर्वक दर्ज हो गई!');
     };
 
-    if (directMode) {
-      finalize(Number(ws.lat) || 0, Number(ws.lng) || 0, 'मोबाइल नं. एंट्री (बिना लोकेशन)', true);
+    if (cfg.directMode) {
+      await finalize(Number(ws.lat) || 0, Number(ws.lng) || 0, 'मोबाइल नं. एंट्री (बिना लोकेशन)', true);
       return;
     }
-
-    if (simulated) {
-      finalize(Number(ws.lat), Number(ws.lng), 'Admin Test GPS', false);
+    if (cfg.simulated) {
+      await finalize(Number(ws.lat), Number(ws.lng), 'Admin Test GPS', false);
       return;
     }
-
     if (!isCategoryOffline(ws)) {
-      finalize(Number(ws.lat), Number(ws.lng), 'Online Self Check-in', false);
+      await finalize(Number(ws.lat), Number(ws.lng), 'Online Self Check-in', false);
       return;
     }
-
     if (!navigator.geolocation) {
-      failWithReason(
+      onBlocked(
         'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
         'आपका ब्राउज़र GPS लोकेशन सपोर्ट नहीं करता। कृपया एडमिन डेस्क पर मोबाइल नंबर बताकर उपस्थिति दर्ज कराएं।'
       );
@@ -7543,12 +7571,12 @@
 
     const onGeoFail = err => {
       if (err && err.code === 1) {
-        failWithReason(
+        onBlocked(
           'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
           'आपके मोबाइल / ब्राउज़र में <strong>Location (GPS) Permission बंद</strong> है। कृपया ब्राउज़र में Location "Allow" करें व फोन की Location चालू करके फिर से ट्राई करें।'
         );
       } else {
-        failWithReason(
+        onBlocked(
           'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
           'हॉल के अंदर GPS / नेटवर्क लोकेशन साफ़ नहीं मिल पाई। कृपया फोन की <strong>Location (High Accuracy) चालू</strong> करके 5 सेकंड रुकें और फिर से ट्राई करें।'
         );
@@ -7562,7 +7590,6 @@
           onGeoFail(err);
           return;
         }
-        // Indoor hotel hall fallback: retry with Wi-Fi / Mobile Tower accuracy
         navigator.geolocation.getCurrentPosition(
           pos => finalize(pos.coords.latitude, pos.coords.longitude, 'Network GPS Verified'),
           onGeoFail,
@@ -7571,6 +7598,197 @@
       },
       { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 }
     );
+  }
+
+  async function handleAttUnregQuickSubmit(e) {
+    if (e && typeof e.preventDefault === 'function') e.preventDefault();
+    const mobile = ($('attUnregMobile')?.value || '').replace(/\D/g, '').slice(-10);
+    const name = ($('attUnregName')?.value || '').trim();
+    const studio = ($('attUnregStudio')?.value || '').trim();
+    const clientCity = ($('attUnregCity')?.value || '').trim();
+    const address = ($('attUnregAddress')?.value || '').trim() || clientCity;
+    const wsId = ($('attUnregWorkshopId')?.value || '').trim();
+    const submitBtn = $('attUnregSubmitBtn');
+    const defSubmitTxt = '✅ रजिस्ट्रेशन करें व उपस्थिति दर्ज करें';
+
+    if (mobile.length !== 10) {
+      showToast('कृपया सही 10 अंकों का मोबाइल नंबर भरें।');
+      $('attUnregMobile')?.focus();
+      return;
+    }
+    if (name.length < 2) {
+      showToast('कृपया अपना पूरा नाम लिखें।');
+      $('attUnregName')?.focus();
+      return;
+    }
+    if (!clientCity) {
+      showToast('कृपया अपने शहर का नाम लिखें।');
+      $('attUnregCity')?.focus();
+      return;
+    }
+    const ws = getWorkshopById(wsId) || getDefaultWorkshopForTodayAttendance(false);
+    if (!ws) {
+      showToast('कोई सक्रिय वर्कशॉप उपलब्ध नहीं मिली।');
+      return;
+    }
+
+    const bizTypes = Array.from(document.querySelectorAll('.att-biz-chk:checked')).map(c => c.value);
+    const businessType = bizTypes.join(', ') || 'Studio';
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = '⏳ रजिस्ट्रेशन व उपस्थिति दर्ज हो रही है...';
+    }
+
+    let existing = findRegByMobileAndWorkshop(mobile, ws.id);
+    if (existing) {
+      if (name) existing.name = name;
+      if (studio) existing.studio = studio;
+      if (clientCity) existing.clientCity = clientCity;
+      if (address) existing.address = address;
+      existing.businessType = businessType;
+      existing.businessTypes = bizTypes;
+      await verifyLocationAndMarkAttendance(existing, ws, {
+        directMode: canDirectMobileAttendance(),
+        btnEl: submitBtn,
+        defaultBtnTxt: defSubmitTxt,
+        isNewCombined: true
+      });
+      return;
+    }
+
+    const todayIso = getTodayIsoLocal();
+    const nowIso = new Date().toISOString();
+    const mem = (db.members || []).find(m => String(m.mobile || '').replace(/\D/g, '').slice(-10) === mobile);
+    const existingAny = findRegByMobile(mobile);
+    const stateVal = (mem && mem.state) || (existingAny && existingAny.state) || 'CHHATTISGARH';
+
+    const newReg = {
+      id: nextId('REG', db.registrations),
+      name,
+      mobile,
+      clientCity,
+      state: stateVal,
+      address,
+      email: (mem && mem.email) || (existingAny && existingAny.email) || '',
+      studio,
+      businessType,
+      businessTypes: bizTypes.length ? bizTypes : ['Studio'],
+      businessOther: '',
+      workshopId: ws.id,
+      categoryId: ws.categoryId || (getWorkshopCategory(ws)?.id || ''),
+      mode: ws.mode || 'Offline',
+      city: ws.city || '',
+      date: ws.date || todayIso,
+      time: ws.time || '',
+      userId: mobile,
+      pin: (mem && mem.pin) || (existingAny && existingAny.pin) || gen4DigitPin(),
+      status: 'Registered',
+      attendanceMethod: '',
+      checkinAt: '',
+      purchased: false,
+      finalAmount: 0,
+      paidAmount: 0,
+      balanceAmount: 0,
+      payMode: '',
+      dealerId: '',
+      commissionAmount: 0,
+      licenseKey: '',
+      rescheduledFrom: '',
+      dataSource: 'WORKSHOP REGISTRATION',
+      sourceDetail: ws.id,
+      note: 'उपस्थिति पेज से त्वरित रजिस्ट्रेशन व उपस्थिति',
+      regDate: todayIso,
+      createdAt: nowIso,
+      updatedAt: nowIso
+    };
+
+    db.registrations.push(newReg);
+    syncMembersFromRegistrations(db, true);
+    if (_cloudFs) {
+      try {
+        await _cloudFs.collection('registrations').doc(String(newReg.id)).set(JSON.parse(JSON.stringify(newReg)), { merge: true });
+        if (!_cloudKnownIds.registrations) _cloudKnownIds.registrations = new Set();
+        _cloudKnownIds.registrations.add(String(newReg.id));
+        clearPendingCloudId('registrations', String(newReg.id));
+      } catch (cErr) {
+        addPendingCloudIds('registrations', [newReg]);
+      }
+    }
+    saveDB();
+
+    await verifyLocationAndMarkAttendance(newReg, ws, {
+      directMode: canDirectMobileAttendance(),
+      btnEl: submitBtn,
+      defaultBtnTxt: defSubmitTxt,
+      isNewCombined: true
+    });
+  }
+
+  async function performGeoCheckin(simulated) {
+    const mobile = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '');
+    const resEl = $('geoCheckinResult');
+    const btn = $('geoCheckinBtn');
+    const directMode = canDirectMobileAttendance();
+    const defaultBtnTxt = directMode
+      ? '✔ उपस्थिति दर्ज करें (बिना लोकेशन)'
+      : '📍 लोकेशन वेरिफाई कर उपस्थिति दर्ज करें';
+    if (!resEl) return;
+    resEl.classList.remove('hidden', 'alert-success', 'alert-danger', 'alert-warning', 'geo-res-big', 'is-success', 'is-error', 'is-loading');
+
+    if (mobile.length !== 10) {
+      hideAttUnregQuickBox();
+      showAttendanceFailReason(
+        'उपस्थिति दर्ज नहीं हुई! कृपया फिर से ट्राई करें',
+        'कृपया सही <strong>10 अंकों का मोबाइल नंबर</strong> दर्ज करें।',
+        btn,
+        defaultBtnTxt
+      );
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = directMode ? '⏳ जाँच हो रही है...' : '⏳ जाँच व लोकेशन सत्यापन...';
+    }
+    resEl.className = 'status-box geo-res-big is-loading';
+    resEl.textContent = directMode
+      ? '⏳ मोबाइल नंबर जाँचा जा रहा है...'
+      : '📡 मोबाइल नंबर व लोकेशन जाँची जा रही है, कृपया रुकें...';
+
+    await syncCloudRecordsForMobile(mobile);
+    const todayIso = getTodayIsoLocal();
+    const todayWs = getDefaultWorkshopForTodayAttendance(true);
+    const reg = findRegByMobileForCheckin(mobile);
+    const regWs = reg ? getWorkshopById(reg.workshopId) : null;
+    const isOldPastOnly = !!(reg && todayWs && regWs && String(regWs.date || '') < todayIso);
+
+    if (!reg || isOldPastOnly) {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = defaultBtnTxt;
+      }
+      const mem = (db.members || []).find(m => String(m.mobile || '').replace(/\D/g, '').slice(-10) === mobile) || reg;
+      const customMsg = isOldPastOnly
+        ? `⚠️ आपका मोबाइल नंबर (${mobile}) पुरानी वर्कशॉप में दर्ज है — आज की ${todayWs.city} वर्कशॉप में नहीं! नीचे नाम व विवरण जाँचकर आज के लिए रजिस्ट्रेशन व उपस्थिति एक साथ दर्ज करें।`
+        : `⚠️ आपका मोबाइल नंबर (${mobile}) अभी रजिस्टर्ड नहीं है! कृपया नीचे अपना नाम व विवरण भरें — एक ही क्लिक में आपका रजिस्ट्रेशन और उपस्थिति दोनों दर्ज हो जाएँगी।`;
+      openAttUnregQuickBox(mobile, mem, todayWs || getDefaultWorkshopForTodayAttendance(false), customMsg);
+      return;
+    }
+
+    hideAttUnregQuickBox();
+    if (!regWs) {
+      showAttendanceFailReason('उपस्थिति दर्ज नहीं हुई!', 'वर्कशॉप विवरण नहीं मिल पाया। कृपया एडमिन से संपर्क करें।', btn, defaultBtnTxt);
+      return;
+    }
+
+    await verifyLocationAndMarkAttendance(reg, regWs, {
+      simulated: !!simulated,
+      directMode,
+      btnEl: btn,
+      defaultBtnTxt,
+      isNewCombined: false
+    });
   }
 
   /* ==========================================================================
@@ -13809,6 +14027,7 @@
     view_help: 'Help / Request / Suggestion',
     view_attendance: 'Attendance Page View',
     att_bypass_location: 'Attendance by Mobile Without Location',
+    public_direct_att_only: 'Direct Attendance Only Mode (First Banner + Check-In)',
     view_tx_sale: 'Transaction: Software Sale',
     view_tx_received: 'Transaction: Money Received / Paid',
     view_tx_expense: 'Transaction: Workshop Expense Entry',
@@ -15927,9 +16146,22 @@
       window.open('https://wa.me/' + db.settings.whatsappNumber + '?text=' + msg, '_blank');
     });
 
-    // Attendance Geo Check-in
+    // Attendance Geo Check-in & Inline Unregistered Registration
     $('geoCheckinBtn')?.addEventListener('click', () => performGeoCheckin(false));
     $('geoSimulateBtn')?.addEventListener('click', () => performGeoCheckin(true));
+    $('geoCheckinMobile')?.addEventListener('input', () => {
+      const val = ($('geoCheckinMobile')?.value || '').replace(/\D/g, '').slice(0, 10);
+      if ($('geoCheckinMobile') && $('geoCheckinMobile').value !== val) $('geoCheckinMobile').value = val;
+      if ($('attUnregMobile') && $('attUnregMobile').value !== val) hideAttUnregQuickBox();
+    });
+    $('geoCheckinMobile')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        performGeoCheckin(false);
+      }
+    });
+    $('attUnregQuickForm')?.addEventListener('submit', handleAttUnregQuickSubmit);
+    $('attUnregCancelBtn')?.addEventListener('click', hideAttUnregQuickBox);
     $('geoModalRetryBtn')?.addEventListener('click', () => {
       $('geoStatusModal')?.classList.add('hidden');
       $('geoCheckinMobile')?.focus();
@@ -17532,6 +17764,15 @@
       markRolesPendingSync(roleKey);
 
       const allPermsChks = Array.from(document.querySelectorAll('.perm-check'));
+      if (key === 'public_direct_att_only' && nextVal) {
+        db.rolePermissions[roleKey].public_direct_reg_only = false;
+        const regOnlyChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === 'public_direct_reg_only');
+        if (regOnlyChk) regOnlyChk.checked = false;
+      } else if (key === 'public_direct_reg_only' && nextVal) {
+        db.rolePermissions[roleKey].public_direct_att_only = false;
+        const attOnlyChk = allPermsChks.find(el => el.getAttribute('data-perm-role') === roleKey && el.getAttribute('data-perm-key') === 'public_direct_att_only');
+        if (attOnlyChk) attOnlyChk.checked = false;
+      }
       if (key === 'view_dash_carousel') {
         DASH_SLIDE_SUB_KEYS.forEach(sk => {
           db.rolePermissions[roleKey][sk] = nextVal;
@@ -18396,7 +18637,7 @@
         _repAutoPullAttempted = false;
         saveSession({ role: permRole, adminRoleLabel: adm.role || permRole, authSource: 'user_master', id: adm.id, userId: adm.userId, name: adm.name });
         applyThemeAndPermissions();
-        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        navigateTo(getHomeViewForCurrentSession());
         if (!_cloudFullPublicColsLoaded && _cloudFs) {
           pullFromFirestore(false, true);
         }
@@ -18420,7 +18661,7 @@
       if (eu) {
         saveSession({ role: 'End User', id: eu.id, userId: eu.userId || eu.mobile, mobile: eu.mobile, name: eu.name });
         applyThemeAndPermissions();
-        navigateTo(hasPermission('view_dashboard') ? 'dashboard' : getFirstAllowedView());
+        navigateTo(getHomeViewForCurrentSession());
         showToast('✔ मेंबर लॉगिन सफल: ' + eu.name);
         return;
       }

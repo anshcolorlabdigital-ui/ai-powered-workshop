@@ -6272,36 +6272,57 @@ table.party-grid-table .pg-src-pill {
   min-width: 170px;
 }
 
-/* ==================== DIRECT REGISTRATION ONLY LANDING MODE ==================== */
-body.direct-reg-only-mode aside.sidebar,
-body.direct-reg-only-mode .mobile-topbar,
-body.direct-reg-only-mode header.hero-banner,
-body.direct-reg-only-mode #groupTopSubNavBar,
-body.direct-reg-only-mode #view-registration .view-header-bar {
+/* ==================== DIRECT LANDING ONLY MODES (REGISTRATION / ATTENDANCE) ==================== */
+body.direct-landing-only-mode aside.sidebar,
+body.direct-landing-only-mode .mobile-topbar,
+body.direct-landing-only-mode header.hero-banner,
+body.direct-landing-only-mode #groupTopSubNavBar,
+body.direct-landing-only-mode #view-registration .view-header-bar,
+body.direct-landing-only-mode #view-attendance > .section-red-heading {
   display: none !important;
 }
 
-body.direct-reg-only-mode .main-shell {
+body.direct-landing-only-mode .main-shell {
   margin-left: 0 !important;
   min-height: 100vh;
 }
 
-body.direct-reg-only-mode .content-area {
+body.direct-landing-only-mode .content-area {
   padding: 12px 14px 28px !important;
 }
 
-body.direct-reg-only-mode .direct-reg-banner-card {
+body.direct-landing-only-mode .direct-reg-banner-card {
   max-width: 960px;
   margin: 0 auto 14px;
 }
 
-body.direct-reg-only-mode #view-registration .registration-panel {
+body.direct-landing-only-mode #view-registration .registration-panel,
+body.direct-landing-only-mode #view-attendance .att-main-card {
   max-width: 780px !important;
   margin: 0 auto !important;
 }
 
-body.direct-reg-only-mode #view-login .login-card-wrap {
+body.direct-landing-only-mode #view-login .login-card-wrap {
   margin: 18px auto;
+}
+
+.att-unreg-quick-box {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 2px solid #f59e0b;
+  background: #fffbeb;
+}
+
+.att-unreg-alert {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #92400e;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fef3c7;
+  border: 1px solid #fbbf24;
 }
 
 .direct-reg-footer-auth {

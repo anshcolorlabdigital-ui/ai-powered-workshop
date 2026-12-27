@@ -10,7 +10,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" media="print" onload="this.media='all'" />
-  <link rel="stylesheet" href="styles.css?v=20261225b" />
+  <link rel="stylesheet" href="styles.css?v=20261227a" />
   <script>
     window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
     if (/^https?:$/i.test(window.location.protocol)) {
@@ -717,10 +717,22 @@
 
       <!-- ==================== 6. ATTENDANCE (उपस्थिति / Attendance) ==================== -->
       <section id="view-attendance" class="view-section">
+        <!-- Attached First Banner for Direct Attendance Landing Mode -->
+        <div id="attDirectBannerCard" class="dashboard-banner-card direct-reg-banner-card mb-12 hidden">
+          <div class="banner-side-stage" id="attDirectSideBannerStage">
+            <img id="attDirectSideBannerImg" src="ai-power-banner.jpg?v=20261223l"
+              alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — SD Album Studio"
+              class="dash-side-banner-img" />
+          </div>
+          <img id="attDirectBannerImg" src="banner.jpg?v=20261223l"
+            alt="AI Powered Album Designing &amp; Wedding Studio Software Workshop — ESSY &amp; FAST Special Offer"
+            class="dashboard-banner-img" />
+        </div>
+
         <h2 class="section-red-heading left-align">उपस्थिति (Attendance)</h2>
 
         <!-- Attendance Check-In Card (Admin/Permitted = Direct Mobile No. without Location; User/Member = Mobile + Location Verify) -->
-        <div class="theme-card">
+        <div class="theme-card att-main-card">
           <div class="card-header-bar">
             <h3>📍 उपस्थिति दर्ज करें (Attendance)</h3>
             <span id="attModeBadge" class="badge badge-green">📡 मोबाइल नंबर + लोकेशन वेरिफिकेशन</span>
@@ -740,7 +752,65 @@
               </div>
             </div>
           </div>
+
+          <!-- Inline Unregistered Quick Register + Mark Present Form -->
+          <div id="attUnregQuickBox" class="att-unreg-quick-box hidden">
+            <div id="attUnregNoticeText" class="att-unreg-alert">
+              ⚠️ आप अभी आज की वर्कशॉप के लिए रजिस्टर्ड नहीं हैं! नीचे अपना नाम व विवरण भरें — आपका रजिस्ट्रेशन और उपस्थिति एक साथ दर्ज हो जाएगी।
+            </div>
+            <form id="attUnregQuickForm" class="styled-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="attUnregMobile">मोबाइल नंबर *</label>
+                  <input id="attUnregMobile" type="tel" maxlength="10" required placeholder="10 अंकों का मोबाइल नंबर" />
+                </div>
+                <div class="form-group">
+                  <label for="attUnregName">पूरा नाम *</label>
+                  <input id="attUnregName" type="text" required placeholder="जैसे: राहुल शर्मा" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="attUnregStudio">स्टूडियो / फर्म का नाम</label>
+                  <input id="attUnregStudio" type="text" placeholder="जैसे: श्री गणेश डिजिटल स्टूडियो (वैकल्पिक)" />
+                </div>
+                <div class="form-group">
+                  <label for="attUnregCity">शहर *</label>
+                  <input id="attUnregCity" type="text" required placeholder="जैसे: रायगढ़ / बिलासपुर" />
+                </div>
+              </div>
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="attUnregAddress">पता (Address)</label>
+                  <input id="attUnregAddress" type="text" placeholder="मोहल्ला / शहर / जिला (वैकल्पिक)" />
+                </div>
+                <div class="form-group">
+                  <label for="attUnregWorkshopId">आज का वर्कशॉप / बैच *</label>
+                  <select id="attUnregWorkshopId" required></select>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Business Type (वैकल्पिक)</label>
+                <div class="biz-check-row">
+                  <label class="biz-chip"><input type="checkbox" class="att-biz-chk" value="Studio" checked /> <span>Studio</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="att-biz-chk" value="Freelancer" /> <span>Freelancer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="att-biz-chk" value="Album Designer" /> <span>Album Designer</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="att-biz-chk" value="Video Editor" /> <span>Video Editor</span></label>
+                  <label class="biz-chip"><input type="checkbox" class="att-biz-chk" value="CSC / Online Job" /> <span>CSC / Online Job</span></label>
+                </div>
+              </div>
+              <div class="card-actions-row">
+                <button id="attUnregSubmitBtn" type="submit" class="btn btn-primary">✅ रजिस्ट्रेशन करें व उपस्थिति दर्ज करें</button>
+                <button id="attUnregCancelBtn" type="button" class="btn btn-outline-dark btn-sm">रद्द करें</button>
+              </div>
+            </form>
+          </div>
+
           <div id="geoCheckinResult" class="hidden mt-12"></div>
+        </div>
+
+        <div id="attDirectModeFooterAuthWrap" class="direct-reg-footer-auth hidden">
+          <button id="attDirectModeLoginBtn" type="button" class="direct-reg-auth-link" data-view="login">🔐 स्टाफ / एडमिन लॉगिन</button>
         </div>
       </section>
 
@@ -3041,7 +3111,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
-  <script src="portal.js?v=20261225b"></script>
+  <script src="portal.js?v=20261227a"></script>
 </body>
 
 </html>
